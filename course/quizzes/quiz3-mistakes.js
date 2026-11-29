@@ -1,4 +1,4 @@
-// Common wrong answers for Quiz 3, from the attempts up to 6 Nov 2026.
+// Common wrong answers for Quiz 3, from the attempts up to 6 Nov 2026 (counts updated 28 Nov 2026).
 // Each mistake was recomputed from the problem's own numbers and matched
 // to what at least 2 students typed. js/common-mistakes.js shows them.
 // A problem's mistakes are in order, most common first.
@@ -23,7 +23,7 @@ const Quiz_3_Mistakes = {
   ],
   // P3
   P2i: [
-    { v: 8.80494, s: "$8.80$", n: "Gravity falls with distance squared, so the ratio $R/(R+h)$ must be squared: $g\\propto 1/r^2$", c: 8 },
+    { v: 8.80494, s: "$8.80$", n: "Gravity falls with distance squared, so the ratio $R/(R+h)$ must be squared: $g\\propto 1/r^2$", c: 9 },
     { v: 9.79779, s: "$9.798$", n: "This treats 720 km as 720 m. Convert it to metres first", c: 3 },
   ],
   // P4
@@ -58,12 +58,12 @@ const Quiz_3_Mistakes = {
   ],
   // P10
   P7i: [
-    { v: 10.1263, s: "$10.13$", n: "This is the centre of mass. Zero force needs $M_1/x^2=M_2/(d-x)^2$", c: 5 },
+    { v: 10.1263, s: "$10.13$", n: "This is the centre of mass. Zero force needs $M_1/x^2=M_2/(d-x)^2$", c: 6 },
   ],
   // P13
   P9i: [
     { v: 472332000000.0, s: "$4.72\\times10^{11}$", n: "This is the potential energy at the height. Lifting needs the change: $\\Delta U=GMm(1/R-1/r)$", c: 8 },
-    { v: 500504000000.0, s: "$5.01\\times10^{11}$", n: "This is the potential energy at the surface. Lifting needs the difference between the two heights", c: 3 },
+    { v: 500504000000.0, s: "$5.01\\times10^{11}$", n: "This is the potential energy at the surface. Lifting needs the difference between the two heights", c: 4 },
     { v: 29792000.0, s: "$2.98\\times10^{7}$", n: "The height is in km, and $mgh$ only works close to the ground. Use $\\Delta U$", c: 2 },
     { v: 972836000000.0, s: "$9.73\\times10^{11}$", n: "The two potential energies must be subtracted, not added", c: 2 },
   ],
@@ -85,8 +85,8 @@ const Quiz_3_Mistakes = {
   ],
   // P17
   P11i: [
-    { v: 10072.0, s: "$10072$", n: "Two pulls at $60^\\circ$ add as vectors, and the orbit radius is $s/\\sqrt{3}$", c: 3 },
-    { v: 9373.07, s: "$9373$", n: "The orbit radius is $s/\\sqrt{3}$, not the side $s$", c: 2 },
+    { v: 10072.0, s: "$10072$", n: "Two pulls at $60^\\circ$ add as vectors, and the orbit radius is $s/\\sqrt{3}$", c: 4 },
+    { v: 9373.07, s: "$9373$", n: "The orbit radius is $s/\\sqrt{3}$, not the side $s$", c: 4 },
     { v: 225217.0, s: "$2.25\\times10^{5}$", n: "The side is given in km. Convert it to metres before using $G$", c: 2 },
   ],
   // P18
@@ -124,33 +124,33 @@ const Quiz_3_Mistakes = {
   ],
   // P28
   P18i: [
-    { v: 1.04219e+28, s: "$1.04\\times10^{28}$", n: "$r$ is each star's orbit radius. They are on opposite sides, so they are $2r$ apart", c: 10 },
+    { v: 1.04219e+28, s: "$1.04\\times10^{28}$", n: "$r$ is each star's orbit radius. They are on opposite sides, so they are $2r$ apart", c: 12 },
     { v: 2.60547e+33, s: "$2.61\\times10^{33}$", n: "The radius is given in km. Convert it to metres before using $G$", c: 8 },
+    { v: 1.04219e+34, s: "$1.04\\times10^{34}$", n: "Two slips: the radius is in km, and the stars are $2r$ apart", c: 5 },
     { v: 2.6055, s: "$2.606$", n: "The value is right, but the power of ten was dropped when entering it", c: 4 },
-    { v: 1.04219e+34, s: "$1.04\\times10^{34}$", n: "Two slips: the radius is in km, and the stars are $2r$ apart", c: 4 },
   ],
   // P29
   P19i: [
-    { v: 577495.0, s: "$5.77\\times10^{5}$", n: "The radius is given in km. Convert it to metres before using $G$", c: 9 },
+    { v: 577495.0, s: "$5.77\\times10^{5}$", n: "The radius is given in km. Convert it to metres before using $G$", c: 10 },
     { v: 36524.0, s: "$36524$", n: "Gravity acts across $2r$, but each star circles with radius $r$: $Gm^2/(2r)^2=mv^2/r$", c: 6 },
     { v: 51652.7, s: "$51653$", n: "This is an escape speed. A bound orbit follows from $Gm^2/(2r)^2=mv^2/r$", c: 4 },
   ],
   // P30
   P20i: [
-    { v: 12309400.0, s: "$1.23\\times10^{7}$", n: "Gravity acts across $2r$, but each star circles with radius $r$: $Gm^2/(2r)^2=mv^2/r$", c: 8 },
-    { v: 778.515, s: "$779$", n: "The radius is given in km. Convert it to metres before using $G$", c: 4 },
+    { v: 12309400.0, s: "$1.23\\times10^{7}$", n: "Gravity acts across $2r$, but each star circles with radius $r$: $Gm^2/(2r)^2=mv^2/r$", c: 9 },
+    { v: 778.515, s: "$779$", n: "The radius is given in km. Convert it to metres before using $G$", c: 5 },
     { v: 17408100.0, s: "$1.74\\times10^{7}$", n: "The 2 in the separation is squared too: $(2r)^2=4r^2$", c: 2 },
   ],
   // P31
   P21i: [
-    { v: 2.668e+39, s: "$2.67\\times10^{39}$", n: "This is the potential energy alone. The stars already have orbital KE, so less is needed", c: 7 },
+    { v: 2.668e+39, s: "$2.67\\times10^{39}$", n: "This is the potential energy alone. The stars already have orbital KE, so less is needed", c: 11 },
     { v: 1.334e+42, s: "$1.33\\times10^{42}$", n: "The radius is given in km. Convert it to metres before using $G$", c: 7 },
-    { v: 5.336e+39, s: "$5.34\\times10^{39}$", n: "The stars are $2r$ apart, not $r$, and their orbital KE also reduces the energy needed", c: 5 },
+    { v: 5.336e+39, s: "$5.34\\times10^{39}$", n: "The stars are $2r$ apart, not $r$, and their orbital KE also reduces the energy needed", c: 6 },
   ],
   // P32
   P22i: [
     { v: 1.32285, s: "$1.323$", n: "The value is right, but the power of ten was dropped when entering it", c: 3 },
-    { v: 1.61905e-05, s: "$1.62\\times10^{-5}$", n: "This is how fast they approach each other. The 24 kg sphere moves only part of that", c: 2 },
+    { v: 1.61905e-05, s: "$1.62\\times10^{-5}$", n: "This is how fast they approach each other. The 24 kg sphere moves only part of that", c: 3 },
     { v: 6.26304e-06, s: "$6.26\\times10^{-6}$", n: "Combine momentum and energy conservation. The reduced mass does not give one sphere's speed", c: 2 },
   ],
   // P33
@@ -161,8 +161,8 @@ const Quiz_3_Mistakes = {
   // P34
   P23i: [
     { v: 8.02245e-06, s: "$8.02\\times10^{-6}$", n: "Relative motion uses the total mass, not the reduced mass: $v^2=2G(m_1+m_2)(1/r-1/r_0)$", c: 4 },
+    { v: 2.065, s: "$2.065$", n: "The value is right, but the power of ten was dropped when entering it", c: 3 },
     { v: 3.82407e-06, s: "$3.82\\times10^{-6}$", n: "This is the speed of the heavier sphere. Relative speed adds both speeds", c: 2 },
-    { v: 2.065, s: "$2.065$", n: "The value is right, but the power of ten was dropped when entering it", c: 2 },
   ],
   // P35
   P24i: [
@@ -170,7 +170,7 @@ const Quiz_3_Mistakes = {
   ],
   // P36
   P25i: [
-    { v: 6809450.0, s: "$6.81\\times10^{6}$", n: "This is the orbit radius, measured from Earth's centre. For height, subtract $R_{\\mathrm{E}}$", c: 4 },
+    { v: 6809450.0, s: "$6.81\\times10^{6}$", n: "This is the orbit radius, measured from Earth's centre. For height, subtract $R_{\\mathrm{E}}$", c: 5 },
   ],
   // P37
   P26i: [
@@ -184,7 +184,7 @@ const Quiz_3_Mistakes = {
   ],
   // P41
   P29i: [
-    { v: 14.6987, s: "$14.70$", n: "0.961 is the factor for amplitude. Energy goes as $A^2$, so each cycle multiplies it by $0.961^2$", c: 4 },
+    { v: 14.6987, s: "$14.70$", n: "0.961 is the factor for amplitude. Energy goes as $A^2$, so each cycle multiplies it by $0.961^2$", c: 5 },
     { v: 9.75963, s: "$9.76$", n: "This is the number of cycles. Multiply by the period to get the time", c: 2 },
     { v: 29.396, s: "$29.4$", n: "Energy changes by the amplitude factor squared each cycle, not by its root", c: 2 },
   ],
@@ -208,7 +208,7 @@ const Quiz_3_Mistakes = {
   ],
   // P50
   P35i: [
-    { v: 1.88315, s: "$1.88$", n: "The person only gives the spring constant. The whole car and person oscillate together", c: 4 },
+    { v: 1.88315, s: "$1.88$", n: "The person only gives the spring constant. The whole car and person oscillate together", c: 5 },
   ],
   // P51
   P121i: [
@@ -217,7 +217,7 @@ const Quiz_3_Mistakes = {
   // P52
   P36i: [
     { v: 2698.24, s: "$2698$", n: "This is $\\omega$ in rad/s. The question asks for $f=\\omega/2\\pi$", c: 3 },
-    { v: 1349.12, s: "$1349$", n: "Missing the $\\pi$: $v_{\\max}=2\\pi fA$", c: 2 },
+    { v: 1349.12, s: "$1349$", n: "Missing the $\\pi$: $v_{\\max}=2\\pi fA$", c: 3 },
   ],
   // P53
   P122i: [
@@ -234,7 +234,7 @@ const Quiz_3_Mistakes = {
   ],
   // P56
   P39i: [
-    { v: 1.48588, s: "$1.486$", n: "This is the period. Frequency is $f=1/T$", c: 2 },
+    { v: 1.48588, s: "$1.486$", n: "This is the period. Frequency is $f=1/T$", c: 3 },
   ],
   // P57
   P40i: [
@@ -247,12 +247,12 @@ const Quiz_3_Mistakes = {
   ],
   // P61
   P43i: [
-    { v: 2.64202e+25, s: "$2.64\\times10^{25}$", n: "Swinging from one side to the other is half a period, so the period is twice 1.55 s", c: 4 },
+    { v: 2.64202e+25, s: "$2.64\\times10^{25}$", n: "Swinging from one side to the other is half a period, so the period is twice 1.55 s", c: 5 },
     { v: 7.68023e+17, s: "$7.68\\times10^{17}$", n: "The radius is squared: $M=gR^2/G$", c: 2 },
   ],
   // P62
   P44i: [
-    { v: 2.19866, s: "$2.20$", n: "In an accelerating rocket the pendulum feels stronger gravity: $g_{\\mathrm{eff}}=g+a$", c: 6 },
+    { v: 2.19866, s: "$2.20$", n: "In an accelerating rocket the pendulum feels stronger gravity: $g_{\\mathrm{eff}}=g+a$", c: 7 },
     { v: 3.20916, s: "$3.209$", n: "The rocket adds to gravity, so use $g+a$, not $a$ alone", c: 3 },
     { v: 1.02513, s: "$1.025$", n: "Effective gravity adds the two: $g+a$, not their product", c: 2 },
     { v: 3.01834, s: "$3.018$", n: "Upward acceleration adds to gravity: $g+a$, not $g-a$", c: 2 },
@@ -279,7 +279,7 @@ const Quiz_3_Mistakes = {
   // P68
   P125i: [
     { v: 4622.22, s: "$4622$", n: "This is the time for all the water to leak. Half full means half of that mass", c: 5 },
-    { v: 2.31111, s: "$2.311$", n: "The rate is in g/s. Convert it to kg/s, or the mass to grams", c: 3 },
+    { v: 2.31111, s: "$2.311$", n: "The rate is in g/s. Convert it to kg/s, or the mass to grams", c: 4 },
   ],
   // P69
   P49i: [
@@ -289,7 +289,7 @@ const Quiz_3_Mistakes = {
   // P70
   P50i: [
     { v: 0.371362, s: "$0.371$", n: "The ball bounces on the stretched wire, so it is a mass on a spring: $k=mg/\\Delta L$", c: 8 },
-    { v: 33.5909, s: "$33.59$", n: "The stretch is 2.2 mm, which is 0.0022 m", c: 2 },
+    { v: 33.5909, s: "$33.59$", n: "The stretch is 2.2 mm, which is 0.0022 m", c: 3 },
   ],
   // P71
   P126i: [
@@ -309,7 +309,7 @@ const Quiz_3_Mistakes = {
   ],
   // P75
   P53i: [
-    { v: 246.684, s: "$246.7$", n: "The spring acts too, so the driving force covers the difference: $F=A\\,(m\\omega^2-k)$", c: 4 },
+    { v: 246.684, s: "$246.7$", n: "The spring acts too, so the driving force covers the difference: $F=A\\,(m\\omega^2-k)$", c: 5 },
   ],
   // P77
   P54i: [
@@ -322,7 +322,7 @@ const Quiz_3_Mistakes = {
   ],
   // P79
   P56i: [
-    { v: 67.7367, s: "$67.7$", n: "This is the destructive condition. Constructive needs a path difference of $\\lambda$", c: 6 },
+    { v: 67.7367, s: "$67.7$", n: "This is the destructive condition. Constructive needs a path difference of $\\lambda$", c: 7 },
   ],
   // P81
   P57i: [
@@ -338,19 +338,19 @@ const Quiz_3_Mistakes = {
   // P83
   P59i: [
     { v: 207.223, s: "$207.2$", n: "$\\Delta=2\\lambda$ is a maximum. Minima fall at $\\lambda/2$, then $3\\lambda/2$", c: 8 },
-    { v: 103.611, s: "$103.6$", n: "$\\Delta=\\lambda$ is a maximum. Minima fall at $\\lambda/2$, then $3\\lambda/2$", c: 5 },
-    { v: 259.028, s: "$259$", n: "This is the third minimum. The second is at $\\Delta=3\\lambda/2$", c: 3 },
+    { v: 103.611, s: "$103.6$", n: "$\\Delta=\\lambda$ is a maximum. Minima fall at $\\lambda/2$, then $3\\lambda/2$", c: 6 },
+    { v: 259.028, s: "$259$", n: "This is the third minimum. The second is at $\\Delta=3\\lambda/2$", c: 4 },
     { v: 310.834, s: "$310.8$", n: "$\\Delta=3\\lambda$ is a maximum. Minima fall at $\\lambda/2$, then $3\\lambda/2$", c: 3 },
   ],
   // P86
   P61i: [
-    { v: 0.0715891, s: "$0.0716$", n: "This is the time to reach the object. The echo also has to come back", c: 6 },
+    { v: 0.0715891, s: "$0.0716$", n: "This is the time to reach the object. The echo also has to come back", c: 7 },
   ],
   // P91
   P132i: [
     { v: 475.373, s: "$475$", n: "This is the wave speed $v=\\sqrt{FL/m}$. The question asks for the time: $t=L/v$", c: 4 },
+    { v: 0.106435, s: "$0.1064$", n: "The mass is in grams. Convert it to kilograms", c: 4 },
     { v: 3.36578, s: "$3.366$", n: "This is in milliseconds. The answer is in seconds", c: 3 },
-    { v: 0.106435, s: "$0.1064$", n: "The mass is in grams. Convert it to kilograms", c: 2 },
   ],
   // P93
   P133i: [
@@ -375,15 +375,15 @@ const Quiz_3_Mistakes = {
   ],
   // P99
   P135i: [
-    { v: 768800.0, s: "$7.69\\times10^{5}$", n: "Wave speed is not particle speed. A particle in SHM has $a_{\\max}=\\omega^2A$", c: 6 },
+    { v: 768800.0, s: "$7.69\\times10^{5}$", n: "Wave speed is not particle speed. A particle in SHM has $a_{\\max}=\\omega^2A$", c: 7 },
     { v: 0.141554, s: "$0.1416$", n: "This is the maximum speed $\\omega A$. Acceleration is $\\omega^2A$", c: 3 },
     { v: 4.00753, s: "$4.008$", n: "Missing the 2: $\\omega=2\\pi v/\\lambda$", c: 2 },
     { v: 16030.1, s: "$16030$", n: "The amplitude is in mm. Convert it to metres", c: 2 },
   ],
   // P100
   P70i: [
+    { v: 0.00134507, s: "$0.00135$", n: "This is the displacement $y$. The question asks for the transverse velocity", c: 6 },
     { v: 0.173595, s: "$0.174$", n: "Velocity is the derivative of $y$, so $\\cos$ becomes $\\sin$: $v_y=\\omega A\\sin(kx-\\omega t)$", c: 4 },
-    { v: 0.00134507, s: "$0.00135$", n: "This is the displacement $y$. The question asks for the transverse velocity", c: 4 },
   ],
   // P101
   P71i: [
@@ -398,8 +398,8 @@ const Quiz_3_Mistakes = {
   ],
   // P104
   P73i: [
-    { v: 0.00563938, s: "$0.00564$", n: "The mass density is in kg/cm. Convert it to kg/m before $v=\\sqrt{F/\\mu}$", c: 11 },
-    { v: 0.16917, s: "$0.1692$", n: "Each piece is 58 cm long. Use that for each piece, not the whole 174 cm", c: 2 },
+    { v: 0.00563938, s: "$0.00564$", n: "The mass density is in kg/cm. Convert it to kg/m before $v=\\sqrt{F/\\mu}$", c: 12 },
+    { v: 0.16917, s: "$0.1692$", n: "Each piece is 58 cm long. Use that for each piece, not the whole 174 cm", c: 6 },
   ],
   // P107
   P76i: [
@@ -411,12 +411,12 @@ const Quiz_3_Mistakes = {
   ],
   // P112
   P79i: [
-    { v: 2513.87, s: "$2514$", n: "$\\lambda=2L$ is the fundamental. The first overtone fits a full wave, so $\\lambda=L$", c: 4 },
+    { v: 2513.87, s: "$2514$", n: "$\\lambda=2L$ is the fundamental. The first overtone fits a full wave, so $\\lambda=L$", c: 6 },
     { v: 301.665, s: "$301.7$", n: "Use the mass per length $\\mu$, not the total mass", c: 2 },
   ],
   // P113
   P139i: [
-    { v: 0.0165894, s: "$0.01659$", n: "This is the mass per length $\\mu$. Multiply by the length to get the mass", c: 3 },
+    { v: 0.0165894, s: "$0.01659$", n: "This is the mass per length $\\mu$. Multiply by the length to get the mass", c: 4 },
     { v: 0.0325153, s: "$0.03252$", n: "This uses the diameter as the radius", c: 2 },
     { v: 8.12883, s: "$8.129$", n: "This is in grams. The answer is in kilograms", c: 2 },
   ],
@@ -435,7 +435,7 @@ const Quiz_3_Mistakes = {
   ],
   // P119
   P85i: [
-    { v: 0.000768791, s: "$7.69\\times10^{-4}$", n: "This is the intensity $I$. The question asks for the level: $\\beta=10\\log(I/I_0)$", c: 5 },
+    { v: 0.000768791, s: "$7.69\\times10^{-4}$", n: "This is the intensity $I$. The question asks for the level: $\\beta=10\\log(I/I_0)$", c: 6 },
     { v: 91.8684, s: "$91.87$", n: "Missing the $\\frac{1}{2}$: $I=p^2/2\\rho v$", c: 3 },
   ],
   // P120
@@ -445,7 +445,7 @@ const Quiz_3_Mistakes = {
   // P124
   P88i: [
     { v: 0.92973, s: "$0.93$", n: "Odd harmonics mean one end is closed, so the fundamental has $L=\\lambda/4$, not $\\lambda/2$", c: 13 },
-    { v: 1.85946, s: "$1.86$", n: "This is the wavelength of the fundamental. In a closed pipe $L=\\lambda/4$", c: 7 },
+    { v: 1.85946, s: "$1.86$", n: "This is the wavelength of the fundamental. In a closed pipe $L=\\lambda/4$", c: 8 },
   ],
   // P126
   P89i: [
@@ -478,8 +478,8 @@ const Quiz_3_Mistakes = {
   ],
   // P133
   P145i: [
-    { v: 2157.06, s: "$2157$", n: "This is the reflected frequency $f'$. The beat is the difference: $f'-f$", c: 7 },
-    { v: 3.52662, s: "$3.53$", n: "The wall reflects a sound that is already shifted, so it shifts twice: $f_{\\mathrm{b}}\\approx 2fv/c$", c: 4 },
+    { v: 2157.06, s: "$2157$", n: "This is the reflected frequency $f'$. The beat is the difference: $f'-f$", c: 8 },
+    { v: 3.52662, s: "$3.53$", n: "The wall reflects a sound that is already shifted, so it shifts twice: $f_{\\mathrm{b}}\\approx 2fv/c$", c: 5 },
   ],
   // P134
   P94i: [

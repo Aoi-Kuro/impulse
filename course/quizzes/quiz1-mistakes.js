@@ -1,4 +1,4 @@
-// Common wrong answers for Quiz 1, from the attempts up to 7 Nov 2026.
+// Common wrong answers for Quiz 1, from the attempts up to 7 Nov 2026 (counts updated 28 Nov 2026).
 // Each mistake was recomputed from the problem's own numbers and matched
 // to what at least 2 students typed. js/common-mistakes.js shows them.
 // A problem's mistakes are in order, most common first.
@@ -37,7 +37,7 @@ const Quiz_1_Mistakes = {
   ],
   // P9
   P9: [
-    { v: 0.00515464, s: "$0.005155$", n: "Use the same unit for both: 970 km is 970000 m", c: 2 },
+    { v: 0.00515464, s: "$0.005155$", n: "Use the same unit for both: 970 km is 970000 m", c: 3 },
   ],
   // P12
   P12: [
@@ -89,7 +89,7 @@ const Quiz_1_Mistakes = {
   ],
   // P43
   P43: [
-    { v: 6.23, s: "$6.23$", n: "This is the speed at the end. The question asks for the start", c: 5 },
+    { v: 6.23, s: "$6.23$", n: "This is the speed at the end. The question asks for the start", c: 6 },
   ],
   // P45
   P45: [
@@ -101,7 +101,7 @@ const Quiz_1_Mistakes = {
   ],
   // P49
   P49: [
-    { v: 67.5, s: "$67.5$", n: "This is only the motorist's distance. The gap subtracts the officer's", c: 5 },
+    { v: 67.5, s: "$67.5$", n: "This is only the motorist's distance. The gap subtracts the officer's", c: 6 },
     { v: 135.0, s: "$135$", n: "This is where they meet. The gap is largest when their speeds match", c: 4 },
   ],
   // P50
@@ -114,7 +114,7 @@ const Quiz_1_Mistakes = {
   ],
   // P55
   P55: [
-    { v: 4.70106, s: "$4.701$", n: "To go due east he points upstream, so 4.3 is the hypotenuse", c: 3 },
+    { v: 4.70106, s: "$4.701$", n: "To go due east he points upstream, so 4.3 is the hypotenuse", c: 4 },
   ],
   // P56
   P56: [

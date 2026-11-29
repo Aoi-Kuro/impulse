@@ -1,4 +1,4 @@
-// Common wrong answers for Quiz 2, from the attempts up to 7 Nov 2026.
+// Common wrong answers for Quiz 2, from the attempts up to 7 Nov 2026 (counts updated 28 Nov 2026).
 // Each mistake was recomputed from the problem's own numbers and matched
 // to what at least 2 students typed. js/common-mistakes.js shows them.
 // A problem's mistakes are in order, most common first.
@@ -55,7 +55,7 @@ const Quiz_2_Mistakes = {
   ],
   // P13
   P13: [
-    { v: 190.796, s: "$+190.8$", n: "Friction acts against the motion, so its work is negative", c: 8, flip: 1 },
+    { v: 190.796, s: "$+190.8$", n: "Friction acts against the motion, so its work is negative", c: 9, flip: 1 },
     { v: 216.09, s: "$216.1$", n: "On a ramp the normal force is $mg\\cos\\theta$, not $mg$", c: 5 },
     { v: 545.132, s: "$545.1$", n: "This is normal force times distance. Friction is $\\mu_kN$", c: 2 },
   ],
@@ -81,7 +81,7 @@ const Quiz_2_Mistakes = {
   ],
   // P20
   P20: [
-    { v: 7.8948e-13, s: "$7.89\\times10^{-13}$", n: "At the same momentum $K=p^2/2m$, so the heavier proton has less", c: 2 },
+    { v: 7.8948e-13, s: "$7.89\\times10^{-13}$", n: "At the same momentum $K=p^2/2m$, so the heavier proton has less", c: 3 },
     { v: 2.34205, s: "$2.342$", n: "The value is right, but the power of ten was dropped", c: 2 },
   ],
   // P21
@@ -115,7 +115,7 @@ const Quiz_2_Mistakes = {
   ],
   // P30
   P30: [
-    { v: 0.00432, s: "$0.00432$", n: "This is $U$. The force is $F=-dU/dx$", c: 2 },
+    { v: 0.00432, s: "$0.00432$", n: "This is $U$. The force is $F=-dU/dx$", c: 3 },
     { v: 0.0216, s: "$0.0216$", n: "Missing the 4: the derivative of $x^4$ is $4x^3$", c: 2 },
   ],
   // P31
@@ -204,12 +204,12 @@ const Quiz_2_Mistakes = {
   ],
   // P61
   P61: [
-    { v: 196.52, s: "$196.5$", n: "It bounces back, so the normal velocity changes by $2v\\cos\\theta$", c: 2 },
+    { v: 196.52, s: "$196.5$", n: "It bounces back, so the normal velocity changes by $2v\\cos\\theta$", c: 3 },
     { v: 680.16, s: "$680.2$", n: "Only the part of the velocity along the normal changes", c: 2 },
   ],
   // P62
   P62: [
-    { v: 389.4, s: "$389.4$", n: "It bounces back, so its velocity changes by $2v$, not $v$", c: 3 },
+    { v: 389.4, s: "$389.4$", n: "It bounces back, so its velocity changes by $2v$, not $v$", c: 4 },
   ],
   // P63
   P63: [
@@ -231,7 +231,7 @@ const Quiz_2_Mistakes = {
   ],
   // P67
   P67: [
-    { v: 41.3, s: "$41.3$", n: "The ball reverses direction, so the two speeds add", c: 3 },
+    { v: 41.3, s: "$41.3$", n: "The ball reverses direction, so the two speeds add", c: 4 },
     { v: 264.449, s: "$264.4$", n: "Add the two speeds, not the two heights", c: 2 },
   ],
   // P70
@@ -254,7 +254,7 @@ const Quiz_2_Mistakes = {
   ],
   // P77
   P77: [
-    { v: 2.28, s: "$2.28$", n: "That is a sticking collision. An elastic one bounces", c: 3 },
+    { v: 2.28, s: "$2.28$", n: "That is a sticking collision. An elastic one bounces", c: 4 },
     { v: 4.56, s: "$4.56$", n: "This is the speed of $M_2$. The question asks for $M_1$", c: 2 },
   ],
   // P80
@@ -392,7 +392,7 @@ const Quiz_2_Mistakes = {
   ],
   // P133
   P133: [
-    { v: 2.01694, s: "$2.017$", n: "The bullet ends on the surface, so it adds $mR^2$. $d$ only sets its angular momentum", c: 9 },
+    { v: 2.01694, s: "$2.017$", n: "The bullet ends on the surface, so it adds $mR^2$. $d$ only sets its angular momentum", c: 10 },
     { v: 19.81, s: "$19.81$", n: "The digits are right, but the power of ten is off", c: 2 },
   ],
   // P136
@@ -423,7 +423,7 @@ const Quiz_2_Mistakes = {
   ],
   // P146
   P146: [
-    { v: 2.23438, s: "$2.234$", n: "This is just after the hit. The bar then falls and speeds up", c: 4 },
+    { v: 2.23438, s: "$2.234$", n: "This is just after the hit. The bar then falls and speeds up", c: 5 },
   ],
   // P147
   P147: [
