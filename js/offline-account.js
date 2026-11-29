@@ -16,7 +16,7 @@
 //     them all stay closed behind the rename window (openOfflineRenameModal)
 //     until a free name is chosen. Nothing is lost meanwhile.
 //   - the database stays off: a pending account works for a week from when
-//     it was made (server time, from Netlify's Date header, not the device
+//     it was made (server time, from the site's Date header, not the device
 //     clock), then the same two modes are closed behind a window asking the
 //     person to message the admin (openOfflineExpiredModal).
 //
@@ -68,7 +68,7 @@ function _pendingAccountChanged() {
 }
 
 // ── Server time ────────────────────────────────────────────────────────────
-// The week is counted on Netlify's clock: every same-origin response carries
+// The week is counted on the site server's clock: every same-origin response carries
 // a Date header. The device clock only fills in between two such answers,
 // and setting it back can't go below the last one seen.
 function _noteServerTime(res) {

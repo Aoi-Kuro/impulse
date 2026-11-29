@@ -108,7 +108,10 @@ function dropOffLockdownAttempt(entry) {
 // for any attempt still on its way out.
 async function exitLockdown() {
   await _lockdownSaving;
-  location.href = '/seb/quit.html';
+  // The address in the .seb file's quitURL (tools/seb/make_config.py). Pages
+  // serves quit.html at /seb/quit and redirects the longer name; the local
+  // python server only knows the file's own name.
+  location.href = location.hostname === 'localhost' ? '/seb/quit.html' : '/seb/quit';
 }
 
 // The top bar's exit: reachable mid-quiz, so it asks before dropping an attempt.

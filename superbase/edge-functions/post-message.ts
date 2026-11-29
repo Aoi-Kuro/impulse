@@ -325,7 +325,7 @@ const GEMINI_NO_REPLY_SENTINEL = "[[NO_REPLY]]";
 //
 // The live site — used only to fetch a tagged problem's own statement text
 // for context (that text lives in course/quizzes/quizN.js, not in Supabase).
-const SITE_ORIGIN = "https://phys161.netlify.app";
+const SITE_ORIGIN = "https://impulsus.pages.dev";
 
 // Edit this any time to change how Gemini behaves/answers in the forum —
 // nothing else about the pipeline needs to change alongside it. Also

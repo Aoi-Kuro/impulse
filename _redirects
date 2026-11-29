@@ -1,7 +1,9 @@
-# Netlify redirects and rewrites (https://docs.netlify.com/routing/redirects/).
+# Cloudflare Pages redirects and rewrites
+# (https://developers.cloudflare.com/pages/configuration/redirects/).
 #
 # /check is the check link printed on exported PDFs (js/pdf-export.js):
 # the site's own page, served at /check so the link stays short. The
 # page reads the check code from the #fragment. 200 = a rewrite, the
-# address bar keeps /check.
-/check  /index.html  200
+# address bar keeps /check. The target is "/", not /index.html: Pages
+# redirects that to "/", which would lose /check and the code after it.
+/check  /  200

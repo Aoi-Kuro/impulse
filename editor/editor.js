@@ -645,7 +645,7 @@ function setThemeMode(light) {
 
   /* ───────────────────────── link previews ─────────────────────────
      A shared solution link (/s/<key>, answered by
-     netlify/edge-functions/share.ts) previews as a picture of the problem
+     cloudflare/functions/s/[[key]].ts) previews as a picture of the problem
      and its figure — or the start of the solution when there is none —
      drawn here by editor/share-card.js. Publishing draws it first and sends
      it with the save, so the solution and its picture are stored together

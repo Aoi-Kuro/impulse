@@ -23,8 +23,8 @@
         unpublished, saved again, or joined by another.
    While Go offline's 24h window runs, both are answered from the copy it
    downloaded (offline-data/solutions.json) instead of the network. While
-   the database is off (js/db-status.js), from the copy kept on Netlify
-   (/solutions-copy, see "The copy kept on Netlify" below).
+   the database is off (js/db-status.js), from the copy kept with the site
+   (/solutions-copy, see "The copy kept with the site" below).
 
    WHERE THE BUTTON APPEARS
      Random quiz — shown but disabled during the attempt, usable only
@@ -85,8 +85,8 @@ async function loadOfflineSolutionRows() {
   return solutionsOfflineRows;
 }
 
-// ── The copy kept on Netlify, for a database that is off ──
-// netlify/edge-functions/solutions-copy.ts holds every published solution as
+// ── The copy kept with the site, for a database that is off ──
+// cloudflare/functions/solutions-copy.ts holds every published solution as
 // of the last deploy and hands it out only while its own check finds the
 // database off; while the database is up it answers 404, so the copy can't be
 // read then. This page asks for it only when the indicator already says the
@@ -131,7 +131,7 @@ function loadSolutionsCopy() {
 
 /** Index rows ({ id, problem_key, updated_at }) from the network or, while
     offline mode is active, from the download, or, while the database is off,
-    from the Netlify copy if it was read already. null on a server error. */
+    from the site's copy if it was read already. null on a server error. */
 async function solutionsIndexRows() {
   if (solutionsOfflineActive()) return loadOfflineSolutionRows();
   solutionsOfflineRows = null;
@@ -264,7 +264,7 @@ function readSolutionsIndexCache() {
 function fetchSolutionsIndex() {
   if (solutionsIndexPromise) return solutionsIndexPromise;
 
-  // The offline download and the Netlify copy are not a fresh server copy,
+  // The offline download and the site's copy are not a fresh server copy,
   // so they never reset the 30-minute window for the tabs that are online.
   const offline = solutionsOfflineActive() || !!(solutionsCopyWanted() && solutionsCopyRows);
   solutionsIndexPromise = solutionsIndexRows()
@@ -329,7 +329,7 @@ async function fetchSolutions(problemKey) {
     const rows = (await loadOfflineSolutionRows()).filter((r) => r && r.problem_key === problemKey);
     return rows.length ? sortSolutionRows(rows) : null;
   }
-  // The database is off: the Netlify copy. Without one, on as before (what
+  // The database is off: the site's copy. Without one, on as before (what
   // this browser kept, then a request that will most likely fail).
   if (solutionsCopyWanted()) {
     const copy = await loadSolutionsCopy();
@@ -366,7 +366,7 @@ async function fetchSolutions(problemKey) {
    hidden; this reveals the ones that have a solution. Called after a
    render and again when the index arrives, since the first render
    usually wins that race. With the database off the index may never
-   arrive, so every card shows it: opening one gives the Netlify copy's
+   arrive, so every card shows it: opening one gives the site copy's
    solution, what this browser has kept of it, or says why there's none.
    Once the copy is read its list is the index, so only real ones show. */
 function refreshSolutionButtons() {
@@ -1307,7 +1307,7 @@ function showSolutionList(focus) {
   if (focus && here) here.focus({ preventScroll: true });
   // A copy older than poll.solutions is fetched again now, so the list is
   // as fresh as the rest of the site allows. With the database off, the
-  // Netlify copy is the list instead (it refreshes the UI once read).
+  // site's copy is the list instead (it refreshes the UI once read).
   if (solutionsCopyWanted()) loadSolutionsCopy();
   else loadSolutionsIndex().then(refreshSolutionsUi);
 }
@@ -1325,7 +1325,7 @@ function closeSolutionList() {
 
 /* ── Share ────────────────────────────────────────────────────────────
    Copies a link that opens this solution directly: /s/q4_P16, which
-   netlify/edge-functions/share.ts answers with the solution's own link
+   cloudflare/functions/s/[[key]].ts answers with the solution's own link
    preview (its picture, from the editor) and then sends on to
    ?solution=q4_P16, read back by openSolutionFromURL below. A local copy
    of the site has no edge function, so there the link is ?solution=

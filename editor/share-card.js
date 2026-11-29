@@ -240,7 +240,7 @@ const ShareCard = (function () {
 
   // The card is laid out at W×H but stored at 1280×720: apps show it at
   // a few hundred pixels wide anyway, and it is about half the bytes.
-  // Keep in step with og:image:width/height in netlify/edge-functions/share.ts.
+  // Keep in step with og:image:width/height in cloudflare/functions/s/[[key]].ts.
   const IMAGE_W = 1280;
 
   // The card's Google fonts. html-to-image embeds the page's own fonts

@@ -604,7 +604,7 @@ function exportSettingsBackup() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `flux-settings-backup-${payload.exportedAt.slice(0, 10)}.json`;
+    a.download = `${APP_NAME.toLowerCase()}-settings-backup-${payload.exportedAt.slice(0, 10)}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();

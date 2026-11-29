@@ -2,7 +2,7 @@
 -- Migration 012 — share cards (link previews for shared solutions)
 --
 -- A shared solution link (https://<site>/s/q3_P148i) is answered by a
--- Netlify Edge Function (netlify/edge-functions/share.ts) with the link's
+-- Pages Function (cloudflare/functions/s/[[key]].ts) with the link's
 -- preview tags: a title, a description and a 1280×720 picture of the
 -- problem with its figure. The editor draws that picture when a solution
 -- is published (editor/share-card.js) and stores it through

@@ -48,9 +48,8 @@ const COURSES = {
     // message, nothing server-side marks it special, this id is the only
     // thing that says "this one is the pinned one".
     pinnedMessageId: 1,
-    // The Netlify site this course deploys to (`netlify link`); minify.py
-    // --deploy refuses any other.
-    netlifySiteId: '64b151a5-f4e0-4cc6-8fd6-ef5728babcdb',
+    // The Cloudflare Pages project minify.py --deploy sends this course to.
+    pagesProject: 'lumenus',
     // Which course this is for CHANGELOG.js's per-entry `scope` filtering
     // (js/data/changelog.js): 0 always means "both courses", so 0 is never
     // used here — this is the id that means "this course specifically".
@@ -66,18 +65,25 @@ const COURSES = {
     display: {
       courseCode: 'PHYS162',
       // The name next to the logo in the top bar (Kanit Black Italic).
-      brandName: 'FLUX',
+      brandName: 'LUMEN',
+      // The logo cube's top and its coloured side (the third face is white).
+      // favicon/ and course/preview.png carry the same colours.
+      cubeTop: '#58a6ff',
+      cubeSide: '#d7263d',
       // Browser-tab name: the main page shows just this; offline.html and
       // the editor add " | Offline" / " | Editorial". Shared-link titles
       // are "<appName> Practice App".
-      appName: 'Flux',
+      appName: 'Lumen',
       // The course's repository on GitHub (the site footer's GitHub link).
       githubRepo: 'Aoi-Kuro/flux',
       ogDescription: "Interactive physics practice exams: electric fields, Gauss's law, circuits & more. Instant feedback with scoring.",
       twitterDescription: 'Interactive physics practice exams for PHYS 162 course at Nazarbayev University.',
       // The live address (og:url, canonical, robots.txt and sitemap.xml;
       // minify.py's seo_files reads it), with the trailing slash.
-      siteUrl: 'https://phys162.netlify.app/',
+      siteUrl: 'https://lumenus.pages.dev/',
+      // Where this course's site was before: a check link from a PDF made
+      // there still names this course (js/pdf-export.js).
+      formerHosts: ['phys162.netlify.app'],
     },
   },
   phys161: {
@@ -105,21 +111,24 @@ const COURSES = {
     },
     pinnedMessageId: 2,
     changelogScope: 1,
-    // The Netlify site this course deploys to (`netlify link`). minify.py
-    // --deploy refuses any other site, so a build of this course can't land
-    // on another course's site with this course's nickname list.
-    netlifySiteId: '8b021a43-fa84-43d5-9b5a-f773bccf5482',
+    // The Cloudflare Pages project minify.py --deploy sends this course to.
+    pagesProject: 'impulsus',
     // TODO(phys161 release): confirm ogDescription/twitterDescription
     // actually describe phys161's real topic coverage — copied from
     // course/course.json's phys161 block, not re-verified here.
     display: {
       courseCode: 'PHYS161',
       brandName: 'IMPULSE',
+      // The logo cube's top and its coloured side (the third face is white).
+      // favicon/ and course/preview.png carry the same colours.
+      cubeTop: '#d7263d',
+      cubeSide: '#58a6ff',
       appName: 'Impulse',
       githubRepo: 'Aoi-Kuro/impulse',
       ogDescription: 'Interactive physics practice exams: kinematics, dynamics, thermodynamics & more. Instant feedback with scoring.',
       twitterDescription: 'Interactive physics practice exams for PHYS 161 course at Nazarbayev University.',
-      siteUrl: 'https://phys161.netlify.app/',
+      siteUrl: 'https://impulsus.pages.dev/',
+      formerHosts: ['phys161.netlify.app'],
     },
   },
 };
@@ -202,6 +211,13 @@ if (COURSE_CHANGELOG_SCOPE == null) {
 const _display = _active.display || COURSES.phys162.display;
 const COURSE_CODE = _display.courseCode;
 const BRAND_NAME = _display.brandName;
+// The cube is drawn in several places: css/style.css reads the variables
+// (top bar tumble, solve-all celebration), js/logo-wordmark.js and the PDF
+// builder the constants.
+const CUBE_TOP = _display.cubeTop || '#d7263d';
+const CUBE_SIDE = _display.cubeSide || '#58a6ff';
+document.documentElement.style.setProperty('--cube-top', CUBE_TOP);
+document.documentElement.style.setProperty('--cube-side', CUBE_SIDE);
 // Display-only: insert a space between the letter prefix and the digits
 // so "PHYS162" reads as "PHYS 162" wherever it's shown to a person —
 // works for any <letters><digits> course code, nothing course-specific

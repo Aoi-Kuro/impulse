@@ -33,7 +33,7 @@ const PDFB_MARGIN_X = 62, PDFB_TOP = 58, PDFB_BOTTOM = 66;
 const PDFB_FS = 11;                                      // body text size
 const PDFB_LEADING = 1.42;
 const PDFB_FONT = 'STIXTwoText';
-// The course name (IMPULSE / FLUX) keeps the site's own logo face, Kanit
+// The course name (IMPULSE / LUMEN) keeps the site's own logo face, Kanit
 // Black Italic, as in the top bar; everything else is STIX.
 const PDFB_BRAND_FONT = 'KanitBlackItalic';
 const PDFB_FONT_FILES = [
@@ -396,9 +396,9 @@ function _pdfbAnswerText(p) {
 // through rotateX(-35.264deg) and turned by rotateY(45° + 360°·e)
 // rotateX(−360°·e); with e = 0 it is exactly favicon.svg's pose.
 const PDFB_CUBE_FACES = [
-  { n: [0, 0, 1], c: '#58a6ff' }, { n: [0, 0, -1], c: '#58a6ff' },
+  { n: [0, 0, 1], c: CUBE_SIDE }, { n: [0, 0, -1], c: CUBE_SIDE },
   { n: [1, 0, 0], c: '#ffffff' }, { n: [-1, 0, 0], c: '#ffffff' },
-  { n: [0, 1, 0], c: '#d7263d' }, { n: [0, -1, 0], c: '#d7263d' },
+  { n: [0, 1, 0], c: CUBE_TOP }, { n: [0, -1, 0], c: CUBE_TOP },
 ];
 // The path is a plain parabola across the page rather than the hop's own
 // keyframes (crouch, early top, rebound): frozen, those read as a wiggle.

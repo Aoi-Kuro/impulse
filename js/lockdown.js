@@ -30,7 +30,7 @@
 // This only shapes the page, it is not a security check: the keys SEB offers
 // are never verified, and grading stays in the browser, as in normal mode.
 
-const LOCKDOWN_HOSTS = ['phys161.netlify.app', 'phys162.netlify.app', 'localhost'];
+const LOCKDOWN_HOSTS = ['impulsus.pages.dev', 'lumenus.pages.dev', 'localhost'];
 const LOCKDOWN_DROPOFF_URL = `${SUPABASE_URL}/functions/v1/lockdown-dropoff`;
 
 // Normal browser: tickets it is still waiting on, as [{ id, createdAt }].

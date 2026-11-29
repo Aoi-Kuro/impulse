@@ -700,7 +700,7 @@ function _pdfcShow(html, cls) {
 }
 
 // "…/check#CODE", "#check=CODE" or the bare code. Also says which course's
-// site a link points to, so a Flux PDF checked on Impulse gets sent there.
+// site a link points to, so a Lumen PDF checked on Impulse gets sent there.
 function _pdfcParseLink(text) {
   const s = String(text || '').trim();
   if (!s) return null;
@@ -717,7 +717,7 @@ function _pdfcOtherCourse(host) {
   for (const [key, c] of Object.entries(COURSES)) {
     const url = c.display && c.display.siteUrl;
     if (!url) continue;
-    if (host && new URL(url).host === host) {
+    if (host && (new URL(url).host === host || (c.display.formerHosts || []).includes(host))) {
       return key === ACTIVE_COURSE ? null : { name: c.display.appName, url };
     }
   }

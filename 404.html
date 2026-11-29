@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- Served for any address with no file behind it. Without this file,
+     Cloudflare Pages takes the site for a single-page app and answers every
+     missing file with index.html and a 200, which a browser or sw.js would
+     then keep as that script or picture. -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Page not found</title>
+<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg">
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 4px;
+         text-align: center; padding: 16px; font: 16px system-ui, sans-serif;
+         background: #f4f8fa; color: #14252e; }
+  a { color: #0b6fb8; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #081b26; color: #e3f4f8; }
+    a { color: #58a6ff; }
+  }
+</style>
+</head>
+<body>
+<h1>Page not found</h1>
+<p><a href="/">Go to the home page</a></p>
+</body>
+</html>

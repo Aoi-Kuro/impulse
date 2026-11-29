@@ -1,8 +1,10 @@
-# Netlify response headers (https://docs.netlify.com/routing/headers/).
+# Cloudflare Pages response headers
+# (https://developers.cloudflare.com/pages/configuration/headers/).
+# They apply to static files only, not to what the Functions answer.
 #
-# Netlify's default for every file is "max-age=0, must-revalidate": the
-# browser re-asks Netlify about each file on every page load, and each of
-# those (even an empty 304) is a billed web request. The folders below hold
+# The default for every file is "max-age=0, must-revalidate": the browser
+# re-asks about each file on every page load, and each of those (even an
+# empty 304) is a request. The folders below hold
 # third-party builds and art that rarely change, so browsers may reuse them
 # for a day without asking.
 #

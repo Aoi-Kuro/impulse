@@ -525,7 +525,12 @@ async function _runGoOffline() {
       // copy to run offline from for the next 24h.
       const res = await fetch(url, { cache: 'reload' });
       if (res && res.ok) {
-        await cache.put(url, res.clone());
+        // Cloudflare Pages redirects /index.html to "/". sw.js can't answer a
+        // page load with a response that was redirected, so a plain copy of it
+        // is stored.
+        await cache.put(url, res.redirected
+          ? new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: res.headers })
+          : res.clone());
       } else if (!(res && res.status === 404 && optional.has(url))) {
         offlineDownloadState.failed.push(url);
       }

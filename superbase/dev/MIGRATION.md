@@ -22,7 +22,7 @@ Placeholders below: `OLD_REF` / `NEW_REF` = the projects' refs (the
 ## Things to know first
 
 - **Tools**: Python with `pip install "psycopg[binary]"`; the Supabase CLI runs
-  through `npx supabase ...` (no install). Netlify CLI for `minify.py --deploy`.
+  through `npx supabase ...` (no install). wrangler for `minify.py --deploy`.
 - **Connection strings**: dashboard → Connect → Direct → **Session pooler**,
   type **URI**: `postgresql://postgres.REF:PASSWORD@aws-…pooler.supabase.com:5432/postgres`.
   The plain direct address is IPv6-only and fails on most home networks.
@@ -127,8 +127,8 @@ stays short):
   old database for up to 48 h; their writes wait on the device meanwhile).
 
 **8. Test build** — `python minify.py` (no deploy), and check that
-`git status` contains nothing you don't want to ship. Check the netlify
-link: `npx netlify status` shows the right site.
+`git status` contains nothing you don't want to ship. Check the Pages
+project: `pagesProject` in `js/course-config.js` is this course's.
 
 ## Part C — The switch (≈ 5 min read-only; pick a quiet time)
 

@@ -1,20 +1,22 @@
 """
-minify.py  ·  Builds a minified copy of the site as a zip for Netlify.
+minify.py  ·  Builds a minified copy of the site and deploys it to Cloudflare Pages.
 
-    python minify.py                 -> ../<folder>-netlify.zip (next to this project folder)
+    python minify.py                 -> ../<folder>-site.zip (next to this project folder)
     python minify.py path/to/out.zip -> that file instead
-    python minify.py --deploy        -> deploys the build to Netlify instead of zipping it
-    python minify.py --draft         -> the same, as a draft deploy: own preview URL, live site
-                                        untouched; prints the command that publishes it later
+    python minify.py --deploy        -> deploys the build to Cloudflare Pages instead of zipping it
+    python minify.py --draft         -> the same, as a preview deployment: own address, live site
+                                        untouched; the build is kept for --publish
+    python minify.py --publish       -> puts the last --draft build live, as it is (no rebuild)
     --no-nickname-hashes             -> builds without nickname-hashes.json (offline sign-up off)
 
---deploy uses the Netlify CLI (Node.js, then `npm install -g netlify-cli`,
-`netlify login`, and once in this folder `netlify link` to pick the site).
-It is the only way that also deploys netlify/edge-functions/ — the shared
-solution links (/s/<key>) and their previews: a zip uploaded by hand
-deploys the static files only. The edge function is given this course's
-Supabase project and names from js/course-config.js, for the course set by
-<head data-course> in index.html.
+--deploy uses wrangler (Node.js, then `npm install -g wrangler` and
+`wrangler login`). It is the only way that also deploys the Pages Functions
+in cloudflare/ — the shared solution links (/s/<key>) and their previews,
+/db-status and /solutions-copy: a zip uploaded by hand deploys the static
+files only. The functions are given this course's Supabase project and names
+from js/course-config.js, for the course set by <head data-course> in
+index.html, and the build goes to that course's own Pages project
+(pagesProject there).
 
 Never writes into this project folder: the copy is built in a temporary
 folder and only the finished zip is written, outside the project unless a
@@ -23,7 +25,7 @@ path inside it is given.
 What it does
   - copies the site, leaving out what isn't part of the website:
     .git, superbase/ (edge functions + SQL, deployed to Supabase instead),
-    netlify/ (Netlify edge functions, deployed beside the site by --deploy),
+    cloudflare/ (Pages Functions, deployed beside the site by --deploy),
     vendor-src/ (sources the vendor/ builds are made from),
     tools/ (the generator behind course/figures/: tools/figures),
     README.md, *.zip and this script itself
@@ -43,10 +45,9 @@ Checks before zipping (the build fails instead of shipping a broken site)
   - the nickname rules in js/nickname-rules.js and claim-nickname.ts are the
     same block, word for word
   - nickname-hashes.json comes from this course's own database (or its last
-    good copy); --deploy also checks the linked Netlify site is this course's
-    (netlifySiteId in js/course-config.js)
+    good copy)
   - --deploy only: the published solutions, from the same database (or its
-    last copy), go into netlify/edge-functions/solutions-copy.ts, brotli
+    last copy), go into cloudflare/shared/solutions-copy.bin, brotli
     compressed, for reading while the database is off (build_solutions_copy)
   - site-version.json: only known keys and sane values (js/site-config.js),
     "version" matching CURRENT_VERSION and the changelog, "min_version" not
@@ -63,7 +64,7 @@ ESBUILD_VERSION = '0.28.2'
 
 SRC = os.path.dirname(os.path.abspath(__file__))
 SELF = os.path.basename(__file__)
-SKIP_DIRS = {'.git', 'superbase', 'netlify', '.netlify', 'vendor-src', 'tools', '.claude', '.vscode', 'node_modules', '__pycache__'}
+SKIP_DIRS = {'.git', 'superbase', 'supabase', 'cloudflare', '.netlify', '.wrangler', 'vendor-src', 'tools', '.claude', '.vscode', 'node_modules', '__pycache__'}
 SKIP_ROOT_FILES = {'README.md', SELF, 'nickname-hashes.json'}   # the last is always built fresh
 SKIP_EXT = {'.zip', '.py'}
 MINIFY_EXT = {'.js', '.css', '.html', '.json', '.webmanifest'}
@@ -142,9 +143,9 @@ def minify_html(html):
 
 
 # ── bundles ─────────────────────────────────────────────────────────────
-# Every <script src>/<link rel=stylesheet> is a request, and Netlify bills
-# each one — including the empty 304 a browser gets back on every visit for
-# every unchanged file. So in the pages below, each run of adjacent local
+# Every <script src>/<link rel=stylesheet> is a request — including the empty
+# 304 a browser gets back on every visit for every unchanged file. So in the
+# pages below, each run of adjacent local
 # scripts (and stylesheets) becomes one file, named by its content hash and
 # served with a one-year immutable cache (_headers): a visit re-checks only
 # index.html, and a deploy changes the names in it.
@@ -509,10 +510,10 @@ def check_manifest(problems):
 
 
 # ── build ───────────────────────────────────────────────────────────────
-# ── Netlify edge functions (--deploy) ───────────────────────────────────
-EDGE_SRC = os.path.join('netlify', 'edge-functions')
-EDGE_COURSE_SLOT = 'JSON.parse("null")'   # in netlify/edge-functions/
-EDGE_COURSE_FILES = ('share.ts', 'db-status.ts')
+# ── Pages Functions (--deploy) ──────────────────────────────────────────
+FUNCTIONS_SRC = 'cloudflare'          # functions/ (the routes) and shared/
+COURSE_FILE = 'shared/course.ts'
+COURSE_SLOT = 'JSON.parse("null")'
 
 
 def _course_block(config, course):
@@ -521,13 +522,13 @@ def _course_block(config, course):
     return m.group(1) if m else None
 
 
-def edge_course(problems):
-    """What the edge functions need about this course, from js/course-config.js."""
+def function_course(problems):
+    """What the functions need about this course, from js/course-config.js."""
     head = re.search(r'<head\b[^>]*\bdata-course="([^"]+)"', _read('index.html'))
     course = head.group(1).lower() if head else None
     block = course and _course_block(_read('js/course-config.js'), course)
     if not block:
-        problems.append(f'netlify edge function: no "{course}" course in js/course-config.js (index.html <head data-course>)')
+        problems.append(f'Pages Functions: no "{course}" course in js/course-config.js (index.html <head data-course>)')
         return None
     def field(name):
         m = re.search(r'\b' + name + r":\s*(['\"])(.*?)\1,", block)
@@ -535,7 +536,7 @@ def edge_course(problems):
     values = {k: field(k) for k in ('url', 'publishableKey', 'appName', 'ogDescription')}
     missing = [k for k, v in values.items() if not v]
     if missing:
-        problems.append(f'netlify edge function: {course} in js/course-config.js has no {", ".join(missing)}')
+        problems.append(f'Pages Functions: {course} in js/course-config.js has no {", ".join(missing)}')
         return None
     return {
         'supabaseUrl': values['url'].rstrip('/'),
@@ -545,30 +546,31 @@ def edge_course(problems):
     }
 
 
-def stage_edge_functions(stage, problems, solutions_copy=None):
-    """Copies netlify/edge-functions/ next to the built site, with this
-    course's values filled into the ones that use them, and the solutions
-    copy (build_solutions_copy) into solutions-copy.ts."""
-    course = edge_course(problems)
+def stage_functions(stage, problems, solutions_copy=None):
+    """Copies cloudflare/ next to the built site (wrangler takes functions/
+    from the folder it runs in), with this course's values filled in and the
+    solutions copy (build_solutions_copy) written beside them."""
+    course = function_course(problems)
     if not course:
         return
-    for f in sorted(os.listdir(os.path.join(SRC, EDGE_SRC))):
-        text = _read(os.path.join(EDGE_SRC, f))
-        if f in EDGE_COURSE_FILES:
-            if text.count(EDGE_COURSE_SLOT) != 1:
-                problems.append(f'{EDGE_SRC}/{f}: expected exactly one {EDGE_COURSE_SLOT} to fill in')
-                continue
-            text = text.replace(EDGE_COURSE_SLOT, 'JSON.parse(' + json.dumps(json.dumps(course, ensure_ascii=False)) + ')')
-        if f == SOLUTIONS_COPY_FILE:
-            if text.count(SOLUTIONS_COPY_SLOT) != 1:
-                problems.append(f'{EDGE_SRC}/{f}: expected exactly one {SOLUTIONS_COPY_SLOT} to fill in')
-                continue
-            if solutions_copy:
-                text = text.replace(SOLUTIONS_COPY_SLOT, json.dumps(solutions_copy, separators=(',', ':')))
-        dst = os.path.join(stage, EDGE_SRC, f)
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        with open(dst, 'w', encoding='utf-8', newline='\n') as fh:
-            fh.write(text)
+    for part in ('functions', 'shared'):
+        shutil.copytree(os.path.join(SRC, FUNCTIONS_SRC, part), os.path.join(stage, part))
+
+    def fill(rel, slot, value):
+        path = os.path.join(stage, rel)
+        text = open(path, encoding='utf-8').read()
+        if text.count(slot) != 1:
+            problems.append(f'{FUNCTIONS_SRC}/{rel}: expected exactly one {slot} to fill in')
+            return
+        with open(path, 'w', encoding='utf-8', newline='\n') as fh:
+            fh.write(text.replace(slot, value))
+
+    fill(COURSE_FILE, COURSE_SLOT,
+         'JSON.parse(' + json.dumps(json.dumps(course, ensure_ascii=False)) + ')')
+    if solutions_copy:
+        with open(os.path.join(stage, SOLUTIONS_COPY_FILE), 'wb') as fh:
+            fh.write(solutions_copy['br'])
+        fill(SOLUTIONS_COPY_FUNCTION, SOLUTIONS_COPY_BUILT_SLOT, json.dumps(solutions_copy['builtAt']))
 
 
 # ── Search engines ──────────────────────────────────────────────────────
@@ -604,7 +606,7 @@ def seo_files(out, problems):
     if not name:
         problems.append(f'search tags: {course} has no appName in js/course-config.js')
         return
-    # The site name Google shows above the result; without it, "Netlify".
+    # The site name Google shows above the result; without it, the host's.
     site_ld = json.dumps({'@context': 'https://schema.org', '@type': 'WebSite', 'name': name, 'url': url},
                          ensure_ascii=False, separators=(',', ':')).replace('</', r'<\/')
     page = os.path.join(out, 'index.html')
@@ -686,7 +688,7 @@ def build_nickname_hashes(out, problems):
     """Writes nickname-hashes.json into the built site. Returns a line for
     the report."""
     course = course_id()
-    edge = edge_course(problems)
+    edge = function_course(problems)
     if not edge:
         return None
     ref = re.match(r'https://([a-z0-9]+)\.supabase\.co$', edge['supabaseUrl'])
@@ -732,20 +734,21 @@ def build_nickname_hashes(out, problems):
 
 
 # ── Solutions copy for a database that is off (--deploy) ─────────────────
-# netlify/edge-functions/solutions-copy.ts hands out every published solution
+# cloudflare/functions/solutions-copy.ts hands out every published solution
 # while the database is off, and a 404 while it's up; js/solutions.js asks for
-# it only when its indicator says the database is offline. The copy lives
-# inside that edge function, never as a file of the site, so it can't be
-# downloaded past that check. Built here from THIS course's database: the
-# columns Go offline downloads (SOLUTIONS_ROW_COLUMNS in js/solutions.js),
-# without each figure's TikZ source (the page only draws the compiled steps),
-# brotli quality 5 (by Node, which the Netlify CLI needs anyway), base64.
-# No database answer: the last copy for the same course and project, kept
-# outside the project. None at all: deployed without a copy (the function then
-# always says 404), with a warning, since a missing copy only loses solutions
-# during an outage and can't let anything through.
-SOLUTIONS_COPY_FILE = 'solutions-copy.ts'
-SOLUTIONS_COPY_SLOT = 'null /* <solutions-copy> */'
+# it only when its indicator says the database is offline. The copy is part of
+# that function (cloudflare/shared/solutions-copy.bin, empty in the repo),
+# never a file of the site, so it can't be downloaded past that check. Built
+# here from THIS course's database: the columns Go offline downloads
+# (SOLUTIONS_ROW_COLUMNS in js/solutions.js), without each figure's TikZ source
+# (the page only draws the compiled steps), brotli quality 5 (by Node, which
+# wrangler needs anyway). No database answer: the last copy for the same course
+# and project, kept outside the project. None at all: deployed without a copy
+# (the function then always says 404), with a warning, since a missing copy only
+# loses solutions during an outage and can't let anything through.
+SOLUTIONS_COPY_FILE = 'shared/solutions-copy.bin'
+SOLUTIONS_COPY_FUNCTION = 'functions/solutions-copy.ts'
+SOLUTIONS_COPY_BUILT_SLOT = '"" /* <solutions-copy-built-at> */'
 SOLUTIONS_COPY_PAGE = 500
 NODE_BROTLI = r"""
 const z = require('zlib'); const parts = [];
@@ -754,7 +757,7 @@ process.stdin.on('data', (d) => parts.push(d)).on('end', () => {
   const br = z.brotliCompressSync(raw, { params: {
     [z.constants.BROTLI_PARAM_QUALITY]: 5, [z.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } });
   if (!z.brotliDecompressSync(br).equals(raw)) { console.error('brotli round trip differs'); process.exit(1); }
-  process.stdout.write(br.toString('base64'));
+  process.stdout.write(br);
 });
 """
 
@@ -787,9 +790,9 @@ def _fetch_published_solutions(edge):
 
 
 def build_solutions_copy(problems):
-    """Returns (copy for solutions-copy.ts or None, a line for the report)."""
+    """Returns (copy for the function or None, a line for the report)."""
     course = course_id()
-    edge = edge_course(problems)
+    edge = function_course(problems)
     if not edge:
         return None, None
     ref = re.match(r'https://([a-z0-9]+)\.supabase\.co$', edge['supabaseUrl'])
@@ -820,81 +823,96 @@ def build_solutions_copy(problems):
     raw = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     node = shutil.which('node')
     if not node:
-        problems.append('solutions copy: Node.js is needed to compress it (brotli); install it as for the Netlify CLI')
+        problems.append('solutions copy: Node.js is needed to compress it (brotli); install it as for wrangler')
         return None, None
     done = subprocess.run([node, '-e', NODE_BROTLI], input=raw, capture_output=True)
     if done.returncode != 0:
         problems.append(f'solutions copy: brotli failed: {done.stderr.decode(errors="replace").strip()}')
         return None, None
-    b64 = done.stdout.decode('ascii')
-    copy = {'course': course, 'projectRef': ref, 'builtAt': payload['builtAt'], 'count': len(payload['rows']), 'br': b64}
-    note = (f'solutions copy: {copy["count"]} solutions {source}, '
-            f'{len(raw) / 1048576:.2f} MB -> {len(b64) * 3 / 4 / 1024:.0f} KB brotli (in {EDGE_SRC}/{SOLUTIONS_COPY_FILE})')
+    copy = {'builtAt': payload['builtAt'], 'br': done.stdout}
+    note = (f'solutions copy: {len(payload["rows"])} solutions {source}, '
+            f'{len(raw) / 1048576:.2f} MB -> {len(done.stdout) / 1024:.0f} KB brotli (in {FUNCTIONS_SRC}/{SOLUTIONS_COPY_FILE})')
     return copy, note
 
 
-def check_deploy_site(problems):
-    """--deploy only: the linked Netlify site must be this course's own."""
-    want = course_field('netlifySiteId')
-    have = netlify_site_id()
-    if not want:
-        problems.append(f'js/course-config.js: {course_id()} has no netlifySiteId, so the build cannot tell whether '
-                        f'the linked site ({have}) is this course\'s. Add it before deploying')
-    elif have and have != want:
-        problems.append(f'this folder is linked to Netlify site {have}, but {course_id()} deploys to {want} '
-                        '(js/course-config.js netlifySiteId): run  netlify link  again, or fix data-course')
+# ── Cloudflare Pages ────────────────────────────────────────────────────
+PRODUCTION_BRANCH = 'main'     # both Pages projects' production branch
+DRAFT_BRANCH = 'preview'       # any other name makes a preview deployment
 
 
-def netlify_site_id():
-    """The site `netlify link` tied this folder to (or NETLIFY_SITE_ID)."""
-    if os.environ.get('NETLIFY_SITE_ID'):
-        return os.environ['NETLIFY_SITE_ID']
-    try:
-        with open(os.path.join(SRC, '.netlify', 'state.json'), encoding='utf-8') as fh:
-            return json.load(fh).get('siteId')
-    except (OSError, ValueError):
-        return None
+def check_deploy_project(problems):
+    """--deploy only: the course must name its own Pages project."""
+    if not course_field('pagesProject'):
+        problems.append(f'js/course-config.js: {course_id()} has no pagesProject, so the build has nowhere to go. '
+                        'Add it before deploying')
 
 
-def deploy(stage, draft=False):
-    """Deploys stage/site plus stage/netlify/edge-functions to production,
-    or as a draft (draft=True) that can be published later as it is."""
-    cli = shutil.which('netlify')
-    site = netlify_site_id()
-    if not cli or not site:
-        print('Built, but not deployed:')
-        if not cli:
-            print('  - the Netlify CLI is not installed: install Node.js, then run  npm install -g netlify-cli  and  netlify login')
-        if not site:
-            print(f'  - this folder is not linked to a Netlify site: run  netlify link  in {SRC}')
+def deploy(stage, project, draft=False):
+    """Deploys stage/site plus stage/functions to production, or as a preview
+    (draft=True) that leaves the live site as it is."""
+    cli = shutil.which('wrangler')
+    if not cli:
+        print('Not deployed: wrangler is not installed. Install Node.js, then run  npm install -g wrangler  and  wrangler login')
         sys.exit(1)
-    print(f'Deploying {"a draft " if draft else ""}to Netlify site {site} …')
-    # From the stage folder, so the CLI finds netlify/edge-functions there.
-    cmd = [cli, 'deploy', '--dir', 'site', '--site', site] + (['--json'] if draft else ['--prod'])
-    result = subprocess.run(cmd, cwd=stage, capture_output=draft, text=draft)
+    branch = DRAFT_BRANCH if draft else PRODUCTION_BRANCH
+    print(f'Deploying {"a preview " if draft else ""}to Cloudflare Pages project {project} …', flush=True)
+    # From the stage folder, so wrangler finds functions/ there.
+    cmd = [cli, 'pages', 'deploy', 'site', '--project-name', project, '--branch', branch, '--commit-dirty=true']
+    result = subprocess.run(cmd, cwd=stage)
     if result.returncode != 0:
-        if draft:
-            print(result.stdout, result.stderr)
-        print('Netlify deploy failed (see above). Nothing on the live site changed.')
+        print('Cloudflare deploy failed (see above). Nothing on the live site changed.')
         sys.exit(result.returncode)
-    if draft:
-        out = result.stdout
-        info = json.loads(out[out.index('{'):out.rindex('}') + 1])
-        print(f'Draft deploy {info["deploy_id"]}: {info["deploy_url"]}')
-        print('Publish it (as it is, no rebuild) with:')
-        data = json.dumps({'site_id': site, 'deploy_id': info['deploy_id']})
-        print(f"  netlify api restoreSiteDeploy --data '{data}'")
+
+
+def _draft_dir(course):
+    root = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), '.cache')
+    return os.path.join(root, 'impulse-minify', f'draft-{course}')
+
+
+def keep_draft(stage, project):
+    """Keeps the build a preview was made from, so --publish can put exactly
+    those files live."""
+    course = course_id()
+    dst = _draft_dir(course)
+    shutil.rmtree(dst, ignore_errors=True)
+    shutil.copytree(stage, dst, ignore=shutil.ignore_patterns('.wrangler'))
+    info = {'course': course, 'project': project, 'version': json.loads(_read(MANIFEST)).get('version'),
+            'builtAt': datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}
+    with open(os.path.join(dst, 'draft.json'), 'w', encoding='utf-8') as fh:
+        json.dump(info, fh)
+
+
+def publish_draft():
+    """--publish: the kept preview build goes live as it is."""
+    course = course_id()
+    dst = _draft_dir(course)
+    try:
+        with open(os.path.join(dst, 'draft.json'), encoding='utf-8') as fh:
+            info = json.load(fh)
+    except (OSError, ValueError):
+        sys.exit(f'Nothing to publish: no kept --draft build for {course} ({dst})')
+    project = course_field('pagesProject')
+    if info.get('course') != course or info.get('project') != project:
+        sys.exit(f'{dst}: kept build is for {info.get("course")} / {info.get("project")}, not {course} / {project}')
+    print(f'Publishing the {course} build of {info.get("builtAt")} (version {info.get("version")}), as it was drafted.')
+    deploy(dst, project)
+    # Used up: publishing it again later would put this older build back.
+    shutil.rmtree(dst, ignore_errors=True)
+    print('Published.')
 
 
 def main():
     global ESBUILD
     project = os.path.basename(SRC.rstrip(os.sep))
     args = sys.argv[1:]
+    if '--publish' in args:
+        publish_draft()
+        return
     draft = '--draft' in args
     deploying = '--deploy' in args or draft
     no_hashes = '--no-nickname-hashes' in args
     args = [a for a in args if a not in ('--deploy', '--draft', '--no-nickname-hashes')]
-    zip_path = os.path.abspath(args[0]) if args else os.path.join(os.path.dirname(SRC), f'{project}-netlify.zip')
+    zip_path = os.path.abspath(args[0]) if args else os.path.join(os.path.dirname(SRC), f'{project}-site.zip')
     ESBUILD = esbuild_path()
 
     stage = tempfile.mkdtemp(prefix='minify-')
@@ -904,7 +922,7 @@ def main():
     manifest_actions = check_manifest(problems)
     check_nickname_rules(problems)
     if deploying:
-        check_deploy_site(problems)
+        check_deploy_project(problems)
     hashes_note = copy_note = seo_note = None
     try:
         for root, dirs, files in os.walk(SRC):
@@ -953,7 +971,7 @@ def main():
             seo_note = seo_files(out, problems)
         if deploying and not problems:
             solutions_copy, copy_note = build_solutions_copy(problems)
-            stage_edge_functions(stage, problems, solutions_copy)
+            stage_functions(stage, problems, solutions_copy)
         if not problems:
             hashes_note = (f'{NICKNAME_HASHES}: left out (--no-nickname-hashes), offline sign-up is off'
                            if no_hashes else build_nickname_hashes(out, problems))
@@ -966,8 +984,16 @@ def main():
 
         if deploying:
             report(stats, bundles, manifest_actions, hashes_note, copy_note, seo_note)
-            deploy(stage, draft)
-            print('All checks passed. ' + ('Draft deployed; the live site is unchanged.' if draft else 'Deployed.'))
+            pages_project = course_field('pagesProject')
+            deploy(stage, pages_project, draft)
+            if draft:
+                keep_draft(stage, pages_project)
+                print('All checks passed. Preview deployed; the live site is unchanged. '
+                      'Put this exact build live with:  python minify.py --publish')
+            else:
+                # A preview kept from before is older than what is live now.
+                shutil.rmtree(_draft_dir(course_id()), ignore_errors=True)
+                print('All checks passed. Deployed.')
             return
 
         tmp_zip = os.path.join(stage, 'site.zip')

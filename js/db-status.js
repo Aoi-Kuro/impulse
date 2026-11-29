@@ -2,8 +2,8 @@
 // The course database gets paused between semesters. A paused Supabase
 // project has no DNS record, so in the browser every request fails with the
 // same "Failed to fetch" as a dead network, and only a server can tell them
-// apart. netlify/edge-functions/db-status.ts is that server; its header has
-// the details.
+// apart. cloudflare/functions/db-status.ts is that server;
+// cloudflare/shared/database.ts has the details.
 //
 // The cases this separates after a failed request:
 //   paused   the server says so. siteSyncPaused() and siteOff('realtime') turn
@@ -37,8 +37,8 @@
 
 const DB_STATUS_URL = '/db-status';
 const DB_STATUS_KEY = STORAGE_PREFIX + '-db-status';
-const DB_STATUS_TIMEOUT_MS = 8000;     // db-status.ts takes 8 s at the very worst
-const DB_DOWN_CONFIRM_MS = 60 * 1000;  // as long as Netlify's CDN keeps an answer
+const DB_STATUS_TIMEOUT_MS = 8000;     // the server takes 8 s at the very worst
+const DB_DOWN_CONFIRM_MS = 60 * 1000;  // as long as the server keeps an answer
 const DB_ADMIN_LINK = 'https://t.me/Aoi_Kuro';
 
 let _dbState = 'up';                   // 'up', 'paused' or 'down'

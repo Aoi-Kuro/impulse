@@ -1,4 +1,4 @@
-// Netlify Edge Function: /s/<problem_key> — a shared solution link.
+// Pages Function: /s/<problem_key> — a shared solution link.
 //
 // The Share button on a solution copies https://<site>/s/q3_P148i. Link
 // previews (Telegram, WhatsApp, Discord, iMessage, X, …) are made by
@@ -24,18 +24,11 @@
 // Visitors who have the site installed never reach this: sw.js redirects
 // /s/ links itself.
 //
-// Deployed with the site by `python minify.py --deploy` (Netlify CLI), which
-// fills COURSE in from js/course-config.js for the course in index.html's
-// <head data-course>. A zip uploaded by hand doesn't deploy edge functions.
+// Deployed with the site by `python minify.py --deploy`. A zip uploaded by
+// hand doesn't deploy functions.
 
-interface Course {
-  supabaseUrl: string;
-  publishableKey: string;
-  shareTitle: string;   // "Impulse Practice App"
-  description: string;  // the site's own og:description
-}
-// minify.py --deploy replaces the "null" string with this course's values.
-const COURSE: Course | null = JSON.parse("null");
+import { COURSE } from "../../shared/course";
+import { keptAtEdge } from "../../shared/edge-cache";
 
 const KEY_RE = /^q[1-9][0-9]?_[A-Za-z][A-Za-z0-9_-]{0,30}$/; // as solutions-admin's PROBLEM_KEY_RE
 
@@ -59,22 +52,14 @@ async function shareOf(key: string, id: string | null): Promise<Share | null> {
       },
     );
     if (!res.ok) return null;
-    const rows = await res.json();
+    const rows = await res.json() as { share?: Share }[];
     return (rows && rows[0] && rows[0].share) || null;
   } catch {
     return null;
   }
 }
 
-export default async (request: Request) => {
-  const url = new URL(request.url);
-  let raw = "";
-  try { raw = decodeURIComponent(url.pathname.slice("/s/".length).replace(/\/+$/, "")); } catch { /* bad escape */ }
-  const m = /^(.*?)(?:~([1-9][0-9]{0,14}))?$/.exec(raw);
-  const key = m ? m[1] : "";
-  const id = m && m[2] ? m[2] : null;
-  if (!KEY_RE.test(key)) return Response.redirect(new URL("/", url).href, 302);
-
+async function page(url: URL, key: string, id: string | null): Promise<Response> {
   const target = new URL(`/?solution=${encodeURIComponent(key)}${id ? "~" + id : ""}`, url).href;
   const share = await shareOf(key, id);
   const title = share?.title || COURSE?.shareTitle || "";
@@ -109,13 +94,21 @@ export default async (request: Request) => {
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "public, max-age=0, must-revalidate",
-      // Netlify's CDN keeps each link's page for 5 minutes, so a link that
-      // is passed around runs this (and asks the database) once per 5
-      // minutes, not once per crawler and click. A new picture shows up in
-      // fresh previews within that time.
-      "netlify-cdn-cache-control": "public, s-maxage=300, stale-while-revalidate=60",
     },
   });
-};
+}
 
-export const config = { path: "/s/*", cache: "manual" };
+export const onRequest = async (context: { request: Request; waitUntil(p: Promise<unknown>): void }) => {
+  const url = new URL(context.request.url);
+  let raw = "";
+  try { raw = decodeURIComponent(url.pathname.slice("/s/".length).replace(/\/+$/, "")); } catch { /* bad escape */ }
+  const m = /^(.*?)(?:~([1-9][0-9]{0,14}))?$/.exec(raw);
+  const key = m ? m[1] : "";
+  const id = m && m[2] ? m[2] : null;
+  if (!KEY_RE.test(key)) return Response.redirect(new URL("/", url).href, 302);
+
+  // Each link's page is kept for 5 minutes, so a link that is passed around
+  // asks the database once per 5 minutes, not once per crawler and click. A
+  // new picture shows up in fresh previews within that time.
+  return keptAtEdge((p) => context.waitUntil(p), url.origin + url.pathname, 300, () => page(url, key, id));
+};

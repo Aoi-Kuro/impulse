@@ -1,6 +1,6 @@
 // ── Logo wordmark during a Random N attempt ──────────────────────────────────
 // While a Random N / cumulative attempt is running, the course name beside
-// the logo (IMPULSE / FLUX) is soaked up by the cube: the letters fly into
+// the logo (IMPULSE / LUMEN) is soaked up by the cube: the letters fly into
 // it one by one, nearest first, taking on its face colours, and the cube
 // makes a one-third turn and stays turned for the rest of the attempt.
 // When the attempt ends (checked, or left), the cube turns back and lets
@@ -25,7 +25,7 @@
   const word = link && link.querySelector('.site-logo-wordmark');
   if (!img || !word) return;
 
-  const FACE_COLORS = ['#d7263d', '#58a6ff', '#f2f2f2']; // favicon.svg's faces
+  const FACE_COLORS = [CUBE_TOP, CUBE_SIDE, '#f2f2f2']; // favicon.svg's faces (js/course-config.js)
 
   // One span per letter, so each can fly on its own. The whole name stays
   // readable to screen readers through aria-label. Each letter carries a

@@ -1,4 +1,4 @@
-# Impulse & Flux — Physics Practice Quiz Platform
+# Impulse & Lumen — Physics Practice Quiz Platform
 
 This repository is the **framework** for a physics practice-quiz site. One
 course's content (currently PHYS 161; previously PHYS 162) lives inside it in a
@@ -6,9 +6,9 @@ form that is designed to be swapped out wholesale, so the same codebase can be
 redeployed for a different course as a separate site with its own database.
 The procedure is described in [Deploying a new course](#deploying-a-new-course).
 
-> Live site: https://phys161.netlify.app
+> Live site: https://impulsus.pages.dev
 >
-> Live site: https://phys162.netlify.app
+> Live site: https://lumenus.pages.dev
 >
 > Source: https://github.com/Aoi-Kuro/impulse
 
@@ -93,12 +93,12 @@ The procedure is described in [Deploying a new course](#deploying-a-new-course).
   + Edge Functions (Deno/TypeScript). The browser talks to it directly with a
   public, RLS-restricted *publishable* key; every write goes through an Edge
   Function.
-- **Netlify** serves the static files, plus three Edge Functions in
-  `netlify/edge-functions/`: `share.ts` for shared solution links,
+- **Cloudflare Pages** serves the static files, plus three Pages Functions in
+  `cloudflare/functions/`: `s/[[key]].ts` for shared solution links,
   `db-status.ts`, which says whether the database is off, and
   `solutions-copy.ts`, which hands out the solutions while it is. `minify.py`
-  builds the minified site and either zips it or deploys it with the Netlify
-  CLI (see [Building for deployment](#building-for-deployment-minifypy)).
+  builds the minified site and either zips it or deploys it with wrangler (see
+  [Building for deployment](#building-for-deployment-minifypy)).
 - **MathJax 3** (STIX Two font, vendored in `vendor/mathjax/`) renders LaTeX,
   with a persistent IndexedDB render cache for Solve-All mode.
 - **TikZJax** (vendored in `vendor/tikzjax/`, ~9.5 MB) compiles TikZ figures
@@ -140,16 +140,23 @@ impulse/
 │                            and editor versions, polled by the update
 │                            checkers of the site and of the editor, plus
 │                            optional remote settings (see below)
-├── _headers                 Netlify Cache-Control: vendor/, images/, favicon/
-│                            reusable for a day (cuts billed revalidations)
+├── _headers                 Cache-Control: vendor/, images/, favicon/ reusable
+│                            for a day (cuts revalidations)
+├── _redirects               /check, the PDF check link
+├── 404.html                 Any missing address (without it Pages answers
+│                            every missing file with index.html)
 ├── minify.py                Builds the minified site and checks
 │                            site-version.json; zips it, or with --deploy
-│                            deploys it (and netlify/) with the Netlify CLI
-├── netlify/edge-functions/
-│   ├── share.ts             /s/<key>: a shared solution's link preview
-│   ├── db-status.ts         /db-status: is the course database on?
-│   └── solutions-copy.ts    /solutions-copy: the solutions, only while it
-│                            is off (filled in by minify.py --deploy)
+│                            deploys it (and cloudflare/) with wrangler
+├── cloudflare/
+│   ├── functions/
+│   │   ├── s/[[key]].ts     /s/<key>: a shared solution's link preview
+│   │   ├── db-status.ts     /db-status: is the course database on?
+│   │   └── solutions-copy.ts  /solutions-copy: the solutions, only while it
+│   │                        is off
+│   └── shared/              The database check, the edge cache, the course's
+│                            values and the solutions copy (both filled in by
+│                            minify.py --deploy)
 ├── seb/                     Safe Exam Browser configs, one per host, and
 │                            quit.html, where leaving lockdown lands
 ├── LICENSE                  GNU AGPL v3 (shown on the Copyright screen)
@@ -292,7 +299,7 @@ impulse/
 │   ├── gemini-logo.svg      Gemini bot avatar in the forum
 │   └── offline/{dark,light}.webp  offline.html illustration
 │
-├── favicon/                 Favicon set + site.webmanifest ("Flux")
+├── favicon/                 Favicon set + site.webmanifest ("Impulse")
 │
 ├── vendor/                  Vendored third-party code (no CDN needed)
 │   ├── mathjax/             MathJax bundle + STIX Two woff fonts
@@ -316,7 +323,7 @@ impulse/
 ## The multi-course architecture
 
 The repository is deployed once per course, each time as a completely separate
-Netlify site + Supabase project (and, eventually, a separate GitHub
+Cloudflare Pages project + Supabase project (and, eventually, a separate GitHub
 repository). Releasing a different course consists of replacing the contents
 of `course/`, filling in that course's entry in `js/course-config.js`, and
 hand-editing a small, well-marked set of values that cannot be centralized. The
@@ -381,7 +388,8 @@ reads instead of hardcoding values:
 | `QUIZ_CUMULATIVE_PREV_COUNT` | In cumulative mode, how many of the `QUIZ_SIZE` problems come from earlier quizzes; the rest come from the selected quiz. Must be `<= QUIZ_SIZE` (an error is logged otherwise). |
 | `FORUM_PINNED_MESSAGE_ID` | The `forum_messages` row shown pinned at the top of the forum. No default exists; an error is logged when it is missing and the banner stays hidden. |
 | `COURSE_CHANGELOG_SCOPE` | Filters changelog entries (see below). When missing, every entry is shown unfiltered and an error is logged. |
-| `COURSE_CODE` / `COURSE_CODE_DISPLAY` / `APP_NAME` | `"PHYS161"`, `"PHYS 161"`, `"Impulse"` (`"Flux"` on PHYS162, from `display.appName`). The course code sets the four eyebrow labels. `APP_NAME` sets the tab titles (`Impulse`, `Impulse \| Offline`, `Impulse \| Editorial`) and, in-browser only, the OG/Twitter titles (`Impulse Practice App`); link-preview crawlers never see that (see [Manual-swap items](#manual-swap-items)). |
+| `COURSE_CODE` / `COURSE_CODE_DISPLAY` / `APP_NAME` | `"PHYS161"`, `"PHYS 161"`, `"Impulse"` (`"Lumen"` on PHYS162, from `display.appName`). The course code sets the four eyebrow labels. `APP_NAME` sets the tab titles (`Impulse`, `Impulse | Offline`, `Impulse | Editorial`)\| Offline`, `Impulse \| Editorial`) and, in-browser only, the OG/Twitter titles (`Impulse Practice App`); link-preview crawlers never see that (see [Manual-swap items](#manual-swap-items)). |
+| `CUBE_TOP` / `CUBE_SIDE` | The logo cube's top and coloured side, from `display.cubeTop` / `cubeSide` (PHYS 161: red top, blue side; PHYS 162: blue top, red side). They drive the tumble, the solve-all celebration, the name's letter tints and the PDF cube; `favicon/` and `course/preview.png` are files of each course and carry the same colours. |
 
 A course without `quizSettings` falls back to phys162's values (6, 3). The file
 must load before anything that reads `STORAGE_PREFIX`, so it is the first
@@ -1089,7 +1097,7 @@ thread on tap.
   screen opens the solution they asked for. It lives in localStorage, so it is
   a nudge, not a lock. The editor's preview never counts.
 - **While the database is off** the index and the rows come from the copy
-  kept on Netlify: see [Solutions while it is off](#solutions-while-it-is-off).
+  kept with the site: see [Solutions while it is off](#solutions-while-it-is-off).
 - **"📘 Solution"** is shown but disabled in Random N until the score is
   revealed (so a solution cannot replace the attempt), and only on problems
   with a published solution; usable from the start in Solve-All, and on every
@@ -1119,17 +1127,17 @@ thread on tap.
   id, so the key stays unambiguous); the plain link always opens the
   problem's current default, a `~id` link that solution (or the default, if
   it is gone). That link is answered
-  by the Netlify Edge Function `netlify/edge-functions/share.ts` with a tiny
+  by the Pages Function `cloudflare/functions/s/[[key]].ts` with a tiny
   page holding the solution's own preview tags (title, description and the
   picture the editor drew for that solution, see [Link previews](#link-previews);
   the plain link takes the default's) and a script
   that sends people on to `/?solution=<key>[~<id>]`; crawlers don't run it, so they
   keep the tags. No meta refresh, which some crawlers would follow to the
   plain site. Without a picture (or when unpublished) the site's own preview
-  is used. Netlify's CDN keeps each link's page for 5 minutes. A visitor who
+  is used. Each link's page is kept at the edge for 5 minutes. A visitor who
   has the site installed never reaches the function: `sw.js` redirects `/s/`
   itself (which also covers full offline mode). On `localhost` the button
-  copies `?solution=` directly, as there is no edge function.
+  copies `?solution=` directly, as there is no function.
 - Solution text is rendered by `renderSolutionInto` (`js/solution-render.js`):
   each line becomes its own block inserted as text (never HTML); multi-line
   `$$…$$`, `\[…\]` and `\begin{env}…\end{env}` blocks are kept together; an
@@ -1645,7 +1653,7 @@ builds keep reading the old name.
 | Every `poll` value at its minimum | about 240 attempt syncs and 60 update checks per hour (3× and 5× the default) |
 | Every `poll` value at its maximum | about 1 of each per hour |
 | Hidden tab | none |
-| A new `purge_id` | about 100 file requests per browser, once. Unchanged files come back as 304 (about 13 KB in total), but Netlify bills each request. |
+| A new `purge_id` | about 100 file requests per browser, once. Unchanged files come back as 304 (about 13 KB in total), but each is still a request. |
 | A forced reload | one page load; mostly 304 revalidations (about 6 files deployed, more locally) |
 | Switching `off: ["realtime"]` on and off | one reconnect per switch back on, nothing more |
 
@@ -2289,11 +2297,11 @@ The database gets paused between semesters, and there is nothing to set: the
 site works it out. A paused Supabase project has no DNS record, so a browser
 sees "Failed to fetch", the same as a dead network, and the 540 status in
 Supabase's docs never arrives (measured 2026-11-07). So after a request to
-Supabase fails, `js/db-status.js` asks `/db-status`, a Netlify Edge Function
-that probes the database and, if the host doesn't answer, looks the name up in
-DNS. It says `paused` only on proof (a 540, or NXDOMAIN; a deleted project looks
-the same), and `down` for anything else that fails. Netlify's CDN keeps the
-answer for 60 s.
+Supabase fails, `js/db-status.js` asks `/db-status`, a Pages Function that
+probes the database and, if the host doesn't answer (or Cloudflare answers 530
+for it), looks the name up in DNS. It says `paused` only on proof (a 540, or
+NXDOMAIN; a deleted project looks the same), and `down` for anything else that
+fails. The answer is kept at the edge for 60 s.
 
 `dbOffline()` is true for `paused` at once, and for `down` once a second check a
 minute later agrees. While it is true, `html.db-offline` is set, which shows
@@ -2313,13 +2321,13 @@ Every logo animation runs on the same elements, so they all go on in red.
 | Lockdown | **Refused**, on any problem and not only a confirmed one: an attempt that can't reach the drop-off is lost when SEB closes. `openLockdownView()` asks first and offers an ordinary quiz. Inside SEB the Start button goes away. Also refused for an account made offline until it is registered |
 | Forum | Box; composer, filters, search and alerts hidden. Messages this tab already loaded stay |
 | Stats | Box. The attempt log is local and still works |
-| Solutions | Read from the copy kept on Netlify: see [Solutions while it is off](#solutions-while-it-is-off). Without one (a zip upload, an older deploy), the button shows on every problem and opening one gives this browser's stored copy, however old, or the box |
+| Solutions | Read from the copy kept with the site: see [Solutions while it is off](#solutions-while-it-is-off). Without one (a zip upload, an older deploy), the button shows on every problem and opening one gives this browser's stored copy, however old, or the box |
 | Editor | Box on the key screen and over the app. Drafts stay in the browser; saving fails with a one-line reason |
 | Settings sync, push, visit counter, Realtime | Sync waits, Realtime is off, the rest fails quietly |
 | Go offline | Works, but the download has no solutions (listed as failed) |
 
 Starting lockdown and a new device registering are the only things that ask
-`/db-status` while the site is healthy. Without the Edge Function (a zip upload,
+`/db-status` while the site is healthy. Without the Pages Function (a zip upload,
 a local copy) the check reads as "up" and the site behaves as before.
 
 ### Signing up while it is off
@@ -2339,7 +2347,7 @@ database is back it is claimed with `claim-nickname`'s `offline_created` mode,
 which takes the device's PIN and, for a taken name, answers `taken` without
 ever trying that PIN on the owner's account. A taken or refused name puts a
 rename window in front of Quizzes and Solve them all (with "it's mine: log in");
-a pending account older than a week (Netlify's clock, from the `Date` header)
+a pending account older than a week (the site server's clock, from the `Date` header)
 gets a window with a ready message for the admin instead.
 
 The name rules live in `js/nickname-rules.js`; the same block is copied into
@@ -2349,27 +2357,29 @@ after NFC and trimming.
 The build stops if the database doesn't answer and there is no earlier list for
 the same course and project (kept in `%LOCALAPPDATA%/impulse-minify/`).
 `--no-nickname-hashes` builds without one, which turns offline sign-up off.
-`--deploy` also refuses a linked Netlify site other than the course's
-`netlifySiteId` in `js/course-config.js`.
+`--deploy` sends the build to the course's own Pages project (`pagesProject` in
+`js/course-config.js`), and stops if the course has none.
 
 ### Solutions while it is off
 
-`netlify/edge-functions/solutions-copy.ts` holds every published solution as
-of the last deploy, so it is never a file of the site that could be downloaded
-past a check. `minify.py --deploy` reads them from this course's database with
-the columns Go offline downloads (`SOLUTIONS_ROW_COLUMNS` in `js/solutions.js`),
-drops each figure's TikZ source (the page draws only the compiled steps),
-compresses them with brotli quality 5 (through Node, which the Netlify CLI needs
-anyway) and fills them into the function as base64. For PHYS 161 that is 316
-solutions, 11.7 MB, in 425 KB. Without a database answer it reuses the last copy
-for the same course and project (`%LOCALAPPDATA%/impulse-minify/`); with none at
-all it deploys without one and says so.
+`cloudflare/functions/solutions-copy.ts` hands out every published solution as
+of the last deploy. The copy is part of that function, so it is never a file of
+the site that could be downloaded past a check. `minify.py --deploy` reads the
+rows from this course's database with the columns Go offline downloads
+(`SOLUTIONS_ROW_COLUMNS` in `js/solutions.js`), drops each figure's TikZ source
+(the page draws only the compiled steps), compresses them with brotli quality 5
+(through Node, which wrangler needs anyway) and writes
+`cloudflare/shared/solutions-copy.bin` (empty in the repository). For PHYS 161
+that is 316 solutions, 11.7 MB, in 425 KB. Without a database answer it reuses
+the last copy for the same course and project
+(`%LOCALAPPDATA%/impulse-minify/`); with none at all it deploys without one and
+says so.
 
-The function checks the database itself, with `databaseState()` imported from
-`db-status.ts`, and answers a plain 404 while it is up, whoever asks, so the copy
+The function checks the database itself, with `databaseState()` from
+`cloudflare/shared/database.ts`, and answers a plain 404 while it is up, whoever asks, so the copy
 can't be read then. While it is off it sends the copy still compressed, with
-`content-encoding: br` (the browser unpacks it, the function never does; checked
-live on 2026-11-14 with Flux paused), and nothing caches it (`no-store`). A
+`content-encoding: br` (the browser unpacks it, the function never does;
+`encodeBody: "manual"`), and nothing caches it (`no-store`). A
 client that doesn't accept brotli gets 406.
 
 The page (`js/solutions.js`) asks for it only when `dbOffline()` is already
@@ -2523,7 +2533,7 @@ Course-scoped keys start with `STORAGE_PREFIX` (shown as `<p>`).
 | localStorage | `<p>-guest-solutions` | Without an account: the solutions opened so far (problem keys, at most 5). |
 | localStorage | `<p>-site-config`, `<p>-purge-id` | Last remote settings seen in `site-version.json`; last `purge_id` acted on. |
 | localStorage | `<p>-db-status` | Last answer from `/db-status` (`{state, at, since}`), shared by all tabs. |
-| localStorage | `<p>_pending_account`, `<p>_server_time` | An account made while the database was offline (`{nickname, pin, createdAt, conflict?}`), and the last Netlify `Date` seen, for its one-week limit. |
+| localStorage | `<p>_pending_account`, `<p>_server_time` | An account made while the database was offline (`{nickname, pin, createdAt, conflict?}`), and the last `Date` seen from the site's server, for its one-week limit. |
 | localStorage | `<p>-update-outdated`, `<p>-update-forced`, `<p>-update-purged` | Update checker: when this version was first seen outdated, last forced reload, last update purge. |
 | IndexedDB | `mathRenderCache` | Typeset Solve-All problem HTML + CSS. |
 | IndexedDB | `<p>-tikz-cache` | Editor only: compiled TikZ steps (newest 300). |
@@ -2561,31 +2571,37 @@ the editor uses `<base href="/">` and absolute paths.
 ## Building for deployment (`minify.py`)
 
 ```bash
-python minify.py                  # -> ../<folder>-netlify.zip
+python minify.py                  # -> ../<folder>-site.zip
 python minify.py path/to/out.zip  # -> that file
-python minify.py --deploy         # build, then deploy to Netlify
+python minify.py --deploy         # build, then deploy to Cloudflare Pages
+python minify.py --draft          # build, deploy as a preview, keep the build
+python minify.py --publish        # put that kept build live, as it is
 ```
 
-**`--deploy`** is the only way the Edge Functions in `netlify/edge-functions/`
-(shared solution links, database status, the solutions copy) go live: a zip uploaded by hand deploys the static
-files only. It needs, once per machine, Node.js and the Netlify CLI
-(`npm install -g netlify-cli`, then `netlify login`), and once per project
-folder `netlify link` (stored in `.netlify/`, git-ignored; `NETLIFY_SITE_ID`
-overrides it). The build is the same as for the zip; `share.ts` and
-`db-status.ts` are then copied next to it with this course's Supabase URL, publishable key and
-names filled in from `js/course-config.js` (the course in `index.html`'s
-`<head data-course>`), `solutions-copy.ts` gets this course's published solutions
+**`--deploy`** is the only way the Pages Functions in `cloudflare/` (shared
+solution links, database status, the solutions copy) go live: a zip uploaded by
+hand deploys the static files only. It needs, once per machine, Node.js and
+wrangler (`npm install -g wrangler`, then `wrangler login`). The build is the
+same as for the zip; `cloudflare/functions/` and `cloudflare/shared/` are then
+copied next to it, with this course's Supabase URL, publishable key and names
+filled in from `js/course-config.js` (the course in `index.html`'s
+`<head data-course>`) and this course's published solutions written beside them
 (see [Solutions while it is off](#solutions-while-it-is-off)), and
-`netlify deploy --prod` runs from that folder.
+`wrangler pages deploy` runs from that folder, to the course's `pagesProject`
+and its production branch, `main`.
 
-**Don't link the Netlify site to the GitHub repository.** A linked site builds
-and publishes the raw repository on every push: no minifying, and Edge Functions
-with nothing filled in (`/db-status` answers `unknown`, `/solutions-copy` only
-404). If that ever happens, publish the last `--deploy` again
-(`netlify api restoreSiteDeploy`).
+**`--draft`** does the same to the branch `preview`: its own address
+(`preview.<project>.pages.dev`), the live site untouched. The preview uses the
+**live database**, and lockdown is hidden there. The build is kept in
+`%LOCALAPPDATA%/impulse-minify/draft-<course>/`, and **`--publish`** puts exactly
+those files live later, without rebuilding.
+
+**Don't connect the Pages project to the GitHub repository.** A connected
+project would publish the raw repository on every push: no minifying, and no
+filled-in functions.
 
 The script never writes into the project folder. It copies the site to a
-temporary folder, leaving out `.git`, `superbase/`, `netlify/`, `vendor-src/`, `tools/`,
+temporary folder, leaving out `.git`, `superbase/`, `cloudflare/`, `vendor-src/`, `tools/`,
 `README.md`, `*.zip`, `*.py` and editor/IDE folders, then:
 
 - minifies own `.js` and `.css` with **esbuild** (whitespace, syntax and
@@ -2658,9 +2674,12 @@ forum, paused sync, a cache refill for a new `purge_id`.
    `display` (see below).
 8. **`CACHE_NAME` in `sw.js` is changed** to the new course's prefix.
 9. **The site is built and deployed** with `python minify.py --deploy` to a
-   new Netlify site with its own domain (`netlify link` in the new folder
-   first; see [Building for deployment](#building-for-deployment-minifypy)); `og:url` in `index.html` and `SITE_ORIGIN` in
-   `post-message.ts` are updated once the domain is known.
+   new Cloudflare Pages project (`wrangler pages project create`, production
+   branch `main`), named in the course's `pagesProject`; see
+   [Building for deployment](#building-for-deployment-minifypy). Once the
+   address is known, `siteUrl` in `course-config.js`, `og:url` and `canonical`
+   in `index.html`, `SITE_ORIGIN` in `post-message.ts`, `LOCKDOWN_HOSTS` in
+   `js/lockdown.js` and the hosts in `tools/seb/make_config.py` are updated.
 10. **Editor keys are created** with `create-editor` (see
     [Managing editor keys](#managing-editor-keys)). Keys from another course's
     project do not work.
@@ -2749,7 +2768,7 @@ under the same license with their source code, and that anyone using a
 modified version over a network (such as a hosted copy of this site) is offered
 its source code. Copyright and attribution notices must be kept.
 
-**Names and logos** (the names "Impulse" and "Flux", the site logos drawn by
+**Names and logos** (the names "Impulse", "Lumen", "Flux", "Impulsus" and "Lumenus", the site logos drawn by
 `js/logo-wordmark.js` and `js/logo-tumble.js`, and the app icons in `favicon/`)
 — © 2026 Ansar Seitkali. **Not licensed**: they are not covered by the AGPL or
 any other license here, as section 7(e) of the AGPL allows. Copies and modified

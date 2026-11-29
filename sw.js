@@ -243,7 +243,7 @@ function precacheAll() {
 
 // ── Purge limit ──
 // Each refill (precacheAll) is ~100 requests, even when they're all empty
-// 304s, and Netlify bills every one. Current pages purge at most once per
+// 304s, and each is still a request. Current pages purge at most once per
 // new version (quiz-engine.js's purgeUpdateCacheAndWait), but a tab still
 // running older code purges on every 5-minute poll for as long as it stays
 // open. So a purge within PURGE_MIN_INTERVAL of the last refill is answered
@@ -338,7 +338,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 // ── Shared solution links (/s/<problem_key>) ──
-// On the server they are answered by netlify/edge-functions/share.ts, for
+// On the server they are answered by cloudflare/functions/s/[[key]].ts, for
 // the link previews. A visitor who already has the site is sent straight
 // to the solution from here instead: no round trip, and it works in full
 // offline mode too, where the cached app shell served at /s/... would load
@@ -479,7 +479,7 @@ function respondDefault(event) {
   }
 
   // Not a navigation, not precached: the normal network fetch, except that
-  // our own files are always re-checked with the server, as Netlify's
+  // our own files are always re-checked with the server, as the host's
   // default header ("max-age=0, must-revalidate", see _headers) already
   // makes the browser do. A server without that header (a local preview)
   // left the browser free to reuse a file for minutes after it changed, and

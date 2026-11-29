@@ -562,12 +562,12 @@
        matches the <img> at 1x and 2x. */
     box-shadow: inset 0 0 0 0.25px rgba(0, 0, 0, 0.45);
   }
-  .logo-cube-front  { transform: translateZ(calc(var(--a) / 2)); background: #58a6ff; }
-  .logo-cube-back   { transform: rotateY(180deg) translateZ(calc(var(--a) / 2)); background: #58a6ff; }
+  .logo-cube-front  { transform: translateZ(calc(var(--a) / 2)); background: var(--cube-side, #58a6ff); }
+  .logo-cube-back   { transform: rotateY(180deg) translateZ(calc(var(--a) / 2)); background: var(--cube-side, #58a6ff); }
   .logo-cube-right  { transform: rotateY(90deg) translateZ(calc(var(--a) / 2)); background: #fff; }
   .logo-cube-left   { transform: rotateY(-90deg) translateZ(calc(var(--a) / 2)); background: #fff; }
-  .logo-cube-top    { transform: rotateX(90deg) translateZ(calc(var(--a) / 2)); background: #d7263d; }
-  .logo-cube-bottom { transform: rotateX(-90deg) translateZ(calc(var(--a) / 2)); background: #d7263d; }
+  .logo-cube-top    { transform: rotateX(90deg) translateZ(calc(var(--a) / 2)); background: var(--cube-top, #d7263d); }
+  .logo-cube-bottom { transform: rotateX(-90deg) translateZ(calc(var(--a) / 2)); background: var(--cube-top, #d7263d); }
 
   /* ── Logo while the database is off (js/logo-offline.js) ──
      The <img> gets the same three reds as a picture, so a tumble ending hands

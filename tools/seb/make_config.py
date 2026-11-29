@@ -19,8 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 HOSTS = {
-    'phys161.netlify.app': 'https://phys161.netlify.app',
-    'phys162.netlify.app': 'https://phys162.netlify.app',
+    'impulsus.pages.dev': 'https://impulsus.pages.dev',
+    'lumenus.pages.dev': 'https://lumenus.pages.dev',
     # python -m http.server 8000 (opened with a seb:// link)
     'localhost': 'http://localhost:8000',
 }
@@ -33,7 +33,9 @@ def settings(host, origin):
         # drop-off ticket from js/lockdown.js.
         'startURLAppendQueryParameter': True,
         # Navigating here closes SEB (exitLockdown() in js/lockdown.js).
-        'quitURL': f'{origin}/seb/quit.html',
+        # Pages serves seb/quit.html as /seb/quit; the local python server
+        # needs the file's own name (exitLockdown() uses the same two).
+        'quitURL': f'{origin}/seb/quit' + ('.html' if host == 'localhost' else ''),
         'quitURLConfirm': False,
         # 1 = full screen. No taskbar either: the site has its own clock and
         # battery, and SEB then keeps no strip of the screen for itself.
