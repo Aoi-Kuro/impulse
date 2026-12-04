@@ -17,9 +17,8 @@
    On top of all that, it's faded out for as long as a tip is actually
    showing (via the 'topbartip:show'/'topbartip:hide' events that file
    dispatches) so the two never overlap in the same small gap. Neither
-   file imports the other — same "stay decoupled" convention
-   js/solve-all-nav.js's own header comment describes for quiz-engine.js —
-   plain window events are enough to coordinate the handoff.
+   file imports the other: plain window events are enough to coordinate
+   the handoff.
 
    Positioning mirrors top-bar-tips.js's getSafeBounds(): centered on the
    actual open space between the logo and the icon row, not the

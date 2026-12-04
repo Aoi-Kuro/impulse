@@ -1,11 +1,12 @@
 /* Loaded only inside Safe Exam Browser (js/lockdown.js), where html.lockdown is
-   set and the site shrinks to the random quiz: anything that could show
-   answers, or lead away from the quiz, is hidden. */
+   set and the site shrinks to the practice exam: anything that could show
+   answers, or lead away from it, is hidden. The canvas's Lockdown boards:
+   a Lockdown pill in place of the course code, Calculator (while an exam
+   is open) and Exit lockdown on the right, the set picker with its amber
+   line, and the saving card after Check answers. */
 
-html.lockdown #lockdownExitBtn { display: inline-block; margin-left: 0.3rem; color: var(--wrong); opacity: 1; }
 html.lockdown .lockdown-only { display: block; }
 html.lockdown.db-offline .landing-start-btn { display: none; }
-html.lockdown .lockdown-only.btn { display: inline-block; }
 
 html.lockdown .mode-switch-label,
 html.lockdown .mode-switch-section > .mode-switch-row,
@@ -14,14 +15,17 @@ html.lockdown .forum-launch-wrap,
 html.lockdown .landing-identity-wrap,
 html.lockdown .landing-box > p:not(.landing-sub),
 html.lockdown .changelog-trigger-wrap,
-html.lockdown .changelog-panel,
+html.lockdown .changelog-page,
+html.lockdown .home-footer,
 html.lockdown #settingsBtn,
 html.lockdown #manualBtn,
 html.lockdown #cabinetLink,
 html.lockdown #forumFabWrap,
 html.lockdown .forum-problem-btn,
 html.lockdown .mistake-btn,
-html.lockdown #recentAttemptsPanel {
+html.lockdown #recentAttemptsPanel,
+html.lockdown .site-logo-course,
+html.lockdown #appPage .rd-attempt-back {
   display: none !important;
 }
 
@@ -31,9 +35,162 @@ html.lockdown .card-check-row:not(:has(.solution-btn:not([style*="none"]))) {
   display: none !important;
 }
 
-.lockdown-result-note {
-  margin: 1rem 0 0.8rem;
+/* ── Top bar ── */
+html.lockdown .ld-pill {
+  margin-left: 14px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 980px;
+  background: var(--ld-lock-bg);
+  color: var(--ld-lock);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ld-pill svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+html.lockdown .theme-toggle-wrap.rd-top-right { gap: 8px; }
+.ld-chip {
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-chip);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.ld-chip svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ld-chip:hover { background: color-mix(in srgb, var(--rd-chip) 88%, var(--text)); }
+.ld-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ld-chip[aria-pressed="true"],
+.ld-chip[aria-pressed="true"]:hover { background: var(--ld-lock-bg); color: var(--ld-lock); }
+.ld-chip-outline { background: transparent; border: 1px solid var(--rd-line); }
+.ld-chip-outline:hover { background: transparent; border-color: color-mix(in srgb, var(--text) 30%, transparent); }
+html.lockdown #lockdownExitBtn { display: inline-flex; }
+html.lockdown.ld-exam:not(.ld-saving-shown) #calcToggleBtn { display: inline-flex; }
+
+/* ── The set picker (data-view="setup", drawn at 78% like the other setup
+   pages): the amber line first, at the title's place under the bar, then
+   Practice exam, the sets, what the attempt is, and Start. ── */
+html.lockdown .home-setup { max-width: 760px; }
+html.lockdown .ld-banner.lockdown-only {
+  margin-bottom: 22px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--ld-lock-bg);
+  color: var(--ld-lock);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ld-banner svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html.lockdown .home-setup .rd-title-row { margin-bottom: 22px; }
+html.lockdown .home-setup .landing-sub,
+html.lockdown .home-setup .home-setup-set-h { display: none; }
+html.lockdown .home-setup .cumulative-switch-wrap.visible .rd-section-title { margin-top: 22px; }
+html.lockdown .ld-setup-line.lockdown-only { margin: 22px 0 0; font-family: var(--sans); font-size: 15px; color: var(--muted); }
+html.lockdown .home-setup .home-setup-actions { margin-top: 22px; }
+html.lockdown #landingScreen .landing-start-btn { min-width: 0; height: 52px; padding: 0 40px; font-size: 17px; }
+
+/* ── After Check answers: saving, saved, or not saved ── */
+.ld-save-layer {
+  position: fixed;
+  inset: calc(var(--top-bar-h) + env(safe-area-inset-top, 0px)) 0 0 0;
+  z-index: 900;
+  box-sizing: border-box;
+  padding: 32px;
+  overflow-y: auto;
+  background: var(--bg);
+  align-items: center;
+  justify-content: center;
+  animation: ld-save-in 0.28s ease both;
+}
+html.lockdown .ld-save-layer:not([hidden]) { display: flex; }
+@keyframes ld-save-in { from { opacity: 0; } to { opacity: 1; } }
+.ld-save-card {
+  width: 100%;
+  max-width: 460px;
+  box-sizing: border-box;
+  padding: 34px 30px;
+  border-radius: 24px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  font-family: var(--sans);
+}
+.ld-save-card .lockdown-spinner { align-self: center; width: 48px; height: 48px; }
+.ld-save-card .ld-warn-tile { align-self: center; width: 52px; height: 52px; border-radius: 16px; }
+.ld-save-card .ld-warn-tile svg { width: 24px; height: 24px; }
+.ld-ok-tile {
+  display: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--rd-good-bg);
+  color: var(--rd-good);
+  align-items: center;
+  justify-content: center;
+}
+.ld-ok-tile svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ld-save-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--text);
+}
+.ld-save-actions { margin-top: 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ld-save-actions .ld-btn { padding: 0 30px; }
+.ld-save-review {
+  height: 34px;
+  padding: 0 10px;
+  border: none;
+  background: none;
   color: var(--muted);
   font-family: var(--sans);
-  font-size: 0.85rem;
+  font-size: 14px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.ld-save-review:hover { color: var(--text); }
+.ld-save-card[data-state="saving"] .ld-ok-tile,
+.ld-save-card[data-state="saving"] .ld-warn-tile,
+.ld-save-card[data-state="saving"] .ld-save-actions,
+.ld-save-card:not([data-state="saving"]) .lockdown-spinner { display: none; }
+.ld-save-card[data-state="saved"] .ld-ok-tile { display: flex; }
+.ld-save-card[data-state="failed"] .ld-warn-tile { display: flex; }
+
+/* Phones: the chips keep only their icons. */
+@media (max-width: 599px) {
+  html.lockdown .ld-pill { margin-left: 10px; }
+  .ld-chip { width: 36px; padding: 0; }
+  .ld-chip-label { display: none; }
+  html.lockdown .ld-banner.lockdown-only { font-size: 14px; }
+  .ld-save-layer { padding: 16px; align-items: flex-end; }
+  .ld-save-card { padding: 30px 22px; border-radius: 22px; }
+  .ld-save-title { font-size: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-save-layer { animation: none; }
 }

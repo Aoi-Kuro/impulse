@@ -273,10 +273,10 @@ function _previewEl() {
 }
 
 function _placePreview() {
-  const r = _previewFor.getBoundingClientRect();
   const box = _previewBox;
+  const r = _previewFor.getBoundingClientRect();
   box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - box.offsetWidth - 8)) + 'px';
-  box.style.top = (r.bottom + 4) + 'px';
+  box.style.top = (r.bottom + (box.classList.contains('in-card') ? 8 : 4)) + 'px';
 }
 
 function _hidePreview() {
@@ -306,6 +306,11 @@ function _showPreview(input) {
   if (!r) return _hidePreview();
   const box = _previewEl();
   const key = r.ok ? 'ok:' + r.latex : 'error:' + r.error;
+  // Always floats over the page under the field, like Moodle's, so the card
+  // never grows (and the cards' paint containment can't clip it). In the
+  // redesign's cards (practice exam, Entire set) it takes their look.
+  if (box.parentElement !== document.body) document.body.appendChild(box);
+  box.classList.toggle('in-card', !!input.closest('#quizContainer .answer-row, #solveAllContainer .answer-row'));
   _previewFor = input;
   if (key !== _previewShown || box.hidden) {
     _previewShown = key;

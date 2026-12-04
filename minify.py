@@ -901,6 +901,31 @@ def publish_draft():
     print('Published.')
 
 
+# ── Prebuilt maths for Entire set (course/math/q<N>.json) ───────────────
+def prebuild_math():
+    """Runs tools/math/prebuild.mjs (headless Edge or Chrome) so first-time
+    visitors open Entire set without MathJax running. A failure only warns:
+    the files from the last good run stay, and the page checks every entry
+    against the problem text, typesetting any that don't match in place."""
+    script = os.path.join(SRC, 'tools', 'math', 'prebuild.mjs')
+    if not os.path.exists(script):
+        return None
+    if '--no-prebuilt-math' in sys.argv:
+        return 'Prebuilt maths: skipped (--no-prebuilt-math), the files from the last run are packed'
+    node = shutil.which('node')
+    if not node:
+        return 'WARNING prebuilt maths: Node.js not found, the files from the last run are packed'
+    print('Prebuilding the maths of Entire set (headless browser, up to 90 s)...')
+    try:
+        r = subprocess.run([node, script], cwd=SRC, capture_output=True, text=True, timeout=95)
+    except subprocess.TimeoutExpired:
+        return 'WARNING prebuilt maths: timed out, the files from the last run are packed'
+    lines = [l for l in (r.stdout + r.stderr).splitlines() if l.strip()]
+    if r.returncode != 0:
+        return 'WARNING prebuilt maths failed, the files from the last run are packed:\n  ' + '\n  '.join(lines[-3:])
+    return 'Prebuilt maths:\n  ' + '\n  '.join(l.split('|')[0].strip() for l in lines)
+
+
 def main():
     global ESBUILD
     project = os.path.basename(SRC.rstrip(os.sep))
@@ -911,7 +936,7 @@ def main():
     draft = '--draft' in args
     deploying = '--deploy' in args or draft
     no_hashes = '--no-nickname-hashes' in args
-    args = [a for a in args if a not in ('--deploy', '--draft', '--no-nickname-hashes')]
+    args = [a for a in args if a not in ('--deploy', '--draft', '--no-nickname-hashes', '--no-prebuilt-math')]
     zip_path = os.path.abspath(args[0]) if args else os.path.join(os.path.dirname(SRC), f'{project}-site.zip')
     ESBUILD = esbuild_path()
 
@@ -924,6 +949,9 @@ def main():
     if deploying:
         check_deploy_project(problems)
     hashes_note = copy_note = seo_note = None
+    math_note = prebuild_math()
+    if math_note:
+        print(math_note)
     try:
         for root, dirs, files in os.walk(SRC):
             dirs[:] = [d for d in dirs if d not in SKIP_DIRS]

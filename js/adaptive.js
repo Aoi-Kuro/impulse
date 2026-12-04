@@ -573,11 +573,20 @@ function adaptiveRenderConfig(quizIdx, area) {
       ${ADAPTIVE_GOALS.map(g => `<button type="button" class="adaptive-row" role="radio" aria-checked="${g.key === goal}"
         tabindex="${g.key === goal ? 0 : -1}" data-goal="${g.key}"><span class="adaptive-radio" aria-hidden="true"></span>
         <span class="adaptive-name">${g.label}</span><span class="adaptive-hint">${_adaptiveEsc(g.hint)}</span></button>`).join('')}
-    </div>`;
+    </div>
+    <p class="adaptive-goal-hint"></p>`;
   area.appendChild(block);
   const rows = [...block.querySelectorAll('.adaptive-row')];
+  // The chosen goal's hint, under the list (shown by the redesign's chips).
+  const hint = block.querySelector('.adaptive-goal-hint');
+  const showHint = (key) => {
+    const g = ADAPTIVE_GOALS.find(x => x.key === key);
+    hint.textContent = g ? g.hint : '';
+  };
+  showHint(goal);
   const choose = (btn, focus) => {
     setAdaptiveGoal(quizNum, btn.dataset.goal);
+    showHint(btn.dataset.goal);
     rows.forEach(b => {
       const on = b === btn;
       b.setAttribute('aria-checked', String(on));
@@ -673,6 +682,36 @@ function adaptiveForecast(quizNum, plan) {
     return { n: i + 1, expected, scored, size: a.answers.length, date: a.date, junk: adaptiveIsJunkAttempt(a) };
   });
   return { next, any, trend, goal: (ADAPTIVE_GOALS.find(g => g.key === plan.goal) || ADAPTIVE_GOALS[0]).label };
+}
+
+// The forecast card of the redesigned results (js/quiz-engine.js): a row
+// each for the next draw and any random draw, on a 0..N scale: the likely
+// range (80%) as a band, the expected score as a dot, and both in figures.
+function adaptiveForecastRowsHtml(f) {
+  const size = f.next.size || f.any.size;
+  const x = v => (Math.max(0, Math.min(size, v)) / size * 100).toFixed(2) + '%';
+  const ticks = Array.from({ length: size + 1 }, (_, k) => k);
+  const row = (label, sub, part) => {
+    const [lo, hi] = _adaptiveScoreRange(null, 0.8, part.dist);
+    const exp = part.expected.toFixed(1);
+    const range = lo === hi ? `likely ${lo} of ${part.size}` : `likely ${lo}–${hi} of ${part.size}`;
+    return `<div class="rf-row">
+      <div class="rf-row-label"><span>${label}</span><span>${_adaptiveEsc(sub)}</span></div>
+      <div class="rf-scale" role="img" aria-label="${label}: expected ${exp} of ${part.size}, ${range}">
+        <div class="rf-track">
+          <span class="rf-line"></span>
+          <span class="rf-band" style="left:${x(lo)};width:calc(${x(hi)} - ${x(lo)})"></span>
+          ${ticks.map(k => `<span class="rf-tick" style="left:${x(k)}"></span>`).join('')}
+          <span class="rf-dot" style="left:${x(part.expected)}"></span>
+        </div>
+        <div class="rf-nums">${ticks.map(k => `<span style="left:${x(k)}">${k}</span>`).join('')}</div>
+      </div>
+      <div class="rf-row-value"><span>${exp}<small> / ${part.size}</small></span><span>${range}</span></div>
+    </div>`;
+  };
+  return `<h2 class="rd-card-title rf-title"><span class="rf-title-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4H4v16h3"></path><path d="M17 4h3v16h-3"></path><circle cx="9.5" cy="9.5" r="1.3"></circle><circle cx="14.5" cy="9.5" r="1.3"></circle><circle cx="9.5" cy="14.5" r="1.3"></circle><circle cx="14.5" cy="14.5" r="1.3"></circle></svg></span>ML forecast</h2>
+    ${row('Next draw', f.goal, f.next)}
+    ${row('Any random draw', 'No filter', f.any)}`;
 }
 
 // The forecast section's markup: two figures for the next and any draw, the
@@ -823,8 +862,8 @@ function adaptiveProblemMapHtml(quizNum) {
       + '</svg>';
   };
   const statsHtml = `<div class="am-stats">
-        <div class="am-stat">${ring(expected / size)}<div><b>${expected.toFixed(1)}<small>/${size}</small></b><span>Expected grade</span></div></div>
-        <div class="am-stat">${ring(full)}<div><b>${fullText}</b><span>Full score probability</span></div></div>
+        <div class="am-stat">${ring(expected / size)}<div><b>${expected.toFixed(1)}<small> / ${size}</small></b><span>Expected score</span></div></div>
+        <div class="am-stat">${ring(full)}<div><b>${fullText}</b><span>Chance of a full score</span></div></div>
       </div>`;
 
   return `<div class="am">

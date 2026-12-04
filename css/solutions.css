@@ -30,12 +30,11 @@
   .solution-btn.solution-btn-hint { animation-duration: .5s; }
 }
 
-/* #saNavRail (Solve-All progress line) and #stickyScore are position:fixed
-   and independent of whichever screen is showing, so they render on top of
+/* #stickyScore is position:fixed and independent of whichever screen is
+   showing, so it renders on top of
    #solutionScreen unless hidden outright — exactly the problem, and the
    same fix, as html.settings-screen-open in css/settings.css. The class is
    toggled on <html> by openSolution/closeSolutionScreen. */
-html.solution-screen-open #saNavRail,
 html.solution-screen-open #stickyScore.visible {
   display: none !important;
 }

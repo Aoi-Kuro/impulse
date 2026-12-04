@@ -254,6 +254,8 @@
   }
 
   window.addEventListener('quiztimer:activechange', (e) => {
+    // Safe Exam Browser keeps the name: the Lockdown pill stands beside it.
+    if (document.documentElement.classList.contains('lockdown')) return;
     const active = !!(e.detail && e.detail.active);
     // Set right away, not in apply(): going home fires this just before
     // the main menu un-hides, and logo-tumble.js checks it in the same tick.

@@ -48,8 +48,23 @@ function placeCardParts(card) {
     if (layout === 'legacy' && see.nextElementSibling !== check) check.before(see);
     if (layout !== 'legacy' && see.previousElementSibling !== check) check.after(see);
   }
+  // A checked practice exam card (the redesign's Review tab, js/quiz-engine.js
+  // _buildReviewLine) keeps the note in its review line, under the answer.
+  const review = card.querySelector('.rd-rv');
+  if (note && review) {
+    if (note.parentElement !== review) review.append(note);
+    return;
+  }
   if (layout === 'legacy') {
     if (note) result.querySelector('.feedback').append(note);
+    return;
+  }
+  if (note && card.closest('#solveAllContainer')) {
+    mistakeNoteSentence(note);
+    const fold = result.querySelector('.card-fold');
+    if (note.parentElement !== result) {
+      if (fold) fold.before(note); else result.append(note);
+    }
     return;
   }
   if (note) {
@@ -58,6 +73,16 @@ function placeCardParts(card) {
     const panel = tools.nextElementSibling;
     (panel && panel.classList.contains('mistake-panel') ? panel : tools).after(note);
   }
+}
+
+// "A common mistake: " before the note, its first word lower-cased.
+function mistakeNoteSentence(note) {
+  if (note.querySelector('.rd-rv-lead')) return;
+  const first = note.firstChild;
+  if (first && first.nodeType === 3 && /^(?:[A-Z][a-z]|A\s)/.test(first.nodeValue)) {
+    first.nodeValue = first.nodeValue[0].toLowerCase() + first.nodeValue.slice(1);
+  }
+  note.insertAdjacentHTML('afterbegin', '<span class="rd-rv-lead">A common mistake: </span>');
 }
 
 function applyCardLayout() {
@@ -163,7 +188,12 @@ function smoothCardChange(card, change) {
     { transform: [`translateY(${offset}px)`, 'translateY(0)'] }, CARD_MOTION));
 
   card.classList.add('card-moving');
-  anims.push(card.animate({ transform: [`scaleY(${height0 / height1})`, 'scaleY(1)'] },
+  // The outline grows or shrinks from its bottom edge. Scaling it instead
+  // squashed its rounded corners, and put it on its own GPU layer, which
+  // moved the text above it onto one too, a fraction of a pixel off. Only
+  // this card is redrawn per frame.
+  const bottom = parseFloat(getComputedStyle(card, '::before').bottom) || 0;
+  anims.push(card.animate({ bottom: [`${bottom + delta}px`, `${bottom}px`] },
     { ...CARD_MOTION, pseudoElement: '::before' }));
 
   // Bottom up, so what just appeared travels with the block under it.
@@ -171,11 +201,17 @@ function smoothCardChange(card, change) {
   if (order[0]) { order[0].classList.add('card-bottom'); moved.push(order[0]); }
   let offset = -delta;
   order.forEach((el) => {
-    if (before.has(el)) offset = before.get(el) - after.get(el);
+    const isNew = !before.has(el);
+    if (!isNew) offset = before.get(el) - after.get(el);
     if (Math.abs(offset) < .5) return;
     el.classList.add('card-moved');
     moved.push(el);
     slide(el, offset);
+    // What just appeared shows only below its own top edge, so it comes out
+    // from under the part above without that part having to cover it.
+    if (isNew && offset < 0) {
+      anims.push(el.animate({ clipPath: [`inset(${-offset}px 0 0 0)`, 'inset(0px 0 0 0)'] }, CARD_MOTION));
+    }
   });
 
   // What closed stays on show, as a copy that slides away behind the rest.
@@ -189,8 +225,10 @@ function smoothCardChange(card, change) {
     const below = [...before.keys()].filter((b) => before.get(b) > before.get(el) && after.has(b))
       .sort((a, b) => before.get(a) - before.get(b))[0];
     const by = below ? after.get(below) - before.get(below) : delta;
+    // Going up, it is cut at its own top edge as it goes, like the opening.
+    const clip = by < 0 ? { clipPath: ['inset(0px 0 0 0)', `inset(${-by}px 0 0 0)`] } : {};
     anims.push(ghost.animate(
-      { transform: ['translateY(0)', `translateY(${by}px)`], opacity: [1, 0] }, CARD_MOTION));
+      { transform: ['translateY(0)', `translateY(${by}px)`], opacity: [1, 0], ...clip }, CARD_MOTION));
   });
 
   // The cards below, as far as the screen shows them, and then whatever
@@ -240,10 +278,22 @@ function prepareCardMotion(container) {
     entries.forEach((entry) => entry.target.classList.toggle('card-ready', entry.isIntersecting));
   }, { rootMargin: '60% 0px' });
   cards.forEach((card) => _cardReadyWatch.observe(card));
+  // The browser starts drawing a skipped card only about half a screen
+  // before it shows, so a fast fling outran it and cards came in empty.
+  // Cards within three screens are drawn ahead (.card-near), only those
+  // further off are skipped.
+  _cardNearWatch = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => entry.target.classList.toggle('card-near', entry.isIntersecting));
+  }, { rootMargin: '300% 0px' });
+  cards.forEach((card) => _cardNearWatch.observe(card));
 }
+let _cardNearWatch = null;
 
 function releaseCardMotion(container) {
   if (_cardReadyWatch) _cardReadyWatch.disconnect();
   _cardReadyWatch = null;
+  if (_cardNearWatch) _cardNearWatch.disconnect();
+  _cardNearWatch = null;
+  container.querySelectorAll(':scope > .problem-card.card-near').forEach((c) => c.classList.remove('card-near'));
   container.classList.remove('cards-settled');
 }

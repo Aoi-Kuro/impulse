@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- The site's link preview (course/preview.png), drawn in the Paper dark
+     theme. Open it from the site's local server and screenshot it at
+     1920×1080 (tools/preview/render.mjs does that). Parameters:
+       ?brand=IMPULSE&course=PHYS%20161&top=%23d7263d&side=%2358a6ff
+     (top/side: the logo cube's colours; Lumen's are swapped). -->
+<meta charset="UTF-8">
+<title>Site preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@1,900&family=Fraunces:opsz,wght@9..144,600&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#1b1712; --surface:#25201a; --text:#ece3d3; --text2:#d3c7b3; --muted:#9a8c78;
+    --accent:#e3a76f; --accent2:#8fb8de; --svg-red:#f08a7a; --svg-blue:#8fb8de;
+  }
+  html, body { margin: 0; background: var(--bg); }
+  .card {
+    position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    background: var(--bg); color: var(--text); font-family: 'Literata', Georgia, serif;
+  }
+  /* The theme's dotted paper, very faint. */
+  .dots {
+    position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(236, 227, 211, .05) 1px, transparent 1.3px);
+    background-size: 9px 9px;
+  }
+  /* Blurred glows: orange high on the left, blue low on the right. */
+  .glows { position: absolute; inset: 0; filter: blur(130px); }
+  .glows i { position: absolute; border-radius: 50%; }
+  .g1 { left: -260px; top: -320px; width: 1100px; height: 1000px; background: rgba(227, 167, 111, .30); }
+  .g2 { right: -300px; bottom: -380px; width: 1100px; height: 1000px; background: rgba(143, 184, 222, .22); }
+  .g3 { left: 620px; bottom: -520px; width: 760px; height: 640px; background: rgba(227, 167, 111, .14); }
+  .g4 { right: -200px; top: -360px; width: 620px; height: 560px; background: rgba(143, 184, 222, .10); }
+  /* The course's own figures, faint, around the edges. */
+  .figs { position: absolute; inset: 0; color: var(--text); }
+  .figs div { position: absolute; opacity: .12; }
+  .figs svg { width: 100%; height: 100%; overflow: visible; }
+  .figs text { fill: currentColor; }
+
+  .middle {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .lockup { display: flex; align-items: center; gap: 46px; }
+  .cube { width: 150px; height: 160px; filter: drop-shadow(0 18px 40px rgba(0, 0, 0, .45)); }
+  .brand {
+    font-family: 'Kanit', sans-serif; font-weight: 900; font-style: italic;
+    font-size: 168px; line-height: 1; letter-spacing: .02em; color: var(--text);
+    margin-right: 6px;
+  }
+  .bar { width: 6px; height: 118px; border-radius: 3px; background: rgba(227, 167, 111, .45); }
+  .course { font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 84px; color: var(--accent); white-space: nowrap; }
+  .tag {
+    margin-top: 76px; max-width: 1500px; text-align: center;
+    font-size: 50px; line-height: 1.45; color: var(--muted); text-wrap: balance;
+  }
+  .tag b { color: var(--text); font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="dots"></div>
+  <div class="glows"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i></div>
+  <div class="figs" id="figs"></div>
+  <div class="middle">
+    <div class="lockup">
+      <svg class="cube" viewBox="0 0 150 160" aria-hidden="true">
+        <polygon id="cTop" points="75,0 150,40 75,80 0,40"/>
+        <polygon points="0,40 75,80 75,160 0,120" fill="#ffffff"/>
+        <polygon id="cSide" points="150,40 75,80 75,160 150,120"/>
+      </svg>
+      <div class="brand" id="brand">IMPULSE</div>
+      <div class="bar"></div>
+      <div class="course" id="course">PHYS 161</div>
+    </div>
+    <div class="tag">Solve <b>practice exams</b>, work through <b>every set</b>, watch your
+      progress in <b>Stats</b> and study <b>worked solutions</b> with animated figures.</div>
+  </div>
+</div>
+<script src="/course/figures/quiz1.js"></script>
+<script src="/course/figures/quiz2.js"></script>
+<script src="/course/figures/quiz3.js"></script>
+<script src="/course/figures/quiz4.js"></script>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.getElementById('brand').textContent = q.get('brand') || 'IMPULSE';
+  document.getElementById('course').textContent = q.get('course') || 'PHYS 161';
+  document.getElementById('cTop').setAttribute('fill', q.get('top') || '#d7263d');
+  document.getElementById('cSide').setAttribute('fill', q.get('side') || '#58a6ff');
+
+  // Slots around the edges, clear of the middle: [left, top, width, height].
+  const SLOTS = [[40, 30, 560, 300], [700, 20, 520, 230], [1340, 40, 540, 300],
+                 [20, 760, 560, 300], [720, 840, 500, 220], [1360, 740, 520, 320]];
+  const all = Object.values(window.REDRAWN_FIGURES || {}).flatMap((f) => Object.values(f));
+  // Wide drawings suit the slots; pick spread-out ones for variety.
+  const wide = all.filter((s) => { const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(s); return m && m[1] / m[2] > 1.4; });
+  const pick = SLOTS.map((_, i) => wide[Math.floor((i + 0.5) * wide.length / SLOTS.length)]).filter(Boolean);
+  const box = document.getElementById('figs');
+  pick.forEach((svg, i) => {
+    const [l, t, w, h] = SLOTS[i];
+    const d = document.createElement('div');
+    d.style.cssText = `left:${l}px;top:${t}px;width:${w}px;height:${h}px;transform:rotate(${[-4, 2, 5, 3, -2, -5][i]}deg)`;
+    d.innerHTML = svg;
+    box.appendChild(d);
+  });
+  document.fonts.ready.then(() => { document.body.dataset.ready = '1'; });
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
   {
     "id": "start",
     "icon": "🚀",
-    "title": "Getting Started",
+    "title": "Getting started",
     "subsections": [
       {
         "id": "start-screen",
@@ -14,7 +14,7 @@
   {
     "id": "account",
     "icon": "👤",
-    "title": "Account & Your Data",
+    "title": "Account & your data",
     "subsections": [
       {
         "id": "start-nickname",
@@ -149,7 +149,7 @@
   {
     "id": "settings",
     "icon": "⚙️",
-    "title": "Settings & Offline",
+    "title": "Settings & offline",
     "subsections": [
       {
         "id": "settings-tabs",
@@ -178,7 +178,7 @@
   {
     "id": "about",
     "icon": "ℹ️",
-    "title": "About This Site",
+    "title": "About this site",
     "subsections": [
       {
         "id": "about-project",

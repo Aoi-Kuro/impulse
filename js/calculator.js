@@ -271,6 +271,7 @@ const CalcEngine = (() => {
         history: error ? '' : (history.length ? history.join(' ') : lastLine),
         degrees,
         hasMemory: memory !== 0,
+        memory: format(memory),
         error: error !== null,
       };
     }
@@ -282,17 +283,21 @@ const CalcEngine = (() => {
 })();
 
 (function () {
-  // Top to bottom: functions, then the keypad. [key, label, title, extra classes]
+  // Four to a row, top to bottom: the functions, then the keypad, then =
+  // across the width. [key, label, title, kind] where kind is fn (the
+  // functions, in the maths font), num, op or eq.
   const BUTTONS = [
-    ['sin', 'sin', 'Sine'], ['cos', 'cos', 'Cosine'], ['tan', 'tan', 'Tangent'], ['ctg', 'ctg', 'Cotangent'], ['ln', 'ln', 'Natural logarithm'],
-    ['asin', 'sin⁻¹', 'Inverse sine'], ['acos', 'cos⁻¹', 'Inverse cosine'], ['atan', 'tan⁻¹', 'Inverse tangent'], ['actg', 'ctg⁻¹', 'Inverse cotangent'], ['log10', 'log₁₀', 'Logarithm base 10'],
-    ['square', 'x²', 'Square'], ['cube', 'x³', 'Cube'], ['pow', 'xⁿ', 'Power: x, then xⁿ, then n'], ['e', 'e', "Euler's number"], ['log', 'logₓy', 'Any base: base, then logₓy, then y'],
-    ['sqrt', '√', 'Square root'], ['cbrt', '∛', 'Cube root'], ['root', 'ⁿ√', 'Any root: n, then ⁿ√, then x'], ['EE', 'EE', 'Times ten to the power: 6.67 EE ± 11'], ['pi', 'π', 'Pi'],
-    ['angle', 'DEG', 'Degrees or radians', 'calc-key-mode'], ['C', 'C', 'Clear everything', 'calc-key-clear'], ['CE', 'CE', 'Clear this number', 'calc-key-clear'], ['DEL', 'DEL', 'Delete the last digit', 'calc-key-clear'], ['/', '÷', 'Divide', 'calc-key-op'],
-    ['M', 'M', 'Recall memory', 'calc-key-mem'], ['7', '7'], ['8', '8'], ['9', '9'], ['*', '×', 'Multiply', 'calc-key-op'],
-    ['M+', 'M+', 'Add to memory', 'calc-key-mem'], ['4', '4'], ['5', '5'], ['6', '6'], ['-', '−', 'Subtract', 'calc-key-op'],
-    ['M-', 'M−', 'Subtract from memory', 'calc-key-mem'], ['1', '1'], ['2', '2'], ['3', '3'], ['+', '+', 'Add', 'calc-key-op'],
-    ['sign', '±', 'Change sign'], ['0', '0'], ['.', '.'], ['=', '=', 'Equals', 'calc-key-equals'],
+    ['angle', 'DEG', 'Degrees or radians', 'fn'], ['C', 'C', 'Clear everything', 'fn'], ['CE', 'CE', 'Clear this number', 'fn'], ['DEL', 'DEL', 'Delete the last digit', 'fn'],
+    ['sin', 'sin', 'Sine', 'fn'], ['cos', 'cos', 'Cosine', 'fn'], ['tan', 'tan', 'Tangent', 'fn'], ['ctg', 'ctg', 'Cotangent', 'fn'],
+    ['asin', 'sin⁻¹', 'Inverse sine', 'fn'], ['acos', 'cos⁻¹', 'Inverse cosine', 'fn'], ['atan', 'tan⁻¹', 'Inverse tangent', 'fn'], ['actg', 'ctg⁻¹', 'Inverse cotangent', 'fn'],
+    ['square', 'x²', 'Square', 'fn'], ['pow', 'xⁿ', 'Power: x, then xⁿ, then n', 'fn'], ['sqrt', '√', 'Square root', 'fn'], ['root', 'ⁿ√', 'Any root: n, then ⁿ√, then x', 'fn'],
+    ['ln', 'ln', 'Natural logarithm', 'fn'], ['log', 'logₓy', 'Any base: base, then logₓy, then y', 'fn'], ['e', 'e', "Euler's number", 'fn'], ['pi', 'π', 'Pi', 'fn'],
+    ['EE', 'EE', 'Times ten to the power: 6.67 EE ± 11', 'fn'], ['M', 'M', 'Recall memory', 'fn'], ['M+', 'M+', 'Add to memory', 'fn'], ['M-', 'M−', 'Subtract from memory', 'fn'],
+    ['7', '7', '', 'num'], ['8', '8', '', 'num'], ['9', '9', '', 'num'], ['/', '÷', 'Divide', 'op'],
+    ['4', '4', '', 'num'], ['5', '5', '', 'num'], ['6', '6', '', 'num'], ['*', '×', 'Multiply', 'op'],
+    ['1', '1', '', 'num'], ['2', '2', '', 'num'], ['3', '3', '', 'num'], ['-', '−', 'Subtract', 'op'],
+    ['sign', '±', 'Change sign', 'num'], ['0', '0', '', 'num'], ['.', '.', 'Decimal point', 'num'], ['+', '+', 'Add', 'op'],
+    ['=', '=', 'Equals', 'eq'],
   ];
   const NUMBER_KEYS = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.']);
   const KEYBOARD = {
@@ -304,8 +309,7 @@ const CalcEngine = (() => {
   let panel = null;
   let historyEl = null;
   let displayEl = null;
-  let angleEl = null;
-  let memoryEl = null;
+  let statusEl = null;
   let angleKey = null;
 
   function render() {
@@ -314,9 +318,8 @@ const CalcEngine = (() => {
     displayEl.textContent = v.display;
     displayEl.classList.toggle('error', v.error);
     displayEl.classList.toggle('long', v.display.length > 13);
-    angleEl.textContent = v.degrees ? 'DEG' : 'RAD';
     angleKey.textContent = v.degrees ? 'DEG' : 'RAD';
-    memoryEl.hidden = !v.hasMemory;
+    statusEl.textContent = (v.hasMemory ? `M = ${v.memory} | ` : '') + (v.degrees ? 'Degrees' : 'Radians');
   }
 
   function press(key) {
@@ -329,22 +332,23 @@ const CalcEngine = (() => {
     panel.id = 'calculator';
     panel.tabIndex = -1;
     panel.setAttribute('aria-label', 'Calculator');
+    // The head is the handle to drag it by.
     panel.innerHTML = `
       <div class="calc-head">
-        <span class="calc-title">Calculator</span>
-        <button type="button" class="stats-close-btn calc-close" title="Hide calculator" aria-label="Hide calculator">✕</button>
+        <span class="calc-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h.01"></path><path d="M15 5h.01"></path><path d="M9 12h.01"></path><path d="M15 12h.01"></path><path d="M9 19h.01"></path><path d="M15 19h.01"></path></svg>Calculator</span>
+        <button type="button" class="calc-close" title="Hide calculator" aria-label="Hide calculator"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg></button>
       </div>
       <div class="calc-screen">
-        <div class="calc-status"><span class="calc-angle"></span><span class="calc-memory" hidden>M</span></div>
         <div class="calc-history"></div>
         <div class="calc-display" role="status" aria-live="polite"></div>
+        <div class="calc-status"></div>
       </div>
       <div class="calc-keys"></div>`;
     const keys = panel.querySelector('.calc-keys');
-    BUTTONS.forEach(([key, label, title, cls]) => {
+    BUTTONS.forEach(([key, label, title, kind]) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `calc-key ${cls || ''}`.trim();
+      b.className = `calc-key calc-key-${kind}`;
       b.textContent = label;
       b.dataset.key = key;
       b.tabIndex = -1;
@@ -353,8 +357,7 @@ const CalcEngine = (() => {
     });
     historyEl = panel.querySelector('.calc-history');
     displayEl = panel.querySelector('.calc-display');
-    angleEl = panel.querySelector('.calc-angle');
-    memoryEl = panel.querySelector('.calc-memory');
+    statusEl = panel.querySelector('.calc-status');
     angleKey = panel.querySelector('[data-key="angle"]');
 
     keys.addEventListener('click', (e) => {
@@ -379,13 +382,24 @@ const CalcEngine = (() => {
     press(key);
   }
 
+  // It opens at the bottom right (css/calculator.css) and stays where it is
+  // dragged to, always whole and under the top bar.
   function clampToScreen() {
+    if (!panel.style.left) return;
     const r = panel.getBoundingClientRect();
+    const barH = document.querySelector('.top-bar-backdrop')?.getBoundingClientRect().bottom || 56;
     const left = Math.min(Math.max(8, r.left), Math.max(8, innerWidth - r.width - 8));
-    const top = Math.min(Math.max(8, r.top), Math.max(8, innerHeight - r.height - 8));
+    const top = Math.min(Math.max(barH + 8, r.top), Math.max(barH + 8, innerHeight - r.height - 8));
     panel.style.left = `${left}px`;
     panel.style.top = `${top}px`;
+  }
+
+  function pinPosition() {
+    const r = panel.getBoundingClientRect();
+    panel.style.left = `${r.left}px`;
+    panel.style.top = `${r.top}px`;
     panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
   }
 
   function enableDragging(handle) {
@@ -400,6 +414,7 @@ const CalcEngine = (() => {
       startY = e.clientY;
       startLeft = r.left;
       startTop = r.top;
+      pinPosition();
       handle.setPointerCapture(e.pointerId);
       panel.classList.add('dragging');
     });
@@ -407,7 +422,6 @@ const CalcEngine = (() => {
       if (!handle.hasPointerCapture(e.pointerId)) return;
       panel.style.left = `${startLeft + e.clientX - startX}px`;
       panel.style.top = `${startTop + e.clientY - startY}px`;
-      panel.style.right = 'auto';
       clampToScreen();
     });
     const stop = () => panel.classList.remove('dragging');
@@ -418,7 +432,9 @@ const CalcEngine = (() => {
   function setOpen(open) {
     if (!panel) build();
     panel.classList.toggle('open', open);
-    document.getElementById('calcToggleBtn').classList.toggle('active', open);
+    const btn = document.getElementById('calcToggleBtn');
+    btn.classList.toggle('active', open);
+    btn.setAttribute('aria-pressed', String(open));
     if (open) {
       clampToScreen();
       panel.focus({ preventScroll: true });

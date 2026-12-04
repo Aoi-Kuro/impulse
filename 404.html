@@ -1,28 +1,316 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head data-course="phys161">
 <!-- Served for any address with no file behind it. Without this file,
      Cloudflare Pages takes the site for a single-page app and answers every
      missing file with index.html and a 200, which a browser or sw.js would
-     then keep as that script or picture. -->
+     then keep as that script or picture.
+
+     The canvas's Page not found board: the top bar, a big 404, one line,
+     Back home | Open the manual, and the site's cube bouncing around the
+     page in 3D (click or tap to kick it; it counts bounces and corners).
+     Self-contained: every path is absolute, since this page answers at any
+     depth, and nothing here needs the app's own scripts but the course
+     names (js/course-config.js). data-course must match index.html's. -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
 <title>Page not found</title>
 <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@200;600&family=Kanit:ital,wght@1,900&display=swap" rel="stylesheet">
+<script src="/js/course-config.js"></script>
+<script>
+  // The look the site was last left in (the same key index.html reads).
+  try {
+    if (localStorage.getItem(STORAGE_PREFIX + '-theme') === 'light') document.documentElement.classList.add('light');
+  } catch (e) { /* no storage: dark */ }
+</script>
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 4px;
-         text-align: center; padding: 16px; font: 16px system-ui, sans-serif;
-         background: #f4f8fa; color: #14252e; }
-  a { color: #0b6fb8; }
-  @media (prefers-color-scheme: dark) {
-    body { background: #081b26; color: #e3f4f8; }
-    a { color: #58a6ff; }
+  :root {
+    --bg: #0b0b0c; --chip: #232326; --pill: rgba(28, 28, 30, 0.85); --line: rgba(255, 255, 255, 0.08);
+    --line2: rgba(255, 255, 255, 0.2); --text: #f5f5f7; --sec: #8e8e93; --accent: #2997ff; --shadow: rgba(0, 0, 0, 0.6);
+    --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --display: 'Inter Tight', 'Inter', system-ui, sans-serif;
+    --brand: 'Kanit', 'Inter', system-ui, sans-serif;
+    --side: max(48px, calc((100vw - 1120px) / 2));
+  }
+  html.light {
+    --bg: #e9e9ee; --chip: #e8e8ed; --pill: rgba(255, 255, 255, 0.9); --line: rgba(0, 0, 0, 0.08);
+    --line2: rgba(0, 0, 0, 0.2); --text: #1d1d1f; --sec: #6e6e73; --accent: #0066cc; --shadow: rgba(0, 0, 0, 0.22);
+  }
+  @media (max-width: 599px) { :root { --side: 20px; } }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: crosshair; touch-action: manipulation; }
+  .glow { position: absolute; background: var(--accent); opacity: 0; pointer-events: none; }
+  .glow.l { left: 0; top: 0; bottom: 0; width: 3px; }
+  .glow.r { right: 0; top: 0; bottom: 0; width: 3px; }
+  .glow.t { left: 0; right: 0; top: 0; height: 3px; }
+  .glow.b { left: 0; right: 0; bottom: 0; height: 3px; }
+
+  .cube-box { position: absolute; left: 0; top: 0; perspective: 700px; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 24px 30px var(--shadow)); pointer-events: none; will-change: transform; }
+  .cube { position: relative; transform-style: preserve-3d; }
+  .cube span { position: absolute; inset: 0; border-radius: 6px; }
+
+  .copy { position: relative; z-index: 2; padding: 110px var(--side) 0; display: flex; flex-direction: column; align-items: flex-start; pointer-events: none; }
+  /* The text on glass, like the top bar: the cube blurs behind it instead
+     of crossing the letters. */
+  .copy-card {
+    margin-left: -32px;
+    padding: 28px 32px 32px;
+    border-radius: 28px;
+    background: color-mix(in srgb, var(--bg) 72%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border: 1px solid var(--tb-line);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    pointer-events: auto;
+  }
+  .big { font-family: var(--display); font-size: 200px; font-weight: 200; line-height: 0.9; letter-spacing: -0.05em; }
+  h1 { margin: 18px 0 0; font-family: var(--display); font-size: 40px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+  .lead { margin: 10px 0 0; max-width: 460px; font-size: 18px; line-height: 1.5; color: var(--sec); }
+  .actions { margin-top: 26px; display: flex; gap: 10px; flex-wrap: wrap; pointer-events: auto; }
+  .btn { height: 48px; padding: 0 24px; border-radius: 980px; text-decoration: none; font-size: 16px; font-weight: 500; display: inline-flex; align-items: center; }
+  .btn.primary { background: #0071e3; color: #ffffff; }
+  .btn.primary:hover { background: #0077ed; }
+  .btn.quiet { background: var(--chip); color: var(--text); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .toast { position: absolute; left: 50%; top: 50%; z-index: 2; transform: translate(-50%, -50%); font-family: var(--brand); font-weight: 900; font-style: italic; font-size: 80px; letter-spacing: 0.02em; color: var(--accent); opacity: 0; pointer-events: none; white-space: nowrap; }
+  .foot { position: absolute; z-index: 2; left: var(--side); right: var(--side); bottom: 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--sec); pointer-events: none; }
+  .tally { height: 32px; padding: 0 12px; border-radius: 980px; background: var(--pill); display: flex; align-items: center; gap: 8px; }
+  .tally i { width: 8px; height: 8px; border-radius: 2px; background: #d93a3a; }
+  .tally b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tally .sep { color: var(--line2); }
+
+  @media (max-width: 1023px) {
+    .copy { padding-top: 96px; }
+    .big { font-size: 170px; }
+    h1 { font-size: 36px; }
+    .lead { font-size: 17px; }
+    .toast { font-size: 64px; }
+  }
+  @media (max-width: 599px) {
+    .copy { padding-top: 48px; }
+    .big { font-size: 120px; }
+    h1 { font-size: 28px; }
+    .lead { font-size: 15px; }
+    .copy-card { margin-left: -16px; padding: 20px 16px 22px; border-radius: 22px; }
+    .toast { font-size: 44px; }
+  }
+
+  /* ── The site's top bar (index.html, css/redesign.css), copied to the
+     pixel: logo, wordmark and course on the left. Only that side: these pages
+     have no links or Log in. ── */
+  @font-face { font-family: 'Kanit'; font-style: italic; font-weight: 900; font-display: swap; src: local('Kanit Black Italic'), local('Kanit-BlackItalic'), url('/vendor/fonts/kanit/Kanit-BlackItalic.ttf') format('truetype'); }
+  :root { --tb-line: rgba(255, 255, 255, 0.09); --tb-surface: #161618; --tb-gutter: max(48px, calc((100vw - 1120px) / 2)); }
+  html.light { --tb-line: rgba(0, 0, 0, 0.08); --tb-surface: #ffffff; }
+  @media (max-width: 599px) { :root { --tb-gutter: 20px; } }
+  .tb {
+    position: relative; z-index: 1000; flex: none; height: 56px;
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--tb-line);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  /* The site's page has a scrollbar beside it; these keep its room too, so
+     the logo and Log in land on the same pixels. */
+  html { scrollbar-gutter: stable; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+  .tb-in { position: absolute; top: 0; height: 56px; left: max(48px, calc((100% - 1120px) / 2)); right: max(48px, calc((100% - 1120px) / 2)); display: flex; align-items: center; justify-content: space-between; font-feature-settings: 'cv11', 'ss01'; }
+  .tb-nav a, .tb-row a, .tb-login { line-height: normal; }
+  .tb-course { line-height: 16px; }
+  .tb-login { line-height: 18.2px; }
+  @media (max-width: 599px) { .tb-in { left: 20px; right: 20px; } }
+  .tb-logo { display: flex; align-items: center; height: 56px; color: var(--text); text-decoration: none; }
+  .tb-logo:hover { opacity: 0.85; }
+  .tb-logo img { width: 22px; height: auto; display: block; }
+  .tb-word { margin-left: 10px; font-family: 'Kanit', 'Inter', sans-serif; font-size: 17px; font-weight: 900; font-style: italic; letter-spacing: 0.03em; line-height: 17px; }
+  .tb-course { margin-left: 16px; padding-left: 12px; border-left: 1px solid var(--tb-line); font-size: 13px; font-weight: 500; color: var(--sec); white-space: nowrap; }
+  .tb-right { display: flex; align-items: center; gap: 32px; font-size: 14px; }
+  .tb-nav { display: flex; gap: 32px; }
+  .tb-nav a, .tb-row a { position: relative; padding: 8px 0; color: var(--text); text-decoration: none; font-size: 14px; }
+  .tb-nav a:hover, .tb-row a:hover { opacity: 0.75; }
+  .tb-login { padding: 7px 16px; border-radius: 980px; background: #0071e3; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 500; line-height: 18.2px; }
+  .tb-login:hover { background: #0077ed; }
+  .tb-account { width: 34px; height: 34px; box-sizing: border-box; border: 1px solid var(--tb-line); border-radius: 50%; background: var(--tb-surface); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .tb-account svg, .tb-account img { width: 62%; height: 62%; border-radius: 3px; display: block; }
+  .tb-account[hidden], .tb-login[hidden] { display: none; }
+  .tb-row { display: none; }
+  @media (max-width: 1023px) {
+    .tb-right, .tb-nav { gap: 28px; }
+    .tb-nav a { padding: 12px 0; }
+    .tb-login { padding: 8px 16px; }
+    .tb-account { width: 40px; height: 40px; }
+  }
+  @media (min-width: 600px) and (max-width: 719px) { .tb-course { display: none; } }
+  @media (max-width: 599px) {
+    .tb-logo img { width: 20px; }
+    .tb-word { margin-left: 9px; font-size: 16px; line-height: 16px; }
+    .tb-course { margin-left: 13px; padding-left: 10px; font-size: 12px; }
+    .tb-nav { display: none; }
+    .tb-account { width: 44px; height: 44px; }
+    .tb-row { display: flex; flex: none; gap: 28px; height: 44px; padding: 0 20px; border-bottom: 1px solid var(--tb-line); }
+    .tb-row a { padding: 12px 0; font-size: 15px; }
   }
 </style>
 </head>
 <body>
-<h1>Page not found</h1>
-<p><a href="/">Go to the home page</a></p>
+<header class="tb">
+  <div class="tb-in">
+    <a class="tb-logo" href="/" title="Main menu">
+      <img src="/favicon/favicon.svg" alt="Logo">
+      <span class="tb-word" id="tbWord"></span>
+      <span class="tb-course" id="tbCourse"></span>
+    </a>
+  </div>
+</header>
+<script>
+  // The course's names, as on the site.
+  (function () {
+    if (typeof BRAND_NAME === 'string') document.getElementById('tbWord').textContent = BRAND_NAME;
+    if (typeof COURSE_CODE_DISPLAY === 'string') document.getElementById('tbCourse').textContent = COURSE_CODE_DISPLAY;
+  })();
+</script>
+<main class="stage" id="stage">
+  <span class="glow l" aria-hidden="true"></span><span class="glow r" aria-hidden="true"></span>
+  <span class="glow t" aria-hidden="true"></span><span class="glow b" aria-hidden="true"></span>
+  <div class="cube-box" id="cubeBox" aria-hidden="true"><div class="cube" id="cube">
+    <span id="fFront"></span><span id="fBack"></span><span id="fRight"></span><span id="fLeft"></span><span id="fTop"></span><span id="fBottom"></span>
+  </div></div>
+  <div class="copy"><div class="copy-card">
+    <span class="big" aria-hidden="true">404</span>
+    <h1>This page drifted off.</h1>
+    <p class="lead">The link may be old, or the page has moved. Everything else is right where you left it.</p>
+    <div class="actions">
+      <a class="btn primary" href="/">Back home</a>
+      <a class="btn quiet" href="/#manual">Open the manual</a>
+    </div>
+  </div></div>
+  <span class="toast" id="toast" role="status">CORNER!</span>
+  <div class="foot">
+    <span class="tally"><i></i>Corners hit <b id="corners">0</b><span class="sep">|</span>Bounces <b id="bounces">0</b></span>
+    <span id="hint">Click anywhere to kick the cube</span>
+  </div>
+</main>
+<script>
+(function () {
+  // The course's names, from js/course-config.js.
+  // The cube in the course's colours: the logo's top and side, light front.
+  const top = typeof CUBE_TOP === 'string' ? CUBE_TOP : '#d93a3a';
+  const side = typeof CUBE_SIDE === 'string' ? CUBE_SIDE : '#3b7ddd';
+  const shade = (hex, k) => {
+    const n = parseInt(hex.slice(1), 16);
+    const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * k));
+    return `rgb(${c.join(',')})`;
+  };
+  const stage = document.getElementById('stage');
+  const box = document.getElementById('cubeBox');
+  const cube = document.getElementById('cube');
+  const glows = ['l', 'r', 't', 'b'].map((k) => stage.querySelector('.glow.' + k));
+  const toast = document.getElementById('toast');
+  const cornersEl = document.getElementById('corners');
+  const bouncesEl = document.getElementById('bounces');
+  const phone = () => innerWidth < 600;
+  if (phone()) document.getElementById('hint').textContent = 'Tap to kick the cube';
+
+  const size = () => (innerWidth < 600 ? 70 : innerWidth < 1024 ? 100 : 120);
+  let S = size(), B = Math.round(S * 1.45);
+  function layout() {
+    S = size(); B = Math.round(S * 1.45);
+    box.style.width = box.style.height = B + 'px';
+    cube.style.width = cube.style.height = S + 'px';
+    const h = S / 2;
+    const faces = {
+      fFront: ['translateZ(' + h + 'px)', '#e8ebf0'], fBack: ['rotateY(180deg) translateZ(' + h + 'px)', '#c9ccd3'],
+      fRight: ['rotateY(90deg) translateZ(' + h + 'px)', side], fLeft: ['rotateY(-90deg) translateZ(' + h + 'px)', shade(side, 0.72)],
+      fTop: ['rotateX(90deg) translateZ(' + h + 'px)', top], fBottom: ['rotateX(-90deg) translateZ(' + h + 'px)', shade(top, 0.78)],
+    };
+    Object.entries(faces).forEach(([id, [tf, bg]]) => {
+      const f = document.getElementById(id);
+      f.style.transform = tf;
+      f.style.background = bg;
+    });
+  }
+  layout();
+  addEventListener('resize', layout);
+
+  const V = 230;
+  const s = { x: 260, y: 140, vx: 1, vy: 0.72, rx: -24, ry: 38, rz: 0, wx: 24, wy: 46, wz: 0, glow: [0, 0, 0, 0], corners: 0, bounces: 0, toast: 0, lastX: -9, lastY: -9, squash: 0 };
+  const len = Math.hypot(s.vx, s.vy);
+  s.vx = s.vx / len * V; s.vy = s.vy / len * V;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function step(dt, time) {
+    const W = stage.clientWidth, H = stage.clientHeight;
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    let hitX = false, hitY = false;
+    if (s.x < 0) { s.x = 0; s.vx = Math.abs(s.vx); s.glow[0] = 1; hitX = true; }
+    if (s.x > W - B) { s.x = W - B; s.vx = -Math.abs(s.vx); s.glow[1] = 1; hitX = true; }
+    if (s.y < 0) { s.y = 0; s.vy = Math.abs(s.vy); s.glow[2] = 1; hitY = true; }
+    if (s.y > H - B) { s.y = H - B; s.vy = -Math.abs(s.vy); s.glow[3] = 1; hitY = true; }
+    if (hitX) { s.lastX = time; s.wz += (s.vy / V) * 160 * (s.vx > 0 ? 1 : -1); s.wy += (Math.random() - 0.5) * 220; s.bounces++; s.squash = 1; }
+    if (hitY) { s.lastY = time; s.wz -= (s.vx / V) * 160 * (s.vy > 0 ? 1 : -1); s.wx += (Math.random() - 0.5) * 220; s.bounces++; s.squash = 1; }
+    // Both walls within a moment of each other: a corner.
+    if ((hitX || hitY) && Math.abs(s.lastX - s.lastY) < 0.14) { s.corners++; s.toast = 1; s.lastX = -9; s.lastY = -9; }
+    // Back towards the cruising speed after a kick.
+    const sp = Math.hypot(s.vx, s.vy) || 1;
+    const k = 1 + (V / sp - 1) * Math.min(1, dt * 1.6);
+    s.vx *= k; s.vy *= k;
+    const damp = Math.exp(-dt * 0.9);
+    s.wx = 24 + (s.wx - 24) * damp; s.wy = 46 + (s.wy - 46) * damp; s.wz *= damp;
+    s.rx += s.wx * dt; s.ry += s.wy * dt; s.rz += s.wz * dt;
+    for (let i = 0; i < 4; i++) s.glow[i] = Math.max(0, s.glow[i] - dt * 2.2);
+    s.toast = Math.max(0, s.toast - dt * 0.6);
+    s.squash = Math.max(0, s.squash - dt * 6);
+  }
+  function draw() {
+    const sq = 1 - 0.1 * s.squash;
+    box.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) scale(${sq.toFixed(3)})`;
+    cube.style.transform = `rotateX(${s.rx.toFixed(1)}deg) rotateY(${s.ry.toFixed(1)}deg) rotateZ(${s.rz.toFixed(1)}deg)`;
+    glows.forEach((g, i) => { g.style.opacity = s.glow[i].toFixed(2); });
+    cornersEl.textContent = s.corners;
+    bouncesEl.textContent = s.bounces;
+    toast.style.opacity = Math.min(1, s.toast * 2).toFixed(2);
+    toast.style.transform = `translate(-50%, -50%) scale(${(1 + (1 - s.toast) * 0.4).toFixed(2)})`;
+  }
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!reduced && !document.hidden) step(dt, now / 1000);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  draw();
+  requestAnimationFrame(loop);
+
+  // A click or tap kicks the cube away from that point.
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('a')) return;
+    const r = stage.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    let dx = s.x + B / 2 - px, dy = s.y + B / 2 - py;
+    const d = Math.hypot(dx, dy) || 1;
+    dx /= d; dy /= d;
+    s.vx += dx * 520; s.vy += dy * 520;
+    s.wx += (Math.random() - 0.5) * 600; s.wy += (Math.random() - 0.5) * 600; s.wz += (Math.random() - 0.5) * 400;
+  });
+})();
+</script>
 </body>
 </html>

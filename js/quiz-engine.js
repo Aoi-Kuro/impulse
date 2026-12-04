@@ -256,7 +256,7 @@ function _disarmResetConfirm(btn) {
   btn.classList.remove('confirming');
   btn.title = 'Reset all filter preferences';
   const label = btn.querySelector('.filter-reset-label');
-  if (label) label.textContent = '↺ Reset';
+  if (label) label.textContent = 'Reset';
 }
 
 function doResetFilterPreferences() {
@@ -356,22 +356,42 @@ function renderFilterConfigArea(quizIdx, area) {
   if (mode === 'topic') {
     const { allTopics } = loadTopicsForQuiz(quizIdx);
     const topicKey = STORAGE_PREFIX + '_topics_q' + (quizIdx + 1);
+    const counts = {};
+    QUIZZES[quizIdx].problems.forEach(p => { counts[p.topic] = (counts[p.topic] || 0) + 1; });
+    const save = () => {
+      localStorage.setItem(topicKey, JSON.stringify([...cumulativeTopics[quizIdx]]));
+      updateFilterActiveNote();
+    };
     const block = document.createElement('div');
     block.className = 'topic-chip-block';
+    const chips = [];
     allTopics.forEach(topic => {
       const isChecked = cumulativeTopics[quizIdx].has(topic);
       const lbl = document.createElement('label');
       lbl.className = 'topic-chip' + (isChecked ? ' active' : '');
-      lbl.innerHTML = `<input type="checkbox" value="${topic}" ${isChecked ? 'checked' : ''}>${topic}`;
-      lbl.querySelector('input').addEventListener('change', e => {
+      lbl.innerHTML = `<input type="checkbox" value="${topic}" ${isChecked ? 'checked' : ''}>${topic}<span class="topic-chip-count">${counts[topic] || 0}</span>`;
+      const input = lbl.querySelector('input');
+      input.addEventListener('change', e => {
         if (e.target.checked) { cumulativeTopics[quizIdx].add(topic); lbl.classList.add('active'); }
         else { cumulativeTopics[quizIdx].delete(topic); lbl.classList.remove('active'); }
-        localStorage.setItem(topicKey, JSON.stringify([...cumulativeTopics[quizIdx]]));
-        updateFilterActiveNote();
+        save();
       });
+      chips.push({ topic, lbl, input });
       block.appendChild(lbl);
     });
     area.appendChild(block);
+    // Select all / Clear. An empty selection means no topic filter (every
+    // problem can be drawn), same as before.
+    const links = document.createElement('div');
+    links.className = 'topic-chip-links';
+    links.innerHTML = '<button type="button" data-all="1">Select all</button><button type="button" data-all="0">Clear</button>';
+    links.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      const all = b.dataset.all === '1';
+      cumulativeTopics[quizIdx] = new Set(all ? allTopics : []);
+      chips.forEach(c => { c.input.checked = all; c.lbl.classList.toggle('active', all); });
+      save();
+    }));
+    area.appendChild(links);
     return;
   }
 
@@ -384,25 +404,25 @@ function renderFilterConfigArea(quizIdx, area) {
                        ranges: cumulativeNumFilter[quizIdx]?.rangesRaw || '' };
     const block = document.createElement('div');
     block.className = 'num-filter-block';
+    const exc = numMeta.incexc === 'exclude';
     block.innerHTML = `
-      <div class="incexc-row">
-        <span class="filter-mode-option${numMeta.incexc !== 'exclude' ? ' active' : ''}" data-opt="include">Include</span>
-        <div class="mode-toggle-track small${numMeta.incexc === 'exclude' ? ' on' : ''}" id="incExcToggle_${quizIdx}"><div class="mode-toggle-knob"></div></div>
-        <span class="filter-mode-option${numMeta.incexc === 'exclude' ? ' active' : ''}" data-opt="exclude">Exclude</span>
+      <div class="incexc-row rd-seg" role="radiogroup" aria-label="Include or exclude">
+        <button type="button" role="radio" class="rd-seg-btn${exc ? '' : ' active'}" data-opt="include" aria-checked="${!exc}">Include</button>
+        <button type="button" role="radio" class="rd-seg-btn${exc ? ' active' : ''}" data-opt="exclude" aria-checked="${exc}">Exclude</button>
       </div>
-      <input type="text" class="num-filter-input" id="numRangesInput_${quizIdx}" placeholder="e.g. 5-6, 3, 15-19" value="${numMeta.ranges || ''}">`;
+      <input type="text" class="num-filter-input" id="numRangesInput_${quizIdx}" aria-label="Problem numbers" placeholder="e.g. 5-6, 3, 15-19" value="${numMeta.ranges || ''}">`;
     area.appendChild(block);
-    const track = block.querySelector(`#incExcToggle_${quizIdx}`);
-    const [includeLbl, excludeLbl] = block.querySelectorAll('.filter-mode-option');
-    track.addEventListener('click', () => {
-      const next = cumulativeNumFilter[quizIdx].incexc === 'exclude' ? 'include' : 'exclude';
+    const segBtns = [...block.querySelectorAll('.incexc-row .rd-seg-btn')];
+    segBtns.forEach(btn => btn.addEventListener('click', () => {
+      const next = btn.dataset.opt;
       cumulativeNumFilter[quizIdx].incexc = next;
       localStorage.setItem(numKey, JSON.stringify({ incexc: next, ranges: cumulativeNumFilter[quizIdx].rangesRaw }));
-      track.classList.toggle('on', next === 'exclude');
-      includeLbl.classList.toggle('active', next !== 'exclude');
-      excludeLbl.classList.toggle('active', next === 'exclude');
+      segBtns.forEach(b => {
+        b.classList.toggle('active', b.dataset.opt === next);
+        b.setAttribute('aria-checked', String(b.dataset.opt === next));
+      });
       updateFilterActiveNote();
-    });
+    }));
     block.querySelector(`#numRangesInput_${quizIdx}`).addEventListener('input', e => {
       cumulativeNumFilter[quizIdx].rangesRaw = e.target.value;
       cumulativeNumFilter[quizIdx].ranges = parseNumRanges(e.target.value);
@@ -427,18 +447,16 @@ function renderFilterConfigArea(quizIdx, area) {
     // children slot directly into the parent's three grid columns while the
     // label itself still toggles its checkbox on a click anywhere in the row.
     const block = document.createElement('div');
-    block.className = 'type-filter-grid';
+    block.className = 'type-filter-chips';
     FILTER_TYPE_STATUS_OPTIONS.forEach(opt => {
       const isChecked = cumulativeTypeFilter[quizIdx].has(opt.key);
       const lbl = document.createElement('label');
-      lbl.className = 'type-filter-row';
-      lbl.innerHTML = `
-        <input type="checkbox" class="type-filter-checkbox" value="${opt.key}" ${isChecked ? 'checked' : ''}>
-        <span class="type-filter-label">${opt.label}</span>
-        <span class="score-box ${opt.cls} type-filter-swatch">P0</span>`;
+      lbl.className = 'topic-chip type-chip' + (isChecked ? ' active' : '');
+      lbl.innerHTML = `<input type="checkbox" class="type-filter-checkbox" value="${opt.key}" ${isChecked ? 'checked' : ''}>`
+        + `<span class="type-chip-dot type-chip-${opt.key}" aria-hidden="true"></span>${opt.label}`;
       lbl.querySelector('input').addEventListener('change', e => {
-        if (e.target.checked) cumulativeTypeFilter[quizIdx].add(opt.key);
-        else cumulativeTypeFilter[quizIdx].delete(opt.key);
+        if (e.target.checked) { cumulativeTypeFilter[quizIdx].add(opt.key); lbl.classList.add('active'); }
+        else { cumulativeTypeFilter[quizIdx].delete(opt.key); lbl.classList.remove('active'); }
         localStorage.setItem(typeKey, JSON.stringify([...cumulativeTypeFilter[quizIdx]]));
         updateFilterActiveNote();
       });
@@ -506,7 +524,7 @@ function buildQuizTopicBlock(container, quizIdx, label) {
     { key: 'topic',  label: 'Topic' },
     { key: 'number', label: 'Number' },
     { key: 'type',   label: 'Type' },
-    ...(adaptiveOk ? [{ key: 'adaptive', label: 'Adaptive ML' }] : []),
+    ...(adaptiveOk ? [{ key: 'adaptive', label: 'ML guidance' }] : []),
   ].map(t => `<button type="button" class="filter-type-tab${mode === t.key ? ' active' : ''}" data-mode="${t.key}">${t.label}</button>`).join('');
   container.appendChild(tabsRow);
   tabsRow.querySelectorAll('.filter-type-tab').forEach(btn => {
@@ -554,7 +572,7 @@ function initTopics() {
   const applyRow = document.createElement('div');
   applyRow.className = 'filter-apply-row';
   applyRow.innerHTML = '<div class="filter-apply-actions">'
-    + '<button type="button" class="btn filter-apply-btn" id="filterApplyBtn" onclick="applyFilter()" disabled>Apply filter ↺</button>'
+    + '<button type="button" class="btn filter-apply-btn" id="filterApplyBtn" onclick="applyFilter()" disabled>Apply and redraw</button>'
     + '</div>';
   if (resetBtn) applyRow.querySelector('#filterApplyBtn').before(resetBtn);
   container.appendChild(applyRow);
@@ -678,12 +696,12 @@ function _syncFilterPending() {
 // keep, per set, and how many problems that leaves.
 function _filterInfo() {
   if (_filterPending()) {
-    return { title: 'Filter changed: not applied yet', lines: ['Press Apply filter ↺ to draw a new exam with it.'] };
+    return { title: 'Filter changed: not applied yet', lines: ['Press Apply and redraw to draw a new exam with it.'] };
   }
   if (_adaptiveDrawActive()) {
     const n = _lastDrawAdaptive && typeof adaptiveNote === 'function' ? adaptiveNote() : null;
-    if (!n) return { title: 'Adaptive ML', lines: ['Your next draw (New exam) is picked for you.'] };
-    return { title: `Adaptive ML | ${n.goal}`, lines: [n.text, n.mix].filter(Boolean), extra: n.extra };
+    if (!n) return { title: 'ML guidance', lines: ['Your next draw (New exam) is picked for you.'] };
+    return { title: `ML guidance | ${n.goal}`, lines: [n.text, n.mix].filter(Boolean), extra: n.extra };
   }
   const cumulative = selectedCumulativeMode === 'cumulative' && selectedQuizNum >= 2;
   const indices = cumulative ? Array.from({ length: selectedQuizNum }, (_, i) => i) : [selectedQuizNum - 1];
@@ -801,32 +819,59 @@ function _filterModeLabel(quizIdx) {
   const mode = cumulativeFilterMode[quizIdx] || 'none';
   if (mode === 'adaptive') {
     const g = typeof ADAPTIVE_GOALS !== 'undefined' && ADAPTIVE_GOALS.find(x => x.key === getAdaptiveGoal(quizIdx + 1));
-    return 'Adaptive ML' + (g ? ` | ${g.label}` : '');
+    return 'ML guidance' + (g ? ` | ${g.label}` : '');
   }
   return { none: 'No filter', topic: 'Topic', number: 'Number', type: 'Type' }[mode] || 'No filter';
 }
 
 // What the bar says is chosen: the one set's filter, or each filtered set's.
+// The line beside "Filter": what the next draw uses, e.g. "9 of 11 topics |
+// 120 problems". With several sets (cumulative), each set's filter.
+function _filterSummary(quizIdx) {
+  const problems = QUIZZES[quizIdx].problems;
+  const mode = cumulativeFilterMode[quizIdx] || 'none';
+  const kept = problems.filter(p => problemPassesFilter(p, quizIdx)).length;
+  const pool = `${kept} problem${kept === 1 ? '' : 's'}`;
+  if (mode === 'adaptive') return _filterModeLabel(quizIdx);
+  if (mode === 'topic') {
+    const all = new Set(problems.map(p => p.topic)).size;
+    const sel = (cumulativeTopics[quizIdx] || new Set()).size;
+    return `${sel || all} of ${all} topics | ${pool}`;
+  }
+  if (mode === 'number') {
+    const nf = cumulativeNumFilter[quizIdx] || {};
+    return `${nf.incexc === 'exclude' ? 'Excluding' : 'Including'} problem numbers | ${pool}`;
+  }
+  if (mode === 'type') {
+    const sel = (cumulativeTypeFilter[quizIdx] || new Set()).size;
+    return `${sel || FILTER_TYPE_STATUS_OPTIONS.length} of ${FILTER_TYPE_STATUS_OPTIONS.length} types | ${pool}`;
+  }
+  return `No filter | all ${problems.length} problems`;
+}
+
 function _syncFilterToggleState() {
   const el = document.getElementById('filterToggleState');
   if (!el) return;
   const cumulative = selectedCumulativeMode === 'cumulative' && selectedQuizNum >= 2;
-  const parts = [];
+  let text;
+  let active;
   if (!cumulative) {
-    if ((cumulativeFilterMode[selectedQuizNum - 1] || 'none') !== 'none') parts.push(_filterModeLabel(selectedQuizNum - 1));
+    text = _filterSummary(selectedQuizNum - 1);
+    active = (cumulativeFilterMode[selectedQuizNum - 1] || 'none') !== 'none';
   } else {
+    const parts = [];
     for (let i = 0; i < selectedQuizNum; i++) {
       if ((cumulativeFilterMode[i] || 'none') !== 'none') parts.push(`Set #${i + 1}: ${_filterModeLabel(i)}`);
     }
+    text = parts.length ? parts.join(' | ') : 'No filter';
+    active = parts.length > 0;
   }
   const pending = _filterPending();
-  el.textContent = (parts.length ? parts.join(' | ') : 'No filter') + (pending ? ' | not applied' : '');
-  el.classList.toggle('active', parts.length > 0);
+  el.textContent = text + (pending ? ' | not applied' : '');
+  el.classList.toggle('active', active);
   el.classList.toggle('pending', pending);
 }
 
-// How long the fold takes (css/style.css .filter-body), or 0 when the
-// device asks for less motion.
 function _filterFoldMs() {
   return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300;
 }
@@ -897,6 +942,115 @@ function _restoreFilterPanelOpen() {
 // just to display something. Purely visual: turning it off, or it being
 // off from the start (see the Study setting in settings.js), never
 // touches the actual recorded duration.
+// ── Practice exam header (the redesign) ──
+// "Set #N" (or "Sets #1–N"), the line under it, and the clock. The clock
+// counts down from 50:00 when the attempt stops itself at 50 minutes
+// (Settings > Study > Automatically stop after 50 minutes, also set on the
+// setup page), and up from 00:00 when it keeps going. The bar under it
+// fills towards 50:00 either way. It runs from the start of the attempt to
+// Check answers, whatever "Show live timer" says (that setting is the
+// floating clock, shown only once this one is scrolled away).
+const ATTEMPT_LIMIT_SEC = 50 * 60;
+let _attemptCountdown = false;
+let _attemptClockStart = 0;
+let _attemptClockTimer = null;
+
+function _attemptStopsAt50() {
+  // A scenario (js/scenarios.js) decides for its own exam only.
+  if (typeof window.__scenarioStop === 'boolean') return window.__scenarioStop;
+  return typeof getSetting === 'function'
+    ? getSetting('study', 'autoStopAt50Min') === true
+    : _readStudySettingRaw('autoStopAt50Min', false) === true;
+}
+
+function renderAttemptHeader() {
+  const title = document.getElementById('attemptTitle');
+  const meta = document.getElementById('attemptMeta');
+  if (!title || !meta) return;
+  const cumulative = selectedCumulativeMode === 'cumulative' && selectedQuizNum >= 2;
+  title.textContent = cumulative ? `Sets #1–${selectedQuizNum}` : `Set #${selectedQuizNum}`;
+  // In lockdown: "Practice exam | Lockdown | stops at 50:00".
+  const locked = typeof isLockdownSession === 'function' && isLockdownSession();
+  const parts = locked ? ['Practice exam'] : ['Practice exam', `${QUIZ_SIZE} problems`];
+  if (_adaptiveDrawActive()) {
+    const g = typeof ADAPTIVE_GOALS !== 'undefined' && ADAPTIVE_GOALS.find(x => x.key === getAdaptiveGoal(selectedQuizNum));
+    if (g) parts.push(`ML: ${g.label}`);
+  }
+  parts.push(locked ? 'Lockdown' : 'Ordinary');
+  parts.push(_attemptCountdown ? 'stops at 50:00' : 'no time limit');
+  meta.textContent = parts.join(' | ');
+}
+
+function _fmtClock(totalSec) {
+  const m = Math.floor(totalSec / 60), sec = totalSec % 60;
+  return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+}
+
+// Seconds shown on the clocks: left (countdown) or gone (count-up).
+function _attemptClockSeconds() {
+  const used = _attemptClockStart ? Math.floor((Date.now() - _attemptClockStart) / 1000) : 0;
+  return _attemptCountdown ? Math.max(0, ATTEMPT_LIMIT_SEC - used) : used;
+}
+
+function _paintAttemptClock() {
+  const used = _attemptClockStart ? Math.floor((Date.now() - _attemptClockStart) / 1000) : 0;
+  const val = document.getElementById('attemptTimerVal');
+  const bar = document.getElementById('attemptTimerBar');
+  if (val) val.textContent = _fmtClock(_attemptClockSeconds());
+  if (bar) bar.style.width = Math.min(100, used / ATTEMPT_LIMIT_SEC * 100).toFixed(2) + '%';
+}
+
+function _startAttemptClock() {
+  _stopAttemptClock();
+  _attemptCountdown = _attemptStopsAt50();
+  _attemptClockStart = Date.now();
+  const timer = document.getElementById('attemptTimer');
+  const label = document.getElementById('attemptTimerLabel');
+  const text = _attemptCountdown ? 'Time left' : 'Time';
+  if (label) label.textContent = text;
+  if (timer) { timer.setAttribute('aria-label', text); timer.classList.toggle('counting-up', !_attemptCountdown); }
+  renderAttemptHeader();
+  _paintAttemptClock();
+  _attemptClockTimer = setInterval(_paintAttemptClock, 1000);
+}
+
+// Stops the clock where it is (Check answers, or leaving the attempt).
+function _stopAttemptClock() {
+  if (_attemptClockTimer) { clearInterval(_attemptClockTimer); _attemptClockTimer = null; }
+}
+
+// The header's back button: the setup page, after the same "Leave this
+// attempt?" question as the logo.
+// "Setup" on an opened Entire set: back to its setup page, progress saved.
+function backToEntireSetup() {
+  window.__landingViewOnReturn = 'entire';
+  _goToMainMenuNow();
+}
+
+function backToExamSetup() {
+  confirmLeaveRandomQuiz(() => {
+    window.__landingViewOnReturn = 'exam';
+    if (typeof renderExamSetup === 'function') renderExamSetup();
+    _goToMainMenuNow();
+  });
+}
+
+// The floating clock (#liveQuizTimer) only shows once the header's clock
+// has really scrolled up under the top bar (css/redesign.css,
+// .rd-clock-away). Not merely "not in view": while the exam page is still
+// hidden the clock has no box, and that read as scrolled away, so the
+// floating clock blinked in the corner on every start until the first report.
+(function () {
+  const el = document.getElementById('attemptTimer');
+  if (!el || !('IntersectionObserver' in window)) return;
+  new IntersectionObserver(([entry]) => {
+    const r = entry.boundingClientRect;
+    const top = entry.rootBounds ? entry.rootBounds.top : 56;
+    const away = !entry.isIntersecting && r.height > 0 && r.bottom <= top + 1;
+    document.body.classList.toggle('rd-clock-away', away);
+  }, { rootMargin: '-56px 0px 0px 0px' }).observe(el);
+})();
+
 let _liveQuizTimerInterval = null;
 // True whenever a Random-N/cumulative timed attempt is actually in
 // progress, regardless of whether the floating clock itself is shown (the
@@ -939,9 +1093,8 @@ function _beginLiveQuizTimerDisplay() {
   if (!appPage || !appPage.classList.contains('visible') || checked) return;
   const el = document.getElementById('liveQuizTimer');
   if (!el) return;
-  const startedAt = Date.now();
   function tick() {
-    const totalSec = Math.floor((Date.now() - startedAt) / 1000);
+    const totalSec = _attemptClockSeconds();
     document.getElementById('liveQuizTimerMin').textContent = String(Math.floor(totalSec / 60)).padStart(2, '0');
     document.getElementById('liveQuizTimerSec').textContent = String(totalSec % 60).padStart(2, '0');
   }
@@ -961,6 +1114,7 @@ function startLiveQuizTimer() {
   stopLiveQuizTimer(); // defensive: never leave a second interval/timer running if this somehow gets called twice in a row
   _quizTimerActive = true;
   _quizTimerStartedAt = Date.now();
+  _startAttemptClock();
   // Semantic attempt lifecycle for lightweight UI that must exist only in
   // Random N mode (e.g. top-bar clock/battery). This is deliberately not
   // tied to whether the optional floating timer is visually enabled.
@@ -976,6 +1130,7 @@ function startLiveQuizTimer() {
 function stopLiveQuizTimer() {
   const wasActive = _quizTimerActive;
   _quizTimerActive = false;
+  _stopAttemptClock();
   if (wasActive) {
     window.dispatchEvent(new CustomEvent('quiztimer:activechange', { detail: { active: false } }));
   }
@@ -1047,6 +1202,7 @@ function newQuiz() {
   _attemptStartedAt = Date.now();
 
   checked = false;
+  _setResultsMode(false);
   document.getElementById("resultPanel").classList.remove("show");
   document.getElementById("recentAttemptsPanel").classList.remove("show");
   document.getElementById("attemptTopicsPanel").classList.remove("show");
@@ -1090,13 +1246,16 @@ function render() {
   quiz.forEach((p, i) => {
     const isCumulative = selectedCumulativeMode === 'cumulative' && p._quizNum != null;
     const pLabel       = problemLabel(p._quizNum || selectedQuizNum, p.id);
-    const numDisplay   = isCumulative ? `${pLabel} | Set #${p._quizNum}` : pLabel;
+    // The number is in the circle; Sets #1–N also says which set (the P-label
+    // itself is hidden by css/redesign.css).
+    const numDisplay   = isCumulative ? `Set #${p._quizNum}` : pLabel;
     const card = document.createElement("div");
     card.className = "problem-card";
     card.id = "card-" + i;
     card.innerHTML = `
       <div class="card-header">
-        <span class="problem-num">${numDisplay}</span>
+        <span class="problem-index" aria-label="${pLabel}">${problemNumber(p._quizNum || selectedQuizNum, p.id)}</span>
+        <span class="problem-num${isCumulative ? ' rd-num-set' : ''}">${numDisplay}</span>
         ${typeof adaptiveChipHtml === 'function' ? adaptiveChipHtml(p) : ''}
         ${typeof handoutButtonHtml === 'function' ? handoutButtonHtml(p._quizNum || selectedQuizNum) : ''}
         <span class="problem-topic">${p.topic}</span>
@@ -1165,6 +1324,149 @@ function _restoreViewAnchor(anchor) {
   if (Math.abs(dy) >= 1) window.scrollBy({ top: dy, left: 0, behavior: 'instant' });
 }
 
+// ── After Check answers: Results | Review ──
+// The attempt page becomes its results (#appPage.rd-results): the Results
+// tab shows the score card, the ML forecast, Last attempts and Topics; the
+// Review tab the checked problems. Next attempt (requestNewQuiz) draws a
+// new exam and leaves this mode (newQuiz).
+function _setResultsMode(on) {
+  const app = document.getElementById('appPage');
+  const nav = document.getElementById('resultsNav');
+  if (!app || !nav) return;
+  const was = app.classList.contains('rd-results');
+  app.classList.toggle('rd-results', on);
+  if (was && !on) scrollScreenToTop(); // Next attempt starts at the top
+  nav.hidden = !on;
+  if (on) setResultsTab('results', true);
+  else delete app.dataset.rtab;
+  if (on && !was) _replayResultsIn(app);
+}
+
+// The results (and each tab switch) fade in, as the ML forecast did on the
+// old score panel. Opacity only, on the panels under the tabs: no transform,
+// so nothing fixed inside #appPage moves, and #appPage's own fadeInPage is
+// never touched (replacing its animation would replay it).
+function _replayResultsIn(app) {
+  app.classList.remove('rd-results-in');
+  void app.offsetWidth;
+  app.classList.add('rd-results-in');
+  clearTimeout(_replayResultsIn.t);
+  _replayResultsIn.t = setTimeout(() => app.classList.remove('rd-results-in'), 400);
+}
+
+function setResultsTab(tab, quiet) {
+  const app = document.getElementById('appPage');
+  if (!app) return;
+  const prevTab = app.dataset.rtab;
+  app.dataset.rtab = tab;
+  document.querySelectorAll('#resultsNav [role="tab"]').forEach((b) => {
+    const on = b.dataset.rtab === tab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  if (!quiet) scrollScreenToTop();
+  if (!quiet && prevTab !== tab) _replayResultsIn(app);
+}
+
+// ── A checked card in the Review tab ──
+// "Your answer" (edged in the result's colour), the points, and what to fix:
+// the correct answer when it was wrong, the unit when only the unit was
+// off. Under it one note: the common mistake the answer matches
+// (js/common-mistakes.js puts it in the feedback; it moves here), or what
+// was wrong with how it was written. The old field and feedback line are
+// hidden by css/redesign.css while the attempt shows its results.
+function _prettyUnit(u) {
+  const sup = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻', '+': '' };
+  return String(u || '').trim()
+    .replace(/\^\(?([+-]?\d+)\)?/g, (m, e) => e.split('').map(c => sup[c] ?? c).join(''))
+    .replace(/\s*\*\s*/g, ' ');
+}
+function _prettyAnswer(text) {
+  const t = String(text || '').trim();
+  if (!t) return '';
+  const m = t.match(/^([+-]?(?:\d+\.?\d*|\.\d+))(?:[eE]([+-]?\d+)|\s*\*\s*10\s*\^\s*\(?([+-]?\d+)\)?)?\s*(.*)$/);
+  if (!m) return t;
+  const exp = m[2] || m[3];
+  const sup = _prettyUnit('^' + (exp || ''));
+  return (m[1] + (exp ? ' × 10' + sup : '') + (m[4] ? ' ' + _prettyUnit(m[4]) : '')).trim();
+}
+function _keyText(p) {
+  const n = Number(p.answer);
+  const num = Number.isFinite(n) ? (Math.abs(n) >= 1e-3 && Math.abs(n) < 1e7 ? String(+n.toPrecision(4)) : n.toExponential(3)) : String(p.answer);
+  const u = (p.units || [])[0];
+  return '≈ ' + num + (u && u !== '(none)' ? ' ' + _prettyUnit(u) : '');
+}
+function _buildReviewLine(card, res, p, typed, fb) {
+  const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const r = res.pts === 1 ? 'c' : res.pts === 0.9 ? 'p' : 'w';
+  const u = (p.units || [])[0];
+  const unit = u && u !== '(none)' ? _prettyUnit(u) : '';
+  let extra = '';
+  if (r === 'w') {
+    extra = `<span class="rd-rv-key">Correct answer <span class="rd-rv-val">${esc(_keyText(p))}</span></span>`;
+  } else if (r === 'p' && unit) {
+    const label = res.unitStatus === 'missing' ? 'Missing unit' : 'Correct unit';
+    extra = `<span class="rd-rv-key">${label} <span class="rd-rv-val rd-r-p">${esc(unit)}</span></span>`;
+  }
+  const line = document.createElement('div');
+  line.className = 'rd-rv';
+  line.innerHTML = `<div class="rd-rv-line">
+      <span class="rd-rv-answer rd-r-${r}"><span class="rd-rv-label">Your answer</span><span class="rd-rv-typed">${typed.trim() ? esc(_prettyAnswer(typed)) : '<span class="rd-rv-blank">No answer</span>'}</span></span>
+      <span class="rd-rv-pts rd-r-${r}">${r === 'c' ? '+1' : r === 'p' ? '+0.9' : '0'}</span>
+      ${extra}
+    </div>`;
+  // One note under it.
+  const hit = card.querySelector('.mistake-hit:not(.card-ghost)');
+  let note = null;
+  if (hit) {
+    note = hit;
+    // "A common mistake: moving down, ..." as one sentence.
+    if (!note.querySelector('.rd-rv-lead')) {
+      const first = note.firstChild;
+      // Lowercased unless it starts with an abbreviation (SI, N, ...).
+      if (first && first.nodeType === 3 && /^(?:[A-Z][a-z]|A\s)/.test(first.nodeValue)) {
+        first.nodeValue = first.nodeValue[0].toLowerCase() + first.nodeValue.slice(1);
+      }
+      note.insertAdjacentHTML('afterbegin', '<span class="rd-rv-lead">A common mistake: </span>');
+    }
+  } else if (res.unitStatus === 'invalid' && r === 'w') {
+    note = document.createElement('div');
+    note.textContent = 'The unit is written in a way that can’t be read: a space multiplies (N m), / divides (m/s^2).';
+  } else if (res.cyrillic) {
+    note = document.createElement('div');
+    note.textContent = ANSWER_MESSAGES.cyrillic;
+  }
+  if (note) {
+    note.classList.add('rd-rv-note', 'rd-r-' + r);
+    line.appendChild(note);
+  }
+  const old = card.querySelector('.rd-rv');
+  if (old) old.remove();
+  const answerRow = card.querySelector('.answer-row');
+  (answerRow || card.querySelector('.problem-text')).after(line);
+}
+
+// A past attempt from Last attempts: Stats, then that attempt's review.
+function openAttemptFromResults(hash) {
+  openFullStatsFromQuiz();
+  const startedAt = Date.now();
+  (function wait() {
+    const stats = document.getElementById('statsScreen');
+    if (stats && stats.classList.contains('visible') && typeof openAttemptReview === 'function') {
+      openAttemptReview(hash);
+      return;
+    }
+    if (Date.now() - startedAt < 3000) setTimeout(wait, 60);
+  })();
+}
+
+// A problem chip: that problem's card in the Review tab.
+function showReviewCard(i) {
+  setResultsTab('review', true);
+  const card = document.getElementById('card-' + i);
+  if (card) requestAnimationFrame(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+}
+
 function checkAll() {
   if (checked) return;
   checked = true;
@@ -1213,6 +1515,7 @@ function checkAll() {
     fb.classList.add("show", pts === 1 ? "correct-fb" : pts === 0.9 ? "partial-fb" : "wrong-fb");
     fb.innerHTML = answerFeedbackHtml(res, p, true);
     if (typeof showMistakeHit === 'function') showMistakeHit(fb, ansEl.value, p, p._quizNum || selectedQuizNum, true);
+    _buildReviewLine(card, res, p, ansEl.value, fb);
 
     breakdown.push({ id: p.id, pts, quizNum: p._quizNum || selectedQuizNum });
     const stored = splitAnswer(ansEl.value);
@@ -1234,22 +1537,32 @@ function checkAll() {
   const attemptDurationSec = (typeof stopAttemptTimer === 'function') ? stopAttemptTimer() : 0;
   stopLiveQuizTimer(); // final duration is now frozen on the result panel — the floating clock has nothing left to count
   document.getElementById("resultScore").innerHTML =
-    `<span class="result-score-num">${disp}</span><span class="result-score-den">/${quiz.length}</span>`
-    + `<span class="result-duration">${formatAttemptDuration(attemptDurationSec)}</span>`;
+    `${disp}<span class="rd-score-den"> / ${quiz.length}</span>`;
+  document.getElementById("resultDuration").textContent = _fmtClock(attemptDurationSec || 0);
+  document.getElementById("resultCorrect").textContent =
+    `${breakdown.filter(b => b.pts === 1).length} of ${quiz.length}`;
   const breakdownShowToggle = new Set(breakdown.map(b => b.quizNum)).size > 1;
   const resultBreakdownEl = document.getElementById("resultBreakdown");
   resultBreakdownEl.classList.remove('show-q'); // fresh attempt always starts pinned to P, not whatever the last attempt was left on
-  resultBreakdownEl.innerHTML =
-    breakdown.map(b => {
-      const cls = b.pts === 1 ? "score-box-correct" : b.pts === 0.9 ? "score-box-partial" : "score-box-wrong";
-      return `<span class="score-box ${cls}" title="${b.pts} pt">${pqChipInner(b.id, b.quizNum)}</span>`;
-    }).join("")
-    + pqToggleButton(breakdownShowToggle);
+  // Each chip opens that problem in the Review tab.
+  const chipsHtml = breakdown.map((b, i) => {
+    const cls = b.pts === 1 ? "score-box-correct" : b.pts === 0.9 ? "score-box-partial" : "score-box-wrong";
+    return `<button type="button" class="score-box ${cls}" title="${b.pts} pt | open in Review" onclick="showReviewCard(${i})">${pqChipInner(b.id, b.quizNum)}</button>`;
+  }).join("") + pqToggleButton(breakdownShowToggle);
+  resultBreakdownEl.innerHTML = chipsHtml;
+  const summary = document.getElementById("reviewSummary");
+  if (summary) {
+    summary.innerHTML = `<span class="rd-review-score">${disp}<span class="rd-review-den"> / ${quiz.length}</span></span>`
+      + `<span class="rd-review-chips pq-row">${chipsHtml}</span>`;
+  }
+  const when = new Date().toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(' at ', ', ');
+  const setName = selectedCumulativeMode === 'cumulative' && selectedQuizNum >= 2 ? `Sets #1–${selectedQuizNum}` : `Set #${selectedQuizNum}`;
+  document.getElementById("resultsLine").textContent = `${setName} | Practice exam | ${when}`;
   panel.classList.add("show");
-  // Put the view back where it was before the cards grew (nothing is drawn
-  // in between, so nothing visibly moves), then glide down to the score.
-  _restoreViewAnchor(viewAnchor);
-  panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  // The page turns into the results: Results tab first, from the top.
+  _setResultsMode(true);
+  void viewAnchor;
+  scrollScreenToTop();
   // Settings > Study > "Hide problem topic while active" — scores are now
   // shown, so every card's topic label (top-right, see css/settings.css)
   // comes back regardless of that setting; render()/newQuiz() removes this
@@ -1354,17 +1667,18 @@ function _renderAdaptiveForecast() {
   let html;
   try {
     _adaptivePlan = adaptivePlanNext(selectedQuizNum, getAdaptiveGoal(selectedQuizNum), QUIZ_SIZE, _lastDrawnKeys);
-    html = adaptiveForecastHtml(adaptiveForecast(selectedQuizNum, _adaptivePlan));
+    html = adaptiveForecastRowsHtml(adaptiveForecast(selectedQuizNum, _adaptivePlan));
   } catch (e) {
     console.error('Adaptive ML forecast failed', e);
     _adaptivePlan = null;
     return;
   }
-  const box = document.createElement('div');
+  const box = document.createElement('section');
   box.id = 'resultForecast';
-  box.className = 'result-forecast';
+  box.className = 'rd-card rd-forecast-card';
+  box.setAttribute('aria-label', 'ML forecast');
   box.innerHTML = html;
-  breakdown.after(box);
+  panel.appendChild(box);
 }
 
 // ─── "Topics in this attempt" (under "Last attempts") ──────────────────────
@@ -1376,13 +1690,18 @@ function _renderAdaptiveForecast() {
 function renderAttemptTopicsMini() {
   const panel = document.getElementById('attemptTopicsPanel');
   const list  = document.getElementById('attemptTopicsList');
-  if (!panel || !list || typeof loadStats !== 'function' || typeof topicRowsForAttemptHtml !== 'function') return;
+  if (!panel || !list || typeof loadStats !== 'function' || typeof attemptTopicRows !== 'function') return;
   const latest = loadStats().slice(-1)[0];          // append-ordered: the one just recorded
-  const rows = topicRowsForAttemptHtml(latest);
-  if (!rows) { panel.classList.remove('show'); return; }
-  const legend = document.getElementById('attemptTopicsLegend');
-  if (legend && typeof TP_LEGEND_HTML !== 'undefined') legend.innerHTML = TP_LEGEND_HTML;
-  list.innerHTML = `<div class="tp-group">${rows}</div>`;
+  const rows = attemptTopicRows(latest);
+  if (!rows.length) { panel.classList.remove('show'); return; }
+  const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pct = (v) => v == null ? '—' : Math.round(v * 100) + '%';
+  list.innerHTML = rows.map(r => `
+    <div class="rd-topic-row">
+      <span class="rd-topic-name"><i class="rd-topic-dot rd-mark-${r.mark}" aria-hidden="true"></i>${esc(r.topic)}</span>
+      <span class="rd-topic-bar" aria-hidden="true"><span class="rd-topic-avg" style="width:${Math.round((r.avg || 0) * 100)}%"></span>${r.best == null ? '' : `<span class="rd-topic-best" style="left:${Math.round(r.best * 100)}%"></span>`}</span>
+      <span class="rd-topic-vals"><span>${pct(r.avg)}</span> | ${pct(r.best)}</span>
+    </div>`).join('');
   panel.classList.add('show');
 }
 
@@ -1391,34 +1710,32 @@ function renderRecentAttemptsMini() {
   const list  = document.getElementById('recentAttemptsList');
   if (!panel || !list || typeof loadStats !== 'function') return;
 
-  // Most recent 5 across every quiz/mode — loadStats() is append-ordered
+  // Most recent 3 across every set and mode — loadStats() is append-ordered
   // (oldest first), so the tail is the newest.
-  const recent = loadStats().slice(-5).reverse();
+  const recent = loadStats().slice(-3).reverse();
 
   if (recent.length === 0) {
     list.innerHTML = '<div class="recent-attempts-empty">No previous attempts yet.</div>';
   } else {
     list.innerHTML = recent.map(a => {
-      const dateStr = new Date(a.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
-      const timeStr = new Date(a.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      const d = new Date(a.date);
+      const when = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', '
+        + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
       const scoreStr = Number.isInteger(a.score) ? a.score : a.score.toFixed(1);
-      // Only worth a toggle if this attempt actually mixed problems from
-      // more than one quiz (cumulative mode) — a single-quiz attempt has
-      // nothing to switch to, so it keeps the plain P-only chip it always had.
-      const rowShowToggle = new Set((a.answers || []).map(ans => ans.quiz_num || a.quizNum)).size > 1;
-      const boxes = (a.answers || []).map(ans => {
-        const cls = ans.points === 1 ? 'score-box-correct' : ans.points === 0.9 ? 'score-box-partial' : 'score-box-wrong';
-        const problemId = String(ans.problem_id || '').replace(/'/g, "\\'");
-        const qNum = ans.quiz_num || a.quizNum;
-        return `<span class="score-box score-box-sm ${cls} recent-attempt-problem" title="Open ${problemLabel(qNum, ans.problem_id)} forum" role="button" tabindex="0" onclick="openForumForProblem(${qNum}, '${problemId}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">${pqChipInner(ans.problem_id, qNum)}</span>`;
-      }).join('') + pqToggleButton(rowShowToggle);
+      const setName = a.mode === 'cumulative' ? `Sets #1–${a.quizNum}` : `Set #${a.quizNum}`;
+      const marks = (a.answers || []).map(ans => {
+        const cls = ans.points === 1 ? 'correct' : ans.points === 0.9 ? 'partial' : 'wrong';
+        const label = problemLabel(ans.quiz_num || a.quizNum, ans.problem_id);
+        return `<span class="rd-mark rd-mark-${cls}" title="${label}: ${ans.points} pt"></span>`;
+      }).join('');
+      const hash = String(a.hash || '').replace(/[^A-Za-z0-9_-]/g, '');
       return `
-        <div class="recent-attempt-row">
-          <span class="recent-attempt-meta">
-            <span class="score">${scoreStr}/${a.maxScore}</span><span>Q${a.quizNum}</span><span>${dateStr}</span><span>${timeStr}</span>
-          </span>
-          <span class="recent-attempt-boxes pq-row">${boxes}</span>
-        </div>`;
+        <button type="button" class="rd-attempt-row"${hash ? ` onclick="openAttemptFromResults('${hash}')"` : ' disabled'} aria-label="Attempt of ${when}: ${scoreStr} of ${a.maxScore}">
+          <span class="rd-attempt-score">${scoreStr}</span>
+          <span class="rd-attempt-when">${setName} | ${when}</span>
+          <span class="rd-attempt-marks">${marks}</span>
+          <svg class="rd-attempt-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+        </button>`;
     }).join('');
   }
 
@@ -1691,6 +2008,13 @@ function _startRandomOrderSample() {
 }
 
 function openSolveAllModal() {
+  // The redesign: the Entire set setup page, where the order is picked.
+  const landing = document.getElementById('landingScreen');
+  if (document.getElementById('entireSetup') && !document.documentElement.classList.contains('lockdown')) {
+    if (typeof setHomeView === 'function') setHomeView('entire');
+    fadeInScreen(landing, 380);
+    return;
+  }
   // The Adaptive ML order exists only for a set with a trained model.
   const adaptiveBtn = document.getElementById('adaptiveOrderBtn');
   if (adaptiveBtn) adaptiveBtn.style.display = typeof adaptiveAvailable === 'function' && adaptiveAvailable(selectedQuizNum) ? '' : 'none';
@@ -1781,6 +2105,12 @@ function _startSolveAllCore(order) {
   // Show solve-all mode
   const modeEl = document.getElementById('solveAllMode');
   modeEl.classList.add('active');
+  const orderName = order === 'adaptive' ? 'ML guidance'
+    : order === 'unordered' ? 'Random order' : 'In order';
+  const titleEl = document.getElementById('entireTitle');
+  if (titleEl) titleEl.textContent = `Set #${selectedQuizNum}`;
+  const metaEl = document.getElementById('entireMeta');
+  if (metaEl) metaEl.textContent = `Entire set | ${orderName} | ${solveAllProblems.length} problems`;
 
   renderSolveAll();
 
@@ -1896,12 +2226,25 @@ function renderSolveAll() {
   const container = document.getElementById('solveAllContainer');
   const screen = document.getElementById('solveAllLoadingScreen');
   const subEl  = document.getElementById('solveAllLoadingSub');
+  // The progress card waits for the cards: shown alone while they build, it
+  // flashed for a moment before the page (css/redesign.css, .rd-held).
+  const sticky = document.getElementById('stickyScore');
+  if (sticky) { sticky.classList.remove('rd-reveal'); sticky.classList.add('rd-held'); }
+  const reveal = () => {
+    if (!sticky || !sticky.classList.contains('rd-held')) return;
+    sticky.classList.remove('rd-held');
+    sticky.classList.add('rd-reveal');
+  };
 
   // Make sure the persistent render cache (see math-cache.js) has finished
   // loading from IndexedDB before we check it per-card below — on a normal
   // page load this resolves almost immediately since it's kicked off as
   // soon as math-cache.js runs, so this is usually a no-op wait.
-  initMathCache().then(() => {
+  // Its sets' maths built at deploy (js/math-cache.js) too.
+  const sets = solveAllProblems.map(p => p._quizNum || selectedQuizNum);
+  initMathCache()
+    .then(() => (typeof loadPrebuiltMath === 'function' ? loadPrebuiltMath(sets) : null))
+    .then(() => {
     // Only show the "first time takes longer" hint when it's actually true
     // for this batch — a fully-cached repeat visit shouldn't imply a wait
     // that isn't coming.
@@ -1910,9 +2253,10 @@ function renderSolveAll() {
       subEl.classList.toggle('show', hasUncached);
     }
     runWithLoadingScreen(screen, container, () => buildSolveAllCards(container), cacheTypesetBatch)
+      .then((v) => { reveal(); return v; }, (e) => { reveal(); throw e; })
       .then(finalizeFreshMathCache)
       .then(() => { if (typeof prepareCardMotion === 'function') prepareCardMotion(container); });
-  });
+  }, reveal);
 }
 
 // Called after each batch of cards actually gets typeset by MathJax (i.e.
@@ -2035,6 +2379,7 @@ function buildSolveAllCards(container, batchSize = 12) {
 
           card.innerHTML = `
             <div class="card-header">
+              <span class="problem-index">${problemNumber(p._quizNum || selectedQuizNum, p.id)}</span>
               <span class="problem-num">${problemLabel(p._quizNum || selectedQuizNum, p.id)}</span>
               ${typeof adaptiveChipHtml === 'function' ? adaptiveChipHtml(p) : ''}
               ${typeof handoutButtonHtml === 'function' ? handoutButtonHtml(p._quizNum || selectedQuizNum) : ''}
@@ -2052,6 +2397,7 @@ function buildSolveAllCards(container, batchSize = 12) {
             </div>
             <div class="card-check-row" id="sa-btnrow-${i}">
               <button class="forum-problem-btn" id="sa-forum-btn-${i}" title="Forum thread for ${problemLabel(p._quizNum || selectedQuizNum, p.id)}"
+                aria-label="Discuss ${problemLabel(p._quizNum || selectedQuizNum, p.id)}"
                 onclick="openForumForProblem(${p._quizNum || selectedQuizNum}, '${p.id}')">
                 💬 <span class="forum-tab-label">Discuss</span> <span id="sa-forum-total-${i}"></span>
                 <span class="forum-problem-btn-badge" id="sa-forum-badge-${i}" style="display:none;"></span>
@@ -2083,6 +2429,7 @@ function buildSolveAllCards(container, batchSize = 12) {
           ansInput.addEventListener('keydown', e => {
             if (e.key === 'Enter') { e.preventDefault(); checkSingleProblem(idx); }
           });
+          ansInput.addEventListener('input', () => _editSolveAllAnswer(idx, false));
         }
 
         // Attach this batch to the live DOM *before* restoring any saved
@@ -2130,6 +2477,8 @@ function restoreSolveAllCard(i, p, status, savedAnswer) {
   const saved = savedAnswer ? joinAnswer(savedAnswer.ans, savedAnswer.unit) : '';
 
   fb.classList.add('show');
+  card.classList.remove('rd-editing');
+  _saCheckLabel(btn, status);
 
   if (status === 'correct') {
     card.classList.add('correct');
@@ -2148,7 +2497,7 @@ function restoreSolveAllCard(i, p, status, savedAnswer) {
     markAnswerInput(ansEl, 0.9);
     fb.classList.add('partial-fb');
     fb.innerHTML = `✓ Value correct, but unit needs fixing <span class="pts-badge pts-partial">+0.9 pt</span>`;
-    btn.textContent = '↺ Retry'; btn.disabled = false;
+    btn.textContent = 'Retry'; btn.disabled = false;
     syncSeeAnswerButton(i);
 
   } else if (status === 'wrong') {
@@ -2159,7 +2508,7 @@ function restoreSolveAllCard(i, p, status, savedAnswer) {
     fb.classList.add('wrong-fb');
     fb.innerHTML = `✗ Wrong answer <span class="pts-badge pts-zero">+0 pt</span>`;
     if (typeof showMistakeHit === 'function') showMistakeHit(fb, saved, p, p._quizNum || selectedQuizNum);
-    btn.textContent = '↺ Retry'; btn.disabled = false;
+    btn.textContent = 'Retry'; btn.disabled = false;
     syncSeeAnswerButton(i);
 
   } else if (status === 'revealed') {
@@ -2171,7 +2520,7 @@ function restoreSolveAllCard(i, p, status, savedAnswer) {
     fb.classList.add('wrong-fb');
     fb.innerHTML = solveAllAnswerHidden.has(i) ? hiddenAnswerFeedbackHtml() : revealedFeedbackHtml(p);
     if (typeof showMistakeHit === 'function') showMistakeHit(fb, saved, p, p._quizNum || selectedQuizNum);
-    btn.textContent = '↺ Retry'; btn.classList.remove('checked'); btn.disabled = false;
+    btn.textContent = 'Retry'; btn.classList.remove('checked'); btn.disabled = false;
     syncSeeAnswerButton(i);
   }
   syncCardFold(i);
@@ -2182,7 +2531,7 @@ function resetCardVisuals(i) {
   const ansEl  = document.getElementById('sa-ans-' + i);
   const fb     = document.getElementById('sa-fb-' + i);
 
-  card.classList.remove('correct', 'partial', 'wrong');
+  card.classList.remove('correct', 'partial', 'wrong', 'rd-editing');
   markAnswerInput(ansEl, null);
   fb.classList.remove('show', 'correct-fb', 'partial-fb', 'wrong-fb');
   fb.innerHTML = '';
@@ -2203,9 +2552,48 @@ function hintSolutionButton(row) {
   sol.classList.add('solution-btn-hint');
 }
 
+// A wrong or almost-right card being answered again (the redesign): its
+// result steps aside and the button reads Check until it is graded. Retry
+// does this without grading the same answer again, and so does typing in
+// the field. What was saved stays as it is until the new answer is checked.
+function _editSolveAllAnswer(i, focus) {
+  const card  = document.getElementById('sa-card-' + i);
+  const ansEl = document.getElementById('sa-ans-' + i);
+  const btn   = document.getElementById('sa-check-btn-' + i);
+  if (!card || !ansEl || !btn || solveAllLocked.has(i)) return;
+  if (!card.classList.contains('wrong') && !card.classList.contains('partial')) return;
+  if (!card.classList.contains('rd-editing')) {
+    card.classList.add('rd-editing');
+    btn.textContent = 'Check';
+    btn.removeAttribute('aria-label');
+    btn.classList.remove('just-wrong');
+    markAnswerInput(ansEl, null);
+    ansEl.disabled = false;
+  }
+  if (focus) { ansEl.focus(); ansEl.select(); }
+}
+
+// The button's name when it shows only a mark (css/redesign.css).
+function _saCheckLabel(btn, status) {
+  if (status === 'correct') btn.setAttribute('aria-label', 'Solved');
+  else if (status === 'partial') btn.setAttribute('aria-label', 'Solved, 0.9 pt. Answer again');
+  else btn.removeAttribute('aria-label');
+}
+
 function checkSingleProblem(i) {
   // Solved already: locked for good
   if (solveAllLocked.has(i)) return;
+  {
+    // Retry (or the ✓ of an almost-right answer): ready for a new answer.
+    const c = document.getElementById('sa-card-' + i);
+    if (c && (c.classList.contains('wrong') || c.classList.contains('partial')) && !c.classList.contains('rd-editing')) {
+      _editSolveAllAnswer(i, true);
+      return;
+    }
+  }
+  // Answering again: the old result (eye, notes, the answer if it was shown)
+  // stays hidden until the new one is in, or it would show for a moment.
+  const wasEditing = document.getElementById('sa-card-' + i)?.classList.contains('rd-editing');
   const wasRevealed = solveAllChecked.get(i) === 'revealed';
 
   const p      = solveAllProblems[i];
@@ -2248,11 +2636,19 @@ function checkSingleProblem(i) {
     if (typeof flashCheckResult === 'function') flashCheckResult(btn, 'right');
     // Remove any old retry/see-answer buttons
     card.querySelectorAll('.btn-retry').forEach(el => el.remove());
-    removeSeeButton(card);
-    smoothCardChange(card, () => {
+    if (wasEditing) {
+      // Nothing of the old result is on screen: take it away unseen.
+      card.querySelector('.btn-see-answer')?.remove();
       if (typeof clearMistakeHit === 'function') clearMistakeHit(card);
       syncCardFold(i);
-    });
+      card.classList.remove('rd-editing');
+    } else {
+      removeSeeButton(card);
+      smoothCardChange(card, () => {
+        if (typeof clearMistakeHit === 'function') clearMistakeHit(card);
+        syncCardFold(i);
+      });
+    }
 
   } else {
     // ── Wrong or partial: allow retry ──────────────────────────────────────
@@ -2263,8 +2659,8 @@ function checkSingleProblem(i) {
     // would only be undone by the next sync.
     solveAllChecked.set(i, wasRevealed ? 'revealed' : resultType);
     if (resultType === 'wrong' && typeof flashCheckResult === 'function') flashCheckResult(btn, 'wrong');
-    const hintsMistake = typeof mistakeWillHint === 'function' && mistakeWillHint(ansEl.value, p, p._quizNum || selectedQuizNum);
-    if (resultType === 'wrong' && !hintsMistake) hintSolutionButton(btnRow);
+    // Every wrong answer lights Solution up for a moment (css/redesign.css).
+    if (resultType === 'wrong') hintSolutionButton(btnRow);
 
     // Settings > Study > "Reveal wrong answer instantly" — a genuinely
     // wrong answer (not partial-credit unit slip-ups, which still get a
@@ -2281,7 +2677,7 @@ function checkSingleProblem(i) {
     fb.innerHTML = answerFeedbackHtml(res, p, wasRevealed && !solveAllAnswerHidden.has(i));
 
     // Update check button label but keep it active for retry
-    btn.textContent = '↺ Retry';
+    btn.textContent = 'Retry';
     btn.classList.remove('checked');
     btn.disabled = false;
     // Re-enable the field for retry
@@ -2289,11 +2685,13 @@ function checkSingleProblem(i) {
 
     syncSeeAnswerButton(i);
     smoothCardChange(card, () => {
+      card.classList.remove('rd-editing');
       if (typeof showMistakeHit === 'function') showMistakeHit(fb, ansEl.value, p, p._quizNum || selectedQuizNum, true);
       syncCardFold(i);
     });
   }
 
+  _saCheckLabel(btn, solveAllChecked.get(i));
   updateStickyScore();
   saveSolveAllProgress();
   if (typeof broadcastSolveAllChange === 'function') broadcastSolveAllChange();
@@ -2357,10 +2755,14 @@ function syncCardFold(i) {
   const lines = [];
   if (status && status !== 'correct') {
     const notice = answerNoticeHtml(gradeAnswer(document.getElementById('sa-ans-' + i).value, p), p, status === 'revealed');
-    if (notice) lines.push(notice);
-    if (status === 'revealed' && !solveAllAnswerHidden.has(i)) lines.push(revealedLineHtml(p));
+    // The unit as it is written: in³, m/s².
+    if (notice) lines.push(`<div class="rd-fold-notice">${notice.replace(/<strong>([^<]*)<\/strong>/g, (m, u) => `<strong>${_prettyUnit(u)}</strong>`)}</div>`);
+    if (status === 'revealed' && !solveAllAnswerHidden.has(i)) {
+      const key = String(_keyText(p)).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      lines.push(`<div class="rd-fold-key">Correct answer <span class="rd-fold-val">${key}</span></div>`);
+    }
   }
-  setCardFold(fold, lines.map(line => `<div>${line}</div>`).join(''));
+  setCardFold(fold, lines.join(''));
 }
 
 // "Hide correct answer": takes the answer off the card again. The card
@@ -2388,6 +2790,7 @@ function revealAnswer(i) {
 
   solveAllChecked.set(i, 'revealed');
   solveAllAnswerHidden.delete(i);
+  card.classList.remove('rd-editing');
 
   // Wrong colour: it isn't solved. What the student typed stays in the field.
   card.classList.remove('correct', 'partial', 'wrong');
@@ -2400,7 +2803,7 @@ function revealAnswer(i) {
   fb.innerHTML = revealedFeedbackHtml(p);
   if (typeof showMistakeHit === 'function') showMistakeHit(fb, ansEl.value, p, p._quizNum || selectedQuizNum);
 
-  btn.textContent = '↺ Retry';
+  btn.textContent = 'Retry';
   btn.classList.remove('checked');
   btn.disabled = false;
 
@@ -2416,18 +2819,25 @@ function revealAnswer(i) {
 
 function updateStickyScore() {
   const total = solveAllProblems.length;
-  const done  = solveAllChecked.size;
   let nCorrect = 0, nPartial = 0, nWrong = 0;
   for (const v of solveAllChecked.values()) {
     if      (v === 'correct')               nCorrect++;
     else if (v === 'partial')               nPartial++;
     else  /* 'wrong' | 'revealed' */        nWrong++;
   }
-  document.getElementById('stickyNum').textContent     = done;
+  // Solved: right, or right but for the unit (0.9).
+  const solved = nCorrect + nPartial;
+  document.getElementById('stickyNum').textContent     = solved;
   document.getElementById('stickyDen').textContent     = total;
   document.getElementById('stickyCorrect').textContent = nCorrect;
   document.getElementById('stickyPartial').textContent = nPartial;
   document.getElementById('stickyWrong').textContent   = nWrong;
+  const label = (id, text) => { const el = document.getElementById(id); if (el) el.setAttribute('aria-label', text); };
+  label('stickyCorrectWrap', `${nCorrect} correct`);
+  label('stickyPartialWrap', `${nPartial} almost correct`);
+  label('stickyWrongWrap', `${nWrong} wrong`);
+  const bar = document.getElementById('stickyBar');
+  if (bar) bar.style.width = total ? `${(solved / total * 100).toFixed(1)}%` : '0';
 }
 
 // ─── Theme toggle ─────────────────────────────────────────────────────────────
@@ -2488,6 +2898,16 @@ function renderQuizButtons() {
       (n === selectedQuizNum ? ' selected' : '') +
       (!q.enabled ? ' disabled' : '');
     btn.onclick = () => selectQuiz(n);
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-checked', String(n === selectedQuizNum));
+    if (q.enabled) {
+      btn.tabIndex = 0;
+      btn.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectQuiz(n); }
+      };
+    } else {
+      btn.setAttribute('aria-disabled', 'true');
+    }
     btn.innerHTML = `Set #${n}<span class="quiz-select-name">${
       q.enabled ? q.name : 'Coming soon'
     }</span>`;
@@ -2521,14 +2941,18 @@ function selectQuiz(n) {
   // Update button styling
   for (let i = 1; i <= QUIZZES.length; i++) {
     const btn = document.getElementById('quizBtn' + i);
-    if (btn) btn.classList.toggle('selected', i === n);
+    if (btn) {
+      btn.classList.toggle('selected', i === n);
+      btn.setAttribute('aria-checked', String(i === n));
+    }
   }
 
   // Show/hide cumulative switch (only for quiz 2+)
   const cWrap = document.getElementById('cumulativeSwitchWrap');
   if (cWrap) cWrap.classList.toggle('visible', n >= 2);
   // Cumulative draws from sets 1..n (initTopics), so its label names them
-  document.getElementById('cumLabelCumulative').textContent = `📚 Sets 1–${n}`;
+  document.getElementById('cumLabelSingle').textContent = `Set #${n} only`;
+  document.getElementById('cumLabelCumulative').textContent = `Sets #1–${n}`;
 
   // Reset cumulative mode to single when switching to quiz 1
   if (n === 1 && selectedCumulativeMode === 'cumulative') {
@@ -2563,10 +2987,8 @@ function selectQuiz(n) {
   // was selected.
   const titleHtml = `${q.name} <span>Set</span>`;
   document.getElementById('landingTitle').innerHTML = titleHtml;
-  const quizHeaderH1 = document.querySelector('#quizHeader h1');
-  if (quizHeaderH1) quizHeaderH1.innerHTML = titleHtml;
-  const solveAllHeaderH1 = document.querySelector('#solveAllHeader h1');
-  if (solveAllHeaderH1) solveAllHeaderH1.innerHTML = titleHtml;
+  if (typeof renderAttemptHeader === 'function') renderAttemptHeader();
+  // (The opened Entire set names the set itself: _startSolveAllCore.)
 }
 
 function toggleMode() {
@@ -2686,8 +3108,15 @@ function startSelected(pastGate) {
       // the locked order (saved progress, if any, is applied by id either
       // way). openSolveAllModal() itself still runs normally whenever this
       // is off.
-      if (typeof getSetting === 'function' && getSetting('study', 'lockSolveAllOrder') === true) {
-        const lockedOrder = getSetting('study', 'solveAllLockedOrder') === 'unordered' ? 'unordered' : 'ordered';
+      // The Entire set setup page (js/entire-setup.js) hands over its pick.
+      const picked = window.__saOrderPick;
+      window.__saOrderPick = null;
+      if (picked) {
+        appPage.classList.add('visible');
+        _startSolveAllCore(picked);
+      } else if (typeof getSetting === 'function' && getSetting('study', 'lockSolveAllOrder') === true) {
+        const saved = getSetting('study', 'solveAllLockedOrder');
+        const lockedOrder = saved === 'unordered' || saved === 'adaptive' ? saved : 'ordered';
         appPage.classList.add('visible');
         _startSolveAllCore(lockedOrder);
       } else {
@@ -2716,7 +3145,7 @@ function startRandomQuiz() {
   // normal window instead, never a broken quiz.
   const fullscreenRandomNOn = (typeof getSetting === 'function')
     ? getSetting('study', 'fullscreenRandomN') === true
-    : _readStudySettingRaw('fullscreenRandomN', true);
+    : _readStudySettingRaw('fullscreenRandomN', false);
   if (fullscreenRandomNOn) {
     try {
       const req = document.documentElement.requestFullscreen();
@@ -2932,6 +3361,8 @@ function exitAppOrChoiceToLanding() {
     if (typeof maybeForceUpdateOutsideQuiz === 'function') maybeForceUpdateOutsideQuiz();
     appPage.classList.remove('visible', 'fading-out');
     choice.classList.add('hidden');
+    if (typeof setHomeView === 'function') setHomeView(window.__landingViewOnReturn || 'home');
+    window.__landingViewOnReturn = null;
     if (typeof showNewSplash === 'function') showNewSplash();
     fadeInScreen(landing, 380);
   }
@@ -2987,13 +3418,13 @@ function exitAppOrChoiceToLanding() {
   // (QUIZ_SIZE from course-config.js) instead of a hardcoded "6" —
   // courses with a different exam size get the label right for free.
   const modeLabelQuiz = document.getElementById('modeLabelQuiz');
-  if (modeLabelQuiz) modeLabelQuiz.textContent = `🎯 Random ${QUIZ_SIZE}`;
+  if (modeLabelQuiz) modeLabelQuiz.textContent = `Random ${QUIZ_SIZE}`;
   // Landing screen is shown by default; quiz is initialized when user hits Start
 }
 
 // ─── Version checker ──────────────────────────────────────────────────────────
 // This page's current version. Bump this string whenever you publish an update.
-const CURRENT_VERSION = '15.0.0';
+const CURRENT_VERSION = '9.0.0';
 
 // The manifest is polled every "poll.update" of site-version.json
 // (js/site-config.js), 5 minutes by default, while the tab is visible.
@@ -3531,7 +3962,7 @@ function _studySettingNow(key, defaultValue) {
 function _fullscreenHintEligible() {
   if (!document.fullscreenElement) return false;
   if (typeof isQuizTimerActive !== 'function' || !isQuizTimerActive()) return false;
-  if (_studySettingNow('fullscreenRandomN', true) !== true) return false;
+  if (_studySettingNow('fullscreenRandomN', false) !== true) return false;
   if (_studySettingNow('hideFullscreenHint', false) === true) return false;
   if (typeof getSetting === 'function' && getSetting('notifications', 'goSilent') === true) return false;
   return true;

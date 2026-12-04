@@ -138,6 +138,12 @@
     TESLA:          () => isDate(7, 10),  // Tesla's birthday, 1856
     OERSTED:        () => isDate(8, 14),  // Ørsted's birthday, 1777
     FARADAY:        () => isDate(9, 22),  // Faraday's birthday, 1791
+    KIRCHHOFF:      () => isDate(3, 12),  // Kirchhoff's birthday, 1824
+    HUYGENS:        () => isDate(4, 14),  // Huygens's birthday, 1629
+    FRESNEL:        () => isDate(5, 10),  // Fresnel's birthday, 1788
+    YOUNG:          () => isDate(6, 13),  // Thomas Young's birthday, 1773 (Maxwell's too)
+    LORENTZ:        () => isDate(7, 18),  // Lorentz's birthday, 1853
+    HENRY:          () => isDate(12, 17), // Joseph Henry's birthday, 1797
   };
 
   function eligible () {
@@ -170,6 +176,83 @@
     if (seen.length > SEEN_MAX) seen = seen.slice(seen.length - SEEN_MAX);
     saveSeen(seen);
   }
+
+
+  /* ── Greetings: a first visit, and coming back after a while ────────
+     A first-time visitor (no name, no attempts) sees only these plain
+     lines, not the course's jokes. Someone back after more than two hours
+     away (a new page load, or a tab left open) first sees a line for the
+     time of day, then the usual mix. Each follows the greeting in front
+     ("Good morning." / "Still up?", js/home.js), so none repeats it. */
+  const FIRST_VISIT_SPLASHES = [
+    "Let's start.", 'How are you?', 'Welcome!', 'Nice to meet you.', 'Ready when you are.',
+    'Pick a mode below to begin.', "Let's get you started.", "Glad you're here.",
+    'Start with a practice exam.', 'Take a look around.',
+  ];
+  const WELCOME_BACK_SPLASHES = {
+    morning: [
+      "Rise and shine, let's begin.", "Fresh mind, fresh start. Let's go.", 'Coffee first, then a practice exam?',
+      "A new day, a clean slate. Let's begin.", "Mornings are for momentum. Let's build some.",
+      'Ready when you are.', 'Start small: one problem, then another.', "The day is at t = 0. Let's set it in motion.",
+      'Good to see you again. Shall we start?', 'Warm up with a few problems.',
+    ],
+    afternoon: [
+      'Welcome back. Pick up where you left off.', 'Afternoon slump? A few problems will wake you up.',
+      'A good time for a practice exam.', "Half the day done. Let's make the rest count.",
+      "Back again? Let's keep going.", "Lunch done, brain on. Let's start.",
+      'A short session now beats a long one later.', 'Ready for a few problems?',
+      "Let's turn this afternoon into progress.", 'Nice to see you. Shall we begin?',
+    ],
+    evening: [
+      'Welcome back. One more session before the day ends?', 'Evenings are quiet. Good for thinking.',
+      'Wind down with a few problems.', 'End the day with a practice exam.',
+      'Still time to get something done today.', "Good to see you. Let's start.",
+      "A calm evening, a clear head. Let's begin.", "Let's close the day on a solved problem.",
+      "Back for more? Let's go.", 'One set, then rest.',
+    ],
+    night: [
+      'Late, but you can still start.', "Night owl mode on. Let's begin.", 'Quiet hours are good for focus.',
+      'A few problems, then sleep.', "It's late, so keep it short and sharp.",
+      "Ideas come at night. Let's find one.", 'A late start is still a start.',
+      "Moonlight session? Let's go.", 'A short session, then get some rest.', 'Late, but welcome back.',
+    ],
+  };
+  function dayPart () {
+    const h = hour();
+    return h >= 22 || h < 5 ? 'night' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
+  }
+  // Plain pick from a list of strings, kept out of the recent window.
+  function pickFresh (list) {
+    const seen = loadSeen();
+    const fresh = list.filter((t) => !seen.includes(t));
+    const choice = (fresh.length ? fresh : list)[(Math.random() * (fresh.length || list.length)) | 0];
+    rememberShown(choice);
+    return choice;
+  }
+
+  // Away for more than two hours: the time-of-day line comes first. The
+  // last moment the site was in use is kept per device; a tab left open
+  // counts too (checked when it comes back into view).
+  const LAST_ACTIVE_KEY = STORAGE_PREFIX + '-last-active';
+  const AWAY_MS = 2 * 3600 * 1000;
+  function lastActive () {
+    try { return +localStorage.getItem(LAST_ACTIVE_KEY) || 0; } catch (e) { return 0; }
+  }
+  function markActive () {
+    try { localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now())); } catch (e) { /* fine */ }
+  }
+  let welcomeBack = Date.now() - lastActive() > AWAY_MS;
+  markActive();
+  setInterval(() => { if (!document.hidden) markActive(); }, 60 * 1000);
+  window.addEventListener('pagehide', markActive);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { markActive(); return; }
+    if (Date.now() - lastActive() > AWAY_MS) {
+      welcomeBack = true;
+      if (splashes) showNewSplash();
+    }
+    markActive();
+  });
 
   /* ── Mandatory "at least once today" holiday splashes ─────────────
      Tracked in localStorage (so it survives across sessions, not just
@@ -391,8 +474,10 @@
     const btn      = document.getElementById('landingIdentityBtn');
     const avatarEl = document.getElementById('landingIdentityAvatar');
     const splashEl = document.getElementById('splashText');
-    if (!btn || !avatarEl) return;
+    // His scene beside the clock (js/demon-scene.js).
     demonActive = true;
+    if (window.demonScene) window.demonScene.show();
+    if (!btn || !avatarEl) return;
 
     // Reset to the neutral resting transform with transitions off first, so
     // the flight below always starts from the same known point instead of
@@ -440,6 +525,7 @@
   function exitDemonModeIfActive () {
     if (!demonActive) return;
     demonActive = false;
+    if (window.demonScene) window.demonScene.hide();
     const btn = document.getElementById('landingIdentityBtn');
     if (btn) {
       btn.style.transform = 'translate(0px, 0px) rotate(-14deg) scale(1)';
@@ -504,6 +590,36 @@
     return returningBrowser ? msg : null;
   }
 
+  // True while the splash shows the deploy message or a demon event, which
+  // Home's 12-second rotation (js/home.js) leaves in place.
+  let held = false;
+  let pendingDeployText = '';   // a deploy message that waited behind a welcome-back line
+
+  // A splash that takes another number of lines than the last one changes
+  // the greeting's height: it eases to the new one, and everything below
+  // glides along instead of jumping. While it grows, the new line is
+  // clipped, so it never lies over the cards for a moment.
+  // withGreeting: the time of day's greeting ("Good morning.", js/home.js)
+  // goes in front only of the greeting lines (a first visit, coming back
+  // after a while); every other splash stands on its own.
+  function setSplashText (el, text, withGreeting) {
+    const box = el.closest('.home-greeting');
+    const before = box ? box.offsetHeight : 0;
+    const greet = document.getElementById('homeGreeting');
+    if (greet) greet.hidden = !withGreeting;
+    // The demon's lines are signed "Maxwell's Demon:" (css/redesign.css).
+    if (box) box.classList.toggle('by-demon', demonActive);
+    el.textContent = text;
+    if (!box || !box.animate || !before) return;
+    const after = box.offsetHeight;
+    if (Math.abs(after - before) < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    box.getAnimations().forEach((a) => a.cancel());
+    box.style.overflow = 'hidden';
+    const anim = box.animate([{ height: before + 'px' }, { height: after + 'px' }],
+      { duration: 320, easing: 'cubic-bezier(.2,.7,.3,1)' });
+    anim.finished.then(() => { box.style.overflow = ''; }, () => {});
+  }
+
   function showNewSplash () {
     const el = document.getElementById('splashText');
     if (!el || !splashes) return;
@@ -511,16 +627,34 @@
     exitDemonModeIfActive();
     clearTimeout(demonEventTimer);
 
+    held = false;
     const demonEvent = dueDemonEvent();
+    const welcomeNow = welcomeBack;
+    let greetingLine = false;
     let text = demonEvent ? null : takeDeployMessage();
     if (demonEvent) {
       // Ahead of the deploy message, which waits for the next splash.
       markDemonEventSeen(demonEvent.id);
       text = demonEvent.text;
       enterDemonMode();
+      held = true;
       demonEventTimer = setTimeout(showNewSplash, DEMON_EVENT_MS);
-    } else if (text) {
+    } else if (isNewVisitor()) {
+      // A first visit: plain greetings only (the deploy message is never
+      // for first-time visitors anyway).
+      text = pickFresh(FIRST_VISIT_SPLASHES);
+      greetingLine = true;
+    } else if (welcomeBack) {
+      // Back after a while: the time of day's line first; the deploy
+      // message, if any, waits for the next one.
+      if (text) pendingDeployText = text;
+      text = pickFresh(WELCOME_BACK_SPLASHES[dayPart()]);
+      greetingLine = true;
+    } else if (text || pendingDeployText) {
       // shown as is: no demon roll, not part of the no-repeat window
+      text = text || pendingDeployText;
+      pendingDeployText = '';
+      held = true;
     } else if (!splashesHidden() && Math.random() < DEMON_CHANCE) {
       text = DEMON_SPLASHES[(Math.random() * DEMON_SPLASHES.length) | 0];
       enterDemonMode();
@@ -528,8 +662,9 @@
       text = pick();
     }
     if (!text) return;
+    if (welcomeNow) welcomeBack = false;
 
-    el.textContent = text;
+    setSplashText(el, text, greetingLine);
     // Restart the bounce animation from scratch each time.
     el.style.animation = 'none';
     void el.offsetWidth; // force reflow
@@ -604,6 +739,9 @@
       splashes = FALLBACK_SPLASHES;
     }
     showNewSplash();
+    // index.html's calm start waits for the greeting before fading in.
+    window.splashReady = true;
+    window.dispatchEvent(new Event('splash-ready'));
     scheduleDemonEventCheck();
   }
 
@@ -616,6 +754,7 @@
   // refresh (a background poll, a claim success elsewhere) fires while
   // demon mode happens to be showing.
   window.isLandingDemonActive = () => demonActive;
+  window.isSplashHeld = () => held;
   // Exposed read-only so other screens can borrow the exact same pool/
   // no-repeat picker without touching the real #splashText element — see
   // manualSplashDemoRender() in js/manual.js, the manual's "About the

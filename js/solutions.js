@@ -600,6 +600,7 @@ function drawSolutionStep() {
     for (let k = 0; k < n; k++) {
       const d = document.createElement('i');
       if (k === i) d.className = 'on';
+      else if (k < i) d.className = 'done';
       d.title = `Step ${k + 1}`;
       d.addEventListener('click', () => solutionGoToStep(k));
       dots.appendChild(d);
@@ -607,18 +608,39 @@ function drawSolutionStep() {
   }
   document.getElementById('solutionPrev').disabled = i <= 0;
   document.getElementById('solutionNext').disabled = i >= n - 1;
-  document.getElementById('solutionStepNo').textContent = `Step ${i + 1} / ${n}`;
+  document.getElementById('solutionStepNo').textContent = `Step ${i + 1} of ${n}`;
   const cap = document.getElementById('solutionCaption');
   // Hidden only when NO step has a caption; otherwise the reserved line
   // stays so the layout doesn't jump between captioned and bare steps.
   cap.hidden = !v.steps.some((s) => (s.caption || '').trim());
+  // A caption of another number of lines than the last one: it keeps the
+  // old height while the new one renders, then eases to its own, so the
+  // controls under it glide instead of jumping.
+  const before = cap.hidden ? 0 : cap.getBoundingClientRect().height;
+  cap.getAnimations().forEach((a) => a.cancel());
+  if (before) cap.style.height = before + 'px';
   const text = v.steps[i].caption || '';
   if (!text.trim()) {
     if (window.MathJax && MathJax.typesetClear) { try { MathJax.typesetClear([cap]); } catch (e) {} }
     cap.textContent = '';
+    easeCaptionHeight(cap, before);
     return Promise.resolve();
   }
-  return renderSolutionInto(cap, figureCaptionText(text, i === n - 1));   // its math typeset
+  return renderSolutionInto(cap, figureCaptionText(text, i === n - 1))   // its math typeset
+    .then((r) => { easeCaptionHeight(cap, before); return r; }, (e) => { easeCaptionHeight(cap, before); throw e; });
+}
+
+function easeCaptionHeight(cap, before) {
+  cap.style.height = '';
+  const after = cap.getBoundingClientRect().height;
+  if (!before || !after || Math.abs(after - before) < 2 || !cap.animate
+      || matchMedia('(prefers-reduced-motion: reduce)').matches
+      || document.documentElement.classList.contains('settings-reduce-motion')) return;
+  cap.style.overflow = 'hidden';
+  const anim = cap.animate([{ height: before + 'px' }, { height: after + 'px' }],
+    { duration: 280, easing: 'cubic-bezier(.2,.7,.3,1)' });
+  const done = () => { if (!cap.getAnimations().length) cap.style.overflow = ''; };
+  anim.finished.then(done, done);
 }
 
 /* ── Building without jumps ───────────────────────────────────────────
@@ -661,13 +683,35 @@ let solutionShownId = null;
 // the row comes from the editor, not the database.
 let solutionPreviewMode = false;
 
+// The back button's name: the screen the solution was opened from.
+function solutionBackLabel() {
+  if (solutionPreviewMode) return 'Close';
+  const id = solutionHost && solutionHost.id;
+  if (id === 'appPage') {
+    const sa = document.getElementById('solveAllMode');
+    if (sa && sa.classList.contains('active')) return 'Entire set';
+    const app = document.getElementById('appPage');
+    return app && app.classList.contains('rd-results') ? 'Review' : 'Practice exam';
+  }
+  return { statsScreen: 'Stats', reviewScreen: 'Review', forumScreen: 'Forum', landingScreen: 'Home' }[id] || 'Back';
+}
+function syncSolutionBackLabel() {
+  const label = solutionBackLabel();
+  const btn = document.getElementById('solutionCloseBtn');
+  if (!btn) return;
+  const name = label === 'Close' ? 'Close preview' : label === 'Back' ? 'Back' : 'Back to ' + label;
+  btn.setAttribute('aria-label', name);
+  btn.title = name;
+}
+
 // Puts the Solution screen in place of the screen it was opened from (if
 // it isn't showing yet), at the top.
 function showSolutionScreen(screen) {
   if (!solutionOpen) {
     hideHostScreen();
-    // #saNavRail (Solve-All's progress line) and #stickyScore are
-    // position:fixed, so they float above this screen until hidden — see
+    syncSolutionBackLabel();
+    // #stickyScore is position:fixed, so it floats above this screen until
+    // hidden — see
     // the html.solution-screen-open rule in css/solutions.css.
     document.documentElement.classList.add('solution-screen-open');
     if (typeof setFieldLinesVisible === 'function') setFieldLinesVisible(false);
@@ -698,11 +742,13 @@ function openSolutionBrowser(quizNum) {
   setSolutionPreviewMode(false);
   screen.classList.remove('sol-problem-pending', 'sol-body-pending');
   resetSolutionFigTools();
-  document.getElementById('solutionTitle').textContent = '📘 Solutions';
+  document.getElementById('solutionTitle').textContent = 'Solutions';
   document.getElementById('solutionShareBtn').hidden = true;     // nothing to share
   ['solutionProblem', 'solutionTabs', 'solutionLoading', 'solutionStale', 'solutionFigureWrap', 'solutionMain', 'solutionPager', 'solutionList']
     .forEach((id) => { document.getElementById(id).hidden = true; });
   showSolutionScreen(screen);
+  // Opened for the list: it stays with the solution picked from it.
+  solutionListKeptOpen = true;
   showSolutionList(false);
 }
 
@@ -838,15 +884,16 @@ async function openSolution(quizNum, problemId, previewRow, solutionId) {
   // leaving the page. The accepted answer is deliberately NOT shown: in
   // Solve-them-all the solution is reachable before an attempt.
   const p = getQuizProblem(quizNum, problemId);
-  // The Problem box below already shows the number; the title only carries
-  // it when that box is hidden (a problem that can no longer be found).
-  document.getElementById('solutionTitle').textContent =
-    (p ? '📘 Solution' : `📘 Solution · ${label}`) + (solutionPreviewMode ? ' · Preview' : '');
+  // "Solution | P23 Set #2", the set muted.
+  const title = document.getElementById('solutionTitle');
+  const setName = document.createElement('span');
+  setName.className = 'sol-title-set';
+  setName.textContent = ` Set #${quizNum}`;
+  title.replaceChildren(`${solutionPreviewMode ? 'Solution preview' : 'Solution'} | ${label}`, setName);
+  if (!solutionPreviewMode) document.getElementById('solutionShareBtn').hidden = false;
   const probBox = document.getElementById('solutionProblem');
   let probReady = Promise.resolve();  // its math typeset and pictures loaded
   if (p) {
-    document.getElementById('solutionProblemNum').textContent = label;
-    document.getElementById('solutionProblemTopic').textContent = p.topic || '';
     const pt = document.getElementById('solutionProblemText');
     pt.innerHTML = p.text;            // the site's own trusted problem text
     probBox.hidden = false;
@@ -865,7 +912,7 @@ async function openSolution(quizNum, problemId, previewRow, solutionId) {
   document.getElementById('solutionTabs').hidden = true;
   document.getElementById('solutionList').hidden = true;   // picked from it, or a new solution
   renderSolutionPager(quizNum, problemId);
-  if (!previewRow && solutionListByDefault()) showSolutionList(false);
+  if (!previewRow && solutionListKeptOpen) showSolutionList(false);
   const loading = document.getElementById('solutionLoading');
   loading.hidden = false;
 
@@ -945,7 +992,7 @@ function renderSolutionTabs() {
   rows.forEach((r, i) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'solution-close-btn solution-list-set solution-tab';
+    b.className = 'solution-tab';
     b.setAttribute('role', 'tab');
     b.dataset.id = String(r.id);
     const by = r.author ? '@' + String(r.author).replace(/^@/, '') : '';
@@ -1124,60 +1171,48 @@ function renderSolutionPager(quizNum, problemId) {
   const pager = document.getElementById('solutionPager');
   if (!pager) return;
   if (solutionPreviewMode) { pager.hidden = true; return; }   // would lead to published solutions
-  // The index arrived while the list is open: update the list instead.
-  if (isSolutionListOpen()) { pager.hidden = true; updateSolutionList(true); return; }
+  // The index arrived while the list is open: update the list too.
+  const listOpen = isSolutionListOpen();
+  // The list alone (openSolutionBrowser): no solution to step from.
+  if (!problemId) { pager.hidden = true; if (listOpen) updateSolutionList(true); return; }
+  if (listOpen) updateSolutionList(true);
+  const chevL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg>';
+  const chevR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>';
   const { prev, next } = solutionNeighbours(quizNum, problemId);
-  [['solutionPrevProblem', prev, (l) => `‹ ${l}`], ['solutionNextProblem', next, (l) => `${l} ›`]]
-    .forEach(([id, target, text]) => {
+  [['solutionPrevProblem', prev, (l) => chevL + l], ['solutionNextProblem', next, (l) => l + chevR]]
+    .forEach(([id, target, html]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
       // visibility, not display: the other button keeps its side.
       btn.style.visibility = target ? '' : 'hidden';
-      btn.textContent = target ? text(problemLabel(quizNum, target)) : '';
+      btn.innerHTML = target ? html(problemLabel(quizNum, target)) : '';
       btn.onclick = target ? () => openSolution(quizNum, target) : null;
       btn.title = target ? (id === 'solutionPrevProblem' ? 'Previous solution' : 'Next solution') : '';
     });
+  const listBtn = document.getElementById('solutionListBtn');
+  if (listBtn) listBtn.setAttribute('aria-expanded', String(listOpen));
   // Always shown: the Solution list is useful even with no neighbours.
   pager.hidden = false;
 }
 
 /* ── Solution list ────────────────────────────────────────────────────
-   Shown under every solution by default (solutionListByDefault), in the
-   pager's place: one small box per active problem of a set, in the order
-   students see them, the ones with a published solution clickable, and
-   Q1–Q4 to look at another set. A dot in a box's corner is how that
-   problem stands in the set's Solve them all (none if not tried there).
-   With the setting off, the pager shows instead and its middle button
-   opens the list, which then has a ✕ (or Esc) to bring the pager back.
-   Picking a problem opens its solution (openSolution). When the index is
-   refreshed while the list is open (refreshSolutionsUi), newly published
-   boxes light up in place. */
+   Folded behind the Solution list button between ‹ and ›, which opens and
+   closes it (Esc closes it too): one small box per active problem of a
+   set, in the order students see them, the ones with a published solution
+   clickable, and #1–#4 to look at another set. A dot in a box's corner is
+   how that problem stands in the set's Entire set (none if not tried
+   there). Once opened it stays open from one solution to the next until
+   it is closed; a page load starts folded again. Picking a problem opens
+   its solution (openSolution). When the index is refreshed while the list
+   is open (refreshSolutionsUi), newly published boxes light up in place. */
 let solutionListQuiz = null;   // the set the list shows
+// The reader opened the list and hasn't closed it: the next solution opens
+// with it too. Not stored, so a page load starts folded.
+let solutionListKeptOpen = false;
 
 function isSolutionListOpen() {
   const list = document.getElementById('solutionList');
   return !!list && !list.hidden;
-}
-
-// Settings → Study → "Show the solution list by default" (on unless turned
-// off): every solution opens with the list showing, and it has no ✕. Off,
-// the pager shows instead, and a list opened from it can be closed.
-function solutionListByDefault() {
-  return typeof getSetting !== 'function' || getSetting('study', 'openSolutionList') !== false;
-}
-
-// Only a list opened from the pager can be closed: not one shown by
-// default, nor the list alone (openSolutionBrowser).
-function solutionListClosable() {
-  return !solutionListByDefault() && !!solutionCurrent && !!solutionCurrent.problemId;
-}
-
-// Also run when the setting changes: an open list gains or loses its ✕,
-// and turned on with a solution open, the list replaces the pager.
-function syncSolutionListClose() {
-  const btn = document.querySelector('#solutionList .solution-list-close');
-  if (btn) btn.hidden = !solutionListClosable();
-  if (solutionListByDefault() && solutionOpen && !solutionPreviewMode && !isSolutionListOpen()) showSolutionList(false);
 }
 
 // problemId -> 'correct' | 'partial' | 'wrong' | 'revealed': the set's
@@ -1192,7 +1227,7 @@ function solveAllStatusesFor(quizNum) {
 }
 const SOLVE_ALL_DOT = {
   correct:  ['correct', 'solved'],
-  partial:  ['partial', 'value right, unit or form not'],
+  partial:  ['correct', 'solved, unit off (0.9)'],
   wrong:    ['wrong', 'wrong so far'],
   revealed: ['wrong', 'answer revealed'],
 };
@@ -1218,8 +1253,8 @@ function renderSolutionList() {
     const n = i + 1;
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'solution-close-btn solution-list-set';
-    b.textContent = 'Q' + n;
+    b.className = 'solution-list-set';
+    b.textContent = '#' + n;
     b.title = q.name ? `Set #${n}: ${q.name}` : `Set #${n}`;
     b.setAttribute('aria-pressed', String(n === quizNum));
     if (!q.enabled || !(q.problems || []).length) {
@@ -1243,7 +1278,7 @@ function renderSolutionList() {
   ((quiz && quiz.problems) || []).forEach((p) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'solution-close-btn solution-list-item';
+    btn.className = 'solution-list-item';
     btn.dataset.problem = p.id;
     btn.textContent = problemLabel(quizNum, p.id);
     const dot = SOLVE_ALL_DOT[statuses[p.id]];
@@ -1263,19 +1298,17 @@ function renderSolutionList() {
   updateSolutionList(false);
 }
 
-// Marks the available boxes and the count. announce: pulse the boxes that
+// Marks the available boxes. announce: pulse the boxes that
 // just became available (the index was refreshed with the list open).
 function updateSolutionList(announce) {
   const grid = document.getElementById('solutionListGrid');
   if (!grid || !solutionCurrent) return;
   const quizNum = +grid.dataset.quiz;
   const here = solutionCurrent.quizNum === quizNum ? solutionCurrent.problemId : null;
-  let available = 0;
   const boxes = grid.querySelectorAll('.solution-list-item');
   boxes.forEach((btn) => {
     const id = btn.dataset.problem;
     const published = hasPublishedSolution(quizNum, id);
-    if (published) available++;
     const open = published || id === here;
     if (announce && open && btn.disabled) replaySolutionAnim(btn, 'sol-list-new');
     btn.disabled = !open;
@@ -1285,21 +1318,28 @@ function updateSolutionList(announce) {
       + (btn.dataset.tried ? ' · ' + btn.dataset.tried : '')
       + (btn.querySelector('.solution-list-flag') ? ' · Flagged' : '');
   });
-  document.getElementById('solutionListCount').textContent =
-    boxes.length ? `(${available}/${boxes.length} available now)` : '';
 }
 
-function openSolutionList() { showSolutionList(true); }
+function openSolutionList() {
+  solutionListKeptOpen = true;
+  showSolutionList(true);
+}
+
+// The Solution list button between ‹ and ›: opens the list, and closes it.
+function toggleSolutionList() {
+  if (isSolutionListOpen()) closeSolutionList();
+  else openSolutionList();
+}
 
 // focus: move keyboard focus to the open problem's box — on a tap of the
-// list button, not when the setting opens it with the solution.
+// list button, not when the list comes back open with the next solution.
 function showSolutionList(focus) {
   const list = document.getElementById('solutionList');
   if (!list || solutionPreviewMode || !solutionCurrent) return;
   solutionListQuiz = solutionCurrent.quizNum;
   list.hidden = false;
-  document.getElementById('solutionPager').hidden = true;
-  syncSolutionListClose();
+  // With a solution open the pager stays above the list, naming the set.
+  if (solutionCurrent.problemId) renderSolutionPager(solutionCurrent.quizNum, solutionCurrent.problemId);
   renderSolutionList();
   // A tap eases it in; shown with a solution, it fades in with the rest.
   if (focus) replaySolutionAnim(list, 'sol-list-in');
@@ -1315,6 +1355,7 @@ function showSolutionList(focus) {
 function closeSolutionList() {
   const list = document.getElementById('solutionList');
   if (!list || list.hidden) return;
+  solutionListKeptOpen = false;
   list.hidden = true;
   if (solutionCurrent) renderSolutionPager(solutionCurrent.quizNum, solutionCurrent.problemId);
   const pager = document.getElementById('solutionPager');
@@ -1342,16 +1383,16 @@ async function shareSolutionLink() {
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
   const url = local ? new URL('?solution=' + encodeURIComponent(key), base) : new URL('s/' + encodeURIComponent(key), base);
   const link = url.href;
-  const btn = document.getElementById('solutionShareBtn');
+  const label = document.getElementById('solutionShareLabel');
   const flash = (text) => {
-    if (!btn) return;
-    btn.textContent = text;
+    if (!label) return;
+    label.textContent = text;
     clearTimeout(solutionShareTimer);
-    solutionShareTimer = setTimeout(() => { btn.textContent = '🔗 Share'; }, 1600);
+    solutionShareTimer = setTimeout(() => { label.textContent = 'Share'; }, 1600);
   };
   try {
     await navigator.clipboard.writeText(link);
-    flash('✓ Copied');
+    flash('Link copied');
     return;
   } catch (e) { /* no clipboard access: try the next way */ }
   if (navigator.share) {
@@ -1382,8 +1423,7 @@ function setSolutionPreviewMode(on) {
   solutionPreviewMode = on;
   const share = document.getElementById('solutionShareBtn');
   if (share) share.hidden = on;
-  const close = document.getElementById('solutionCloseBtn');
-  if (close) close.title = close.ariaLabel = on ? 'Close preview' : 'Close';
+  syncSolutionBackLabel();
 }
 
 // A shared link (?solution=q4_P16, or q4_P16~187 for one of its tabs)
@@ -1616,12 +1656,67 @@ function resetSolutionFigTools() {
   updateSolutionZoomUi();
 }
 
+/* ── Figure above the text ─────────────────────────────────────────────
+   The figure sits beside the text on wide screens, in a box of a set size.
+   This button moves it above the text in a larger box (and back); each
+   figure is fitted to its box by width and height. Remembered on this
+   device. */
+const SOL_FIG_WIDE_KEY = STORAGE_PREFIX + '-solution-figure-wide';
+
+function solutionFigWide() {
+  try { return localStorage.getItem(SOL_FIG_WIDE_KEY) === '1'; } catch (e) { return false; }
+}
+
+function applySolutionFigWide() {
+  const on = solutionFigWide();
+  const screen = solutionScreenEl();
+  if (screen) screen.classList.toggle('sol-fig-wide', on);
+  const btn = document.getElementById('solutionFigWideBtn');
+  if (btn) {
+    const label = on ? 'Figure beside the text' : 'Figure above the text';
+    btn.setAttribute('aria-pressed', String(on));
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  }
+}
+
+function toggleSolutionFigWide() {
+  try { localStorage.setItem(SOL_FIG_WIDE_KEY, solutionFigWide() ? '0' : '1'); } catch (e) { /* not remembered */ }
+  setSolutionZoom(1);               // the box changes size: start again from 100%
+  hideSolutionLens();
+  // The switch is a layout change (row <-> column), which can't transition,
+  // so it glides FLIP-style: measure, switch, then start the figure and the
+  // text from where they were (the figure also from its old size) and let
+  // them settle into the new places.
+  const fig = document.getElementById('solutionFigureWrap');
+  const main = document.getElementById('solutionMain');
+  const moving = [fig, main].filter(el => el && !el.hidden && el.getClientRects().length);
+  const before = moving.map(el => el.getBoundingClientRect());
+  applySolutionFigWide();
+  const reduce = document.documentElement.classList.contains('settings-reduce-motion') ||
+    (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (reduce || !Element.prototype.animate) return;
+  moving.forEach((el, i) => {
+    const a = before[i], b = el.getBoundingClientRect();
+    const dx = a.left - b.left, dy = a.top - b.top;
+    const s = el === fig && b.width ? a.width / b.width : 1;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(s - 1) < 0.01) return;
+    el.getAnimations().forEach(x => x.cancel());
+    el.animate([
+      { transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${s})`, opacity: el === main ? 0.35 : 1 },
+      { transformOrigin: '0 0', transform: 'none', opacity: 1 },
+    ], { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  });
+}
+
 // Run once the page is parsed: this file loads before #solutionScreen's
 // markup, so its buttons don't exist yet when the script itself runs.
 function initSolutionFigTools() {
   const { stage, wrap } = solFigEls();
   if (!stage || !wrap) return;
   const on = (id, fn) => { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); };
+  on('solutionFigWideBtn', toggleSolutionFigWide);
+  applySolutionFigWide();
   on('solutionZoomIn', () => stepSolutionZoom(1));
   on('solutionZoomOut', () => stepSolutionZoom(-1));
   on('solutionLensBtn', toggleSolutionLens);
@@ -1675,8 +1770,9 @@ document.addEventListener('keydown', (e) => {
   if (!isSolutionScreenOpen()) return;              // not while another screen sits on top
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return;
   if (e.key === 'Escape') {
-    // A list that can be closed (it has its ✕) goes first, then the screen.
-    if (isSolutionListOpen() && solutionListClosable()) closeSolutionList();
+    // An open list goes first (with a solution open, its button closes it),
+    // then the screen.
+    if (isSolutionListOpen() && solutionCurrent && solutionCurrent.problemId) closeSolutionList();
     else closeSolutionScreen();
     return;
   }

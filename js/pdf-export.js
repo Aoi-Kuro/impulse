@@ -301,81 +301,88 @@ function openPdfExport() {
   _pdfxOpts = pdfxLoadOpts();
   const o = _pdfxOpts;
   const m = _pdfxModal();
+  // Types and topics: small chips that light up when ticked.
   const typeBoxes = FILTER_TYPE_STATUS_OPTIONS.map(t =>
-    `<label class="pdfx-check"><input type="checkbox" name="pdfxType" value="${t.key}"${o.types.includes(t.key) ? ' checked' : ''}><span class="pdfx-swatch ${t.cls}"></span><span>${t.label}</span></label>`
+    `<label class="pdfx-chip"><input type="checkbox" name="pdfxType" value="${t.key}"${o.types.includes(t.key) ? ' checked' : ''}><span class="pdfx-swatch ${t.cls}"></span><span>${t.label}</span></label>`
   ).join('');
   const topicBoxes = pdfxSetTopics(quizNum).map(tp =>
-    `<label class="pdfx-check"><input type="checkbox" name="pdfxTopic" value="${pdfxEscape(tp.name)}"${o.topicsOff.includes(tp.name) ? '' : ' checked'}><span>${pdfxEscape(tp.name)} <span class="pdfx-hint">(${tp.n})</span></span></label>`
+    `<label class="pdfx-chip"><input type="checkbox" name="pdfxTopic" value="${pdfxEscape(tp.name)}"${o.topicsOff.includes(tp.name) ? '' : ' checked'}><span>${pdfxEscape(tp.name)}</span></label>`
   ).join('');
-  const figSrc = _pdfxPreviewFigure(quizNum);
-  let figPreview = '';
-  if (figSrc) {
-    figPreview = `<div class="pdfx-fig-previews">
-      <label class="pdfx-fig-card"><input type="radio" name="pdfxFigures" value="redrawn"${o.figures === 'redrawn' ? ' checked' : ''}>
-        <span class="pdfx-fig-thumb pdfx-fig-redrawn" data-src="${pdfxEscape(figSrc)}"></span><span>Redrawn (vector)</span></label>
-      <label class="pdfx-fig-card"><input type="radio" name="pdfxFigures" value="original"${o.figures === 'original' ? ' checked' : ''}>
-        <span class="pdfx-fig-thumb pdfx-fig-original"><img src="${pdfxEscape(figSrc)}" alt=""></span><span>Originals (low-res)</span></label>
-    </div>`;
-  } else {
-    figPreview = `<div class="pdfx-row">${_pdfxRadio('pdfxFigures', 'redrawn', 'Redrawn (vector)', o.figures === 'redrawn')}${_pdfxRadio('pdfxFigures', 'original', 'Originals (low-res)', o.figures === 'original')}</div>`;
-  }
+  // The canvas's Export PDF board: a tile, the title and the set; a preview
+  // of the first page beside the options (pills; the radios and boxes are
+  // still there, so _pdfxReadForm reads them as before); Reset, Cancel and
+  // Export PDF. While building, the options give way to the progress.
   m.innerHTML = `<div class="stats-modal-box pdfx-box" role="dialog" aria-modal="true" aria-labelledby="pdfxTitle">
-    <div class="stats-modal-title" id="pdfxTitle">Export PDF</div>
-    <div class="stats-modal-desc pdfx-sub">Set ${quizNum} · ${pdfxEscape(q.name)}</div>
-    <form class="pdfx-form" onsubmit="return false">
-      <fieldset class="pdfx-group"><legend>Problems</legend>
-        ${_pdfxRadio('pdfxScope', 'all', 'All', o.scope === 'all')}
-        ${_pdfxRadio('pdfxScope', 'numbers', 'Numbers', o.scope === 'numbers',
-          `<input type="text" class="pdfx-input" id="pdfxNumbers" placeholder="1, 2, 5-10" value="${pdfxEscape(o.numbers)}" autocomplete="off" inputmode="numeric">`)}
-        ${_pdfxRadio('pdfxScope', 'type', 'By type', o.scope === 'type')}
-        <div class="pdfx-types">${typeBoxes}</div>
-        ${_pdfxRadio('pdfxScope', 'topic', 'By topic', o.scope === 'topic')}
-        <div class="pdfx-topics${o.scope === 'topic' ? '' : ' collapsed'}"${o.scope === 'topic' ? '' : ' inert'}><div class="pdfx-topics-inner">
-          <div class="pdfx-topic-all"><button type="button" class="pdfx-link-btn" onclick="pdfxTickTopics(true)">All</button> · <button type="button" class="pdfx-link-btn" onclick="pdfxTickTopics(false)">None</button></div>
-          ${topicBoxes}
-        </div></div>
-        <div class="pdfx-count" id="pdfxCount"></div>
-      </fieldset>
-      <fieldset class="pdfx-group"><legend>Order</legend>
-        <div class="pdfx-row">${_pdfxRadio('pdfxOrder', 'ordered', 'In order', o.order === 'ordered')}${_pdfxRadio('pdfxOrder', 'random', 'Random order', o.order === 'random')}</div>
-      </fieldset>
-      <fieldset class="pdfx-group"><legend>Space after each problem</legend>
-        ${_pdfxRadio('pdfxSpace', 'none', 'None', o.space === 'none')}
-        ${_pdfxRadio('pdfxSpace', 'cm', 'Blank space', o.space === 'cm',
-          `<input type="number" class="pdfx-input pdfx-cm" id="pdfxSpaceCm" min="1" max="25" step="0.5" value="${pdfxEscape(o.spaceCm)}"><span class="pdfx-unit">cm</span>`)}
-        ${_pdfxRadio('pdfxSpace', 'page', 'One problem per page', o.space === 'page')}
-        <label class="pdfx-check pdfx-answer-line"><input type="checkbox" id="pdfxAnswerLine"${o.answerLine ? ' checked' : ''}><span>Answer line <span class="pdfx-hint">(Answer: ______)</span></span></label>
-      </fieldset>
-      <fieldset class="pdfx-group"><legend>Answers</legend>
-        ${_pdfxRadio('pdfxAnswers', 'none', 'Problems only', o.answers === 'none')}
-        ${_pdfxRadio('pdfxAnswers', 'below', 'Answer under each problem', o.answers === 'below')}
-        ${_pdfxRadio('pdfxAnswers', 'upside', 'Answer upside down', o.answers === 'upside')}
-      </fieldset>
-      <fieldset class="pdfx-group"><legend>Pages</legend>
-        <div class="pdfx-row">
-          ${_pdfxRadio('pdfxPages', 'light', '<span class="pdfx-page-swatch light"></span>Light', o.pages === 'light')}
-          ${_pdfxRadio('pdfxPages', 'dark', '<span class="pdfx-page-swatch dark"></span>Dark', o.pages === 'dark')}
-        </div>
-      </fieldset>
-      <fieldset class="pdfx-group"><legend>Figures</legend>${figPreview}</fieldset>
-    </form>
-    <div class="pdfx-progress" id="pdfxProgress" hidden>
-      <div class="pdfx-bar"><div class="pdfx-bar-fill" id="pdfxBarFill"></div></div>
-      <div class="pdfx-progress-text" id="pdfxProgressText">Starting…</div>
+    <div class="pdfx-head">
+      <span class="pdfx-tile" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6Z"></path><path d="M15 2v5h5"></path><path d="M9 13h6"></path><path d="M9 17h6"></path></svg></span>
+      <span class="pdfx-head-text"><span class="stats-modal-title" id="pdfxTitle">Export PDF</span><span class="pdfx-sub">Set #${quizNum} | ${pdfxEscape(q.name)}</span></span>
+    </div>
+    <div class="pdfx-main">
+      <div class="pdfx-stage">
+        <div class="pdfx-page" id="pdfxPage" aria-label="Preview of the first page"></div>
+        <div class="pdfx-estimate" id="pdfxEstimate" aria-live="polite"></div>
+      </div>
+      <form class="pdfx-form" onsubmit="return false">
+        <fieldset class="pdfx-group"><legend>Problems</legend>
+          <div class="pdfx-row">
+            ${_pdfxRadio('pdfxScope', 'all', 'All', o.scope === 'all')}
+            ${_pdfxRadio('pdfxScope', 'numbers', 'Numbers', o.scope === 'numbers')}
+            ${_pdfxRadio('pdfxScope', 'type', 'By type', o.scope === 'type')}
+            ${_pdfxRadio('pdfxScope', 'topic', 'By topic', o.scope === 'topic')}
+          </div>
+          <div class="pdfx-sub-numbers"><input type="text" class="pdfx-input" id="pdfxNumbers" placeholder="e.g. 5-6, 3, 15-19" value="${pdfxEscape(o.numbers)}" autocomplete="off" inputmode="numeric" aria-label="Problem numbers"></div>
+          <div class="pdfx-types">${typeBoxes}</div>
+          <div class="pdfx-topics${o.scope === 'topic' ? '' : ' collapsed'}"${o.scope === 'topic' ? '' : ' inert'}><div class="pdfx-topics-inner">
+            ${topicBoxes}
+            <span class="pdfx-topic-all"><button type="button" class="pdfx-link-btn" onclick="pdfxTickTopics(true)">All</button> | <button type="button" class="pdfx-link-btn" onclick="pdfxTickTopics(false)">None</button></span>
+          </div></div>
+          <div class="pdfx-count" id="pdfxCount" hidden></div>
+        </fieldset>
+        <fieldset class="pdfx-group"><legend>Order</legend>
+          <div class="pdfx-row">${_pdfxRadio('pdfxOrder', 'ordered', 'In order', o.order === 'ordered')}${_pdfxRadio('pdfxOrder', 'random', 'Random order', o.order === 'random')}</div>
+        </fieldset>
+        <fieldset class="pdfx-group"><legend>Space after each problem</legend>
+          <div class="pdfx-row">
+            ${_pdfxRadio('pdfxSpace', 'none', 'None', o.space === 'none')}
+            ${_pdfxRadio('pdfxSpace', 'cm', 'Blank space', o.space === 'cm')}
+            ${_pdfxRadio('pdfxSpace', 'page', 'One problem per page', o.space === 'page')}
+          </div>
+          <div class="pdfx-space-row">
+            <span class="pdfx-cm-wrap"><input type="number" class="pdfx-input pdfx-cm" id="pdfxSpaceCm" min="1" max="25" step="0.5" value="${pdfxEscape(o.spaceCm)}" aria-label="Blank space in cm"><span class="pdfx-unit">cm</span></span>
+            <label class="pdfx-check pdfx-answer-line"><input type="checkbox" id="pdfxAnswerLine"${o.answerLine ? ' checked' : ''}><span class="pdfx-box-tick" aria-hidden="true"></span><span>Answer line <span class="pdfx-hint">(Answer: ______)</span></span></label>
+          </div>
+        </fieldset>
+        <fieldset class="pdfx-group"><legend>Answers</legend>
+          <div class="pdfx-row">
+            ${_pdfxRadio('pdfxAnswers', 'none', 'Problems only', o.answers === 'none')}
+            ${_pdfxRadio('pdfxAnswers', 'below', 'Answer under each problem', o.answers === 'below')}
+            ${_pdfxRadio('pdfxAnswers', 'upside', 'Answer upside down', o.answers === 'upside')}
+          </div>
+        </fieldset>
+        <fieldset class="pdfx-group"><legend>Pages</legend>
+          <div class="pdfx-row">
+            ${_pdfxRadio('pdfxPages', 'light', '<span class="pdfx-page-swatch light"></span>Light', o.pages === 'light')}
+            ${_pdfxRadio('pdfxPages', 'dark', '<span class="pdfx-page-swatch dark"></span>Dark', o.pages === 'dark')}
+          </div>
+        </fieldset>
+        <fieldset class="pdfx-group"><legend>Figures</legend>
+          <div class="pdfx-row">${_pdfxRadio('pdfxFigures', 'redrawn', 'Redrawn (vector)', o.figures === 'redrawn')}${_pdfxRadio('pdfxFigures', 'original', 'Originals (low-res)', o.figures === 'original')}</div>
+        </fieldset>
+      </form>
+      <div class="pdfx-progress" id="pdfxProgress" hidden>
+        <div class="pdfx-bar"><div class="pdfx-bar-fill" id="pdfxBarFill"></div></div>
+        <div class="pdfx-progress-row"><span class="pdfx-progress-text" id="pdfxProgressText">Starting…</span><span class="pdfx-progress-pct" id="pdfxProgressPct">0%</span></div>
+        <p class="pdfx-progress-note">The PDF is built on this device. Nothing is uploaded.</p>
+      </div>
     </div>
     <div class="pdfx-error" id="pdfxError" hidden></div>
-    <div class="pdfx-estimate" id="pdfxEstimate" aria-live="polite"></div>
-    <div class="stats-modal-actions pdfx-actions">
-      <button type="button" class="stats-modal-btn pdfx-reset-btn" id="pdfxResetBtn" onclick="resetPdfExport()" title="Back to the default settings">↺ Reset</button>
-      <button type="button" class="stats-modal-btn" id="pdfxCancelBtn" onclick="cancelPdfExport()">Cancel</button>
-      <button type="button" class="stats-modal-btn primary" id="pdfxGoBtn" onclick="runPdfExport()">Export PDF</button>
+    <div class="pdfx-actions">
+      <button type="button" class="pdfx-reset-btn" id="pdfxResetBtn" onclick="resetPdfExport()" title="Back to the default settings">Reset</button>
+      <span class="pdfx-spacer"></span>
+      <button type="button" class="pdfx-btn" id="pdfxCancelBtn" onclick="cancelPdfExport()">Cancel</button>
+      <button type="button" class="pdfx-btn primary" id="pdfxGoBtn" onclick="runPdfExport()">Export PDF</button>
     </div>
   </div>`;
-  const red = m.querySelector('.pdfx-fig-redrawn');
-  if (red && typeof redrawnFigure === 'function') {
-    const svg = redrawnFigure(red.dataset.src, 'figure');
-    if (svg) red.appendChild(svg);
-  }
   m.querySelector('.pdfx-form').addEventListener('input', _pdfxReadForm);
   m.querySelector('.pdfx-form').addEventListener('change', _pdfxReadForm);
   // Typing in a field picks its option.
@@ -421,6 +428,8 @@ function _pdfxReadForm() {
   o.pages = val('pdfxPages') || 'light';
   o.figures = val('pdfxFigures') || 'redrawn';
   m.querySelector('.pdfx-types').classList.toggle('dim', o.scope !== 'type');
+  m.querySelector('.pdfx-form').dataset.scope = o.scope;
+  m.querySelector('.pdfx-form').dataset.space = o.space;
   // The topic list shows only while "By topic" is picked (it slides open and
   // shut, css/pdf-export.css); hidden, it is inert, so Tab skips it.
   const topics = m.querySelector('.pdfx-topics');
@@ -435,12 +444,56 @@ function _pdfxReadForm() {
   const est = m.querySelector('#pdfxEstimate');
   if (est) {
     const pages = n ? pdfxEstimatePages(picked, o) : 0;
-    est.textContent = n ? `About ${pages} page${pages === 1 ? '' : 's'}` : '';
+    est.textContent = n ? `${n} problem${n === 1 ? '' : 's'} | about ${pages} page${pages === 1 ? '' : 's'}` : 'No problems match';
+    est.classList.toggle('none', n === 0);
   }
+  _pdfxDrawPreview(picked, o, n ? pdfxEstimatePages(picked, o) : 0);
   const go = m.querySelector('#pdfxGoBtn');
   if (go && !_pdfxBuild) go.disabled = n === 0;
   const reset = m.querySelector('#pdfxResetBtn');
   if (reset && !_pdfxBuild) reset.disabled = _pdfxIsDefault(o);
+}
+
+// The first page in miniature: the header, then the first three problems
+// as the chosen options would print them (answers, space, answer line,
+// dark pages, figures).
+function _pdfxDrawPreview(picked, o, pages) {
+  const page = document.getElementById('pdfxPage');
+  if (!page) return;
+  const quizNum = selectedQuizNum;
+  const plain = (html) => {
+    const d = document.createElement('div');
+    d.innerHTML = String(html || '').replace(/<div class="fig-img-wrap">[\s\S]*?<\/div>/g, ' ');
+    // LaTeX as plain text: m s$^{-2}$ -> m s^-2
+    return (d.textContent || '')
+      .replace(/\$+/g, '')
+      .replace(/\\(?:mathrm|text|mathit|operatorname)\{([^}]*)\}/g, '$1')
+      .replace(/\\[,;! ]/g, ' ')
+      .replace(/\\(times|cdot)/g, (m0, w) => (w === 'times' ? '×' : '·'))
+      .replace(/\\([a-zA-Z]+)/g, '$1')
+      .replace(/([\^_])\{([^}]*)\}/g, '$1$2')
+      .replace(/[{}]/g, '')
+      .replace(/\s+/g, ' ').trim();
+  };
+  const shown = o.space === 'page' ? picked.slice(0, 1) : picked.slice(0, 3);
+  const course = typeof COURSE_CODE_DISPLAY === 'string' ? COURSE_CODE_DISPLAY : '';
+  const blocks = shown.map(p => {
+    const num = typeof problemNumber === 'function' ? problemNumber(quizNum, p.id) : '';
+    let text = plain(p.text);
+    if (text.length > 190) text = text.slice(0, 190).replace(/\s+\S*$/, '') + '…';
+    const unit = Array.isArray(p.units) && p.units[0] ? ' ' + p.units[0] : '';
+    const ans = pdfxEscape(String(p.answer ?? '') + unit);
+    const fig = pdfxFigureSources(p.text).length ? '<span class="pdfx-pv-fig" aria-hidden="true"></span>' : '';
+    return `<div class="pdfx-pv-block">
+      <div class="pdfx-pv-text"><b>${num ? 'P' + num + '.' : ''}</b> ${pdfxEscape(text)}${o.answerLine ? ' <span class="pdfx-pv-line">(Answer: ______)</span>' : ''}</div>
+      ${fig}
+      ${o.answers === 'below' ? `<span class="pdfx-pv-ans">Answer: ${ans}</span>` : ''}
+      ${o.answers === 'upside' ? `<span class="pdfx-pv-ans flip">Answer: ${ans}</span>` : ''}
+      ${o.space === 'cm' ? `<span class="pdfx-pv-blank" style="height:${Math.min(60, Math.max(8, o.spaceCm * 4))}px"></span>` : ''}
+    </div>`;
+  }).join('');
+  page.classList.toggle('dark', o.pages === 'dark');
+  page.innerHTML = `<div class="pdfx-pv-head"><span>${pdfxEscape(course)} | Set #${quizNum}</span><span>${pages ? '1 / ' + pages : ''}</span></div>${blocks}`;
 }
 
 const PDFX_OPT_KEYS = ['scope', 'numbers', 'types', 'topicsOff', 'order', 'space', 'spaceCm', 'answerLine', 'answers', 'pages', 'figures'];
@@ -600,6 +653,9 @@ function _pdfxSetBusy(busy) {
   const m = document.getElementById('pdfExportModal');
   if (!m) return;
   m.querySelector('.pdfx-form').classList.toggle('busy', busy);
+  m.querySelector('.pdfx-box').classList.toggle('building', busy);
+  const title = m.querySelector('#pdfxTitle');
+  if (title) title.textContent = busy ? 'Building your PDF' : 'Export PDF';
   m.querySelectorAll('.pdfx-form input').forEach(el => { el.disabled = busy; });
   m.querySelector('#pdfxProgress').hidden = !busy;
   m.querySelector('#pdfxGoBtn').disabled = busy;
@@ -610,7 +666,10 @@ function _pdfxSetBusy(busy) {
 function _pdfxProgress(fraction, text) {
   const fill = document.getElementById('pdfxBarFill');
   const label = document.getElementById('pdfxProgressText');
-  if (fill) fill.style.width = Math.round(Math.max(0, Math.min(1, fraction)) * 100) + '%';
+  const pct = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
+  if (fill) fill.style.width = pct + '%';
+  const pctEl = document.getElementById('pdfxProgressPct');
+  if (pctEl) pctEl.textContent = pct + '%';
   if (label && text) label.textContent = text;
 }
 
@@ -659,14 +718,20 @@ function _pdfxCheckModal() {
   m.id = 'pdfCheckModal';
   m.addEventListener('click', e => { if (e.target === m) closePdfCheck(); });
   m.innerHTML = `<div class="stats-modal-box pdfx-box pdfx-check-box" role="dialog" aria-modal="true" aria-labelledby="pdfcTitle">
-    <div class="stats-modal-title" id="pdfcTitle">Check a PDF</div>
-    <div class="pdfx-link-row">
-      <input type="text" class="pdfx-input" id="pdfcLink" placeholder="…/check#…" autocomplete="off" spellcheck="false" aria-label="Check link">
-      <button type="button" class="stats-modal-btn" onclick="pdfCheckFromLink()">Check</button>
+    <div class="pdfx-head">
+      <span class="pdfx-tile" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6Z"></path><path d="M15 2v5h5"></path><path d="M9 13h6"></path><path d="M9 17h6"></path></svg></span>
+      <span class="pdfx-head-text"><span class="stats-modal-title" id="pdfcTitle">Check a PDF</span><span class="pdfx-sub">Is my printed copy up to date?</span></span>
     </div>
-    <div class="pdfx-result" id="pdfcResult" hidden></div>
-    <div class="stats-modal-actions">
-      <button type="button" class="stats-modal-btn" onclick="closePdfCheck()">Close</button>
+    <div class="pdfx-check-body">
+      <div class="pdfx-link-row">
+        <input type="text" class="pdfx-input" id="pdfcLink" placeholder="…/check#…" autocomplete="off" spellcheck="false" aria-label="Check link">
+        <button type="button" class="pdfx-btn" onclick="pdfCheckFromLink()">Check</button>
+      </div>
+      <div class="pdfx-result" id="pdfcResult" hidden></div>
+    </div>
+    <div class="pdfx-actions">
+      <span class="pdfx-spacer"></span>
+      <button type="button" class="pdfx-btn primary" onclick="closePdfCheck()">Close</button>
     </div>
   </div>`;
   document.body.appendChild(m);
@@ -768,8 +833,8 @@ async function pdfCheckCode(code) {
   const totalNow = q.problems.length;
   const n = c.entries.length;
   const facts = [
-    `Set ${c.quizNum} · ${pdfxEscape(q.name)}`,
-    `${n} problem${n === 1 ? '' : 's'}${c.flags & PDFX_FLAG_RANDOM ? ' · random order (seed ' + c.seed.toString(16).toUpperCase().padStart(8, '0') + ')' : ' · in order'}`,
+    `Set #${c.quizNum} | ${pdfxEscape(q.name)}`,
+    `${n} problem${n === 1 ? '' : 's'}${c.flags & PDFX_FLAG_RANDOM ? ' | random order (seed ' + c.seed.toString(16).toUpperCase().padStart(8, '0') + ')' : ' | in order'}`,
     `exported ${pdfxEscape(_pdfcDate(c.time))}`,
   ];
   let head;

@@ -121,6 +121,8 @@ const PRECACHE_URLS = [
   'images/offline/light.webp',
   'images/offline/dark.webp',
   'favicon/favicon.svg',
+  // The wordmark's font, for the top bar on offline.html.
+  'vendor/fonts/kanit/Kanit-BlackItalic.ttf',
   'course/offline-laws.json',
   // Theme colors/logic are referenced by offline.html, not duplicated —
   // see its own comments. These three need to be cached for that to still

@@ -473,13 +473,6 @@ html.settings-hide-topic-while-active #quizContainer:not(.results-shown) .proble
   display: none;
 }
 
-/* Line progress rail (css/solve-all-nav.css owns its layout; this just
-   toggles it, same as every other Study-tab effect here). !important since
-   #saNavRail already carries its own `display: block` inside a media query
-   — see that file's header comment for why the id-plus-class selector here
-   would win anyway, but !important removes any doubt. */
-html.settings-hide-sa-nav-rail #saNavRail { display: none !important; }
-
 /* Floating progress window (#stickyScore, css/style.css) during Solve Them
    All — was always shown whenever Solve-All was open; now optional. Targets
    .visible specifically since that's the class that actually flips display
@@ -487,16 +480,15 @@ html.settings-hide-sa-nav-rail #saNavRail { display: none !important; }
    which stylesheet loads second. */
 html.settings-hide-sticky-score #stickyScore.visible { display: none !important; }
 
-/* Both #saNavRail and #stickyScore are position:fixed and independent of
+/* #stickyScore is position:fixed and independent of
    whichever screen is currently showing, so they kept rendering on top of
    #settingsScreen — that screen has no `position` of its own, so its
    z-index never actually takes effect against fixed-position siblings.
-   Simplest fix: hide both outright for as long as Settings is open, rather
+   Simplest fix: hide it outright for as long as Settings is open, rather
    than trying to out-z-index elements that don't participate in stacking.
    `settings-screen-open` is toggled on <html> by openSettingsScreen/
    closeSettingsScreen (js/settings.js), not tied to any user setting. Needs
    !important over #stickyScore.visible's own `display: block`. */
-html.settings-screen-open #saNavRail,
 html.settings-screen-open #stickyScore.visible {
   display: none !important;
 }
@@ -788,3 +780,512 @@ html.icons-classic .settings-search-clear .ic { width: 1.25rem; height: 1.25rem;
 html[data-color-correction="protan"] { filter: url(#cc-protan); }
 html[data-color-correction="deutan"] { filter: url(#cc-deutan); }
 html[data-color-correction="tritan"] { filter: url(#cc-tritan); }
+
+/* ═══ The redesign (the canvas's Settings board) ═══
+   Everything below is scoped to #settingsScreen so it wins over the older
+   look above without !important. ‹ Settings (the site's page-title rule),
+   then a side column (search, the four sections with their coloured
+   tiles) beside the rows: a 13px heading over a rounded card per section,
+   rows split by thin lines, square-cornered switches, pill segments. The
+   cards are gathered by settingsGroupIntoCards (js/settings.js). Phones
+   stack the side column over the rows, the sections as pills. */
+body { --set-tab-on: #232326; }
+body.light { --set-tab-on: #ffffff; }
+
+#settingsScreen .settings-wrap {
+  max-width: none;
+  box-sizing: border-box;
+  padding: 18px var(--rd-gutter) calc(64px + env(safe-area-inset-bottom, 0px));
+}
+#settingsScreen .set-title-row { position: relative; gap: 14px; margin-bottom: 20px; }
+#settingsScreen .set-title-row .rd-back { width: 34px; height: 34px; }
+#settingsScreen .set-title-row .rd-back svg { width: 18px; height: 18px; }
+@media (min-width: 1280px) {
+  #settingsScreen .set-title-row .rd-back { position: absolute; top: 0; right: calc(100% + 14px); }
+}
+.set-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--text);
+  outline: none;
+}
+
+.set-layout { display: flex; align-items: flex-start; gap: 20px 40px; }
+.set-side {
+  flex: 0 0 230px;
+  position: sticky;
+  top: calc(var(--top-bar-h) + 18px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#settingsScreen .settings-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* Search */
+.set-search { position: relative; display: block; }
+.set-search svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.set-search input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 42px;
+  padding: 0 12px 0 40px;
+  border: none;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  outline: none;
+}
+.set-search input::placeholder { color: var(--muted); }
+.set-search input:focus-visible { box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.55); }
+
+/* The sections */
+#settingsScreen .settings-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  overflow: visible;
+}
+#settingsScreen .settings-tab-btn {
+  flex: none;
+  height: 42px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+#settingsScreen .settings-tab-btn:hover { color: var(--text); }
+#settingsScreen .settings-tab-btn.active { background: var(--set-tab-on); color: var(--text); font-weight: 600; }
+#settingsScreen .settings-tab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.set-tab-tile {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.set-tab-tile svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* A heading and its card */
+.set-sec { display: flex; flex-direction: column; gap: 8px; }
+.set-sec-h {
+  margin: 0 0 0 16px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--muted);
+}
+.set-card { border-radius: 16px; background: var(--surface); }
+
+/* Rows */
+#settingsScreen .settings-row {
+  margin: 0;
+  padding: 14px 16px;
+  border: none;
+  border-top: 1px solid var(--rd-line);
+  border-radius: 0;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+}
+#settingsScreen .set-card > .settings-row:first-child,
+#settingsScreen .set-card > .settings-group:first-child > .settings-row:first-child,
+#settingsScreen .set-card > .settings-cache-section > .settings-group > .settings-row:first-child,
+#settingsScreen .settings-search-result > .settings-row:first-child,
+#settingsScreen .settings-search-result > .settings-group > .settings-row:first-child { border-top: none; }
+#settingsScreen .set-card > :first-child > .settings-row:first-child { border-top-left-radius: 16px; border-top-right-radius: 16px; }
+#settingsScreen .settings-group {
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+#settingsScreen .settings-row-label { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#settingsScreen .settings-row-title {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text);
+}
+#settingsScreen .settings-row-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+#settingsScreen .settings-row-sub { padding-left: 40px; background: none; }
+#settingsScreen .settings-row-sub::before { display: none; }
+#settingsScreen .settings-row-sub .settings-row-title { font-size: 15px; }
+#settingsScreen .settings-row-sub .settings-row-desc { font-size: 13px; }
+
+/* Switch: rounded squares, as on the canvas */
+#settingsScreen .settings-switch {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 46px;
+  height: 26px;
+  margin: 0;
+  cursor: pointer;
+}
+#settingsScreen .settings-switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+#settingsScreen .settings-switch-track {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: none;
+  border-radius: 7px;
+  background: var(--rd-switch-off);
+  transition: background-color 0.2s ease;
+}
+#settingsScreen .settings-switch-track::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--rd-knob-off);
+  box-shadow: none;
+  transform: none;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+}
+#settingsScreen .settings-switch input:checked + .settings-switch-track { background: var(--rd-btn); }
+#settingsScreen .settings-switch input:checked + .settings-switch-track::before { transform: translateX(20px); background: #ffffff; }
+#settingsScreen .settings-switch input:focus-visible + .settings-switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Choices: a pill of segments */
+#settingsScreen .settings-choice-group {
+  flex: none;
+  display: flex;
+  gap: 0;
+  padding: 3px;
+  border-radius: 980px;
+  background: var(--rd-seg);
+}
+#settingsScreen .settings-choice-btn {
+  height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: none;
+  border-radius: 980px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 0.18s, color 0.18s;
+}
+#settingsScreen .settings-choice-btn:hover:not(:disabled) { color: var(--text); border-color: transparent; }
+#settingsScreen .settings-choice-btn.active { background: var(--rd-seg-on); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22); }
+#settingsScreen .settings-choice-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+#settingsScreen .settings-choice-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#settingsScreen .settings-icon-style-sample { font-size: 13px; }
+/* The battery stepper inside its segment */
+#settingsScreen .settings-choice-stepper { padding: 0 6px 0 10px; gap: 4px; }
+#settingsScreen .settings-choice-stepper button { padding: 0; border: none; background: none; color: inherit; font: inherit; cursor: pointer; }
+#settingsScreen .settings-stepper-arrows { display: flex; flex-direction: column; gap: 0; margin: 0; }
+#settingsScreen .settings-stepper-arrows button { width: 16px; height: 12px; display: flex; align-items: center; justify-content: center; border-radius: 4px; }
+
+/* Font and Colour correction: the value and a chevron, as on the canvas */
+#settingsScreen .settings-select {
+  height: 36px;
+  max-width: 220px;
+  padding: 0 30px 0 12px;
+  border: none;
+  border-radius: 980px;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E") no-repeat right 8px center / 16px 16px;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+#settingsScreen .settings-select:hover { background-color: var(--rd-chip); color: var(--text); border-color: transparent; }
+#settingsScreen .settings-select option { background: var(--surface); color: var(--text); }
+#settingsScreen .settings-font-btn::after { display: none; }
+#settingsScreen .settings-font-picker { position: relative; flex: none; }
+#settingsScreen .settings-font-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 210px;
+  max-height: 300px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--rd-line);
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+#settingsScreen .settings-font-menu[hidden] { display: none; }
+#settingsScreen .settings-font-option { padding: 8px 12px; border-radius: 9px; font-size: 15px; color: var(--text); cursor: pointer; }
+#settingsScreen .settings-font-option:hover,
+#settingsScreen .settings-font-option:focus { background: var(--rd-chip); outline: none; }
+#settingsScreen .settings-font-option[aria-selected="true"] { color: var(--accent); font-weight: 600; }
+
+/* Sliders: a thin track, blue up to the value, a white knob */
+#settingsScreen .settings-slider { flex: none; width: 220px; display: flex; align-items: center; gap: 12px; }
+#settingsScreen .settings-slider input[type="range"] {
+  --fill: 50%;
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+#settingsScreen .settings-slider input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 980px;
+  background: linear-gradient(to right, var(--accent) var(--fill), color-mix(in srgb, var(--text) 14%, transparent) var(--fill));
+}
+#settingsScreen .settings-slider input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 980px;
+  background: linear-gradient(to right, var(--accent) var(--fill), color-mix(in srgb, var(--text) 14%, transparent) var(--fill));
+}
+#settingsScreen .settings-slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
+  border: none;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+#settingsScreen .settings-slider input[type="range"]::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+#settingsScreen .settings-slider input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+#settingsScreen .settings-slider-value { width: 44px; min-width: 0; text-align: right; font-family: var(--sans); font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Sync & Storage: Go offline and Backup as rows of the card; Cache &
+   storage's rows like any others */
+#settingsScreen .settings-offline-panel,
+#settingsScreen .settings-backup-section {
+  margin: 0;
+  padding: 14px 16px;
+  border: none;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+#settingsScreen .settings-cache-section { margin: 0; padding: 0; border: none; }
+#settingsScreen .settings-offline-heading { margin: 0; font-family: var(--sans); font-size: 15px; font-weight: 500; line-height: 1.35; color: var(--text); }
+#settingsScreen .settings-offline-desc { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+#settingsScreen .settings-offline-panel > .settings-offline-btn,
+#settingsScreen .settings-backup-btn-row { margin-top: 10px; }
+#settingsScreen .settings-backup-btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+#settingsScreen .settings-offline-btn {
+  align-self: flex-start;
+  height: 38px;
+  margin: 0;
+  padding: 0 16px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-chip);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+#settingsScreen .settings-offline-btn:hover { background: color-mix(in srgb, var(--rd-chip) 88%, var(--text)); }
+#settingsScreen .settings-offline-btn.confirming { background: rgba(var(--accent-rgb), 0.16); color: var(--accent); }
+#settingsScreen .settings-backup-btn-row .settings-offline-btn { flex: none; width: auto; }
+#settingsScreen .settings-danger-btn { border: none; background: var(--rd-chip); color: var(--rd-bad); }
+#settingsScreen .settings-danger-btn:hover { background: var(--rd-bad-bg); color: var(--rd-bad); }
+#settingsScreen .settings-danger-btn.confirming { background: var(--rd-bad); color: #ffffff; }
+
+/* Search results: the row, then where it lives (opens it there) */
+#settingsScreen .settings-search-results { display: flex; flex-direction: column; gap: 28px; margin: 0; }
+#settingsScreen .settings-search-note { margin: 0; padding: 8px 0; font-size: 15px; color: var(--muted); }
+#settingsScreen .settings-search-result { margin: 0; padding: 0; border: none; }
+#settingsScreen .settings-search-result + .settings-search-result { border-top: 1px solid var(--rd-line); }
+#settingsScreen .settings-search-result > .settings-backup-section { margin: 0; }
+#settingsScreen .settings-search-path {
+  display: block;
+  margin: -8px 0 0;
+  padding: 0 16px 12px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 12px;
+  text-align: left;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+#settingsScreen .settings-search-path:hover { text-decoration: underline; }
+
+/* Phones: the side column on top, the sections as pills without tiles */
+@media (max-width: 767px) {
+  .set-layout { flex-direction: column; align-items: stretch; }
+  .set-side { position: static; flex: none; }
+  #settingsScreen .settings-tabs { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  #settingsScreen .settings-tab-btn { height: 38px; padding: 0 14px; border-radius: 980px; font-size: 14px; }
+  .set-tab-tile { display: none; }
+}
+@media (max-width: 599px) {
+  #settingsScreen .settings-wrap { padding-top: 8px; }
+  .set-title { font-size: 24px; }
+  #settingsScreen .settings-slider { width: 100%; }
+}
+
+/* ── Theme (Appearance): six tiles, each a small picture of the theme in the
+   mode on now (js/settings.js renderDesignThemeRow) ── */
+#settingsScreen .rd-theme-row .rd-theme-grid {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 599px) {
+  #settingsScreen .rd-theme-row .rd-theme-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.rd-theme-tile {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  cursor: pointer;
+  --pb: var(--tdb); --pc: var(--tdc); --pt: var(--tdt); --pa: var(--tda);
+}
+body.light .rd-theme-tile { --pb: var(--tlb); --pc: var(--tlc); --pt: var(--tlt); --pa: var(--tla); }
+.rd-theme-prev {
+  height: 56px;
+  border-radius: 12px;
+  background: var(--pb);
+  box-shadow: inset 0 0 0 1px var(--rd-line);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+}
+.rd-theme-card {
+  width: 70%;
+  height: 34px;
+  border-radius: 8px 8px 0 0;
+  background: var(--pc);
+  color: var(--pt);
+  font-family: var(--tf);
+  font-size: 17px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 9px;
+  box-sizing: border-box;
+}
+.rd-theme-card i { width: 14px; height: 6px; border-radius: 3px; background: var(--pa); }
+.rd-theme-name { font-size: 12px; font-weight: 500; text-align: center; transition: color 0.2s ease; }
+.rd-theme-tile:hover .rd-theme-prev { box-shadow: inset 0 0 0 1px var(--rd-dash); }
+.rd-theme-prev { outline: 2px solid transparent; outline-offset: 2px; transition: box-shadow 0.2s ease, outline-color 0.2s ease; }
+.rd-theme-tile.active .rd-theme-prev { outline-color: var(--rd-sel); }
+.rd-theme-tile.active .rd-theme-name { color: var(--text); font-weight: 600; }
+.rd-theme-tile:focus-visible { outline: none; }
+.rd-theme-tile:focus-visible .rd-theme-prev { outline-color: color-mix(in srgb, var(--rd-sel) 55%, transparent); }
+#settingsScreen .settings-row[hidden] { display: none; }

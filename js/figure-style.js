@@ -50,8 +50,9 @@ function redrawnFigure(src, alt) {
   svg.setAttribute('aria-label', alt || 'figure');
   svg.dataset.figSrc = src;
   // Drawn at one user unit per pixel: the viewBox width is the figure's
-  // natural width (css/style.css scales it with the Figure size setting).
-  svg.style.setProperty('--fig-w', String(svg.viewBox.baseVal.width || 350));
+  // natural width (css/style.css scales it with the Figure size setting),
+  // unless the course set its own (data-w, tools/figures/display-widths.json).
+  svg.style.setProperty('--fig-w', String(+svg.getAttribute('data-w') || svg.viewBox.baseVal.width || 350));
   return svg;
 }
 

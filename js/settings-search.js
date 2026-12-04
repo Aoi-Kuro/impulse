@@ -31,18 +31,12 @@
 // The setting's own title, description, tab and section are searched too,
 // so they aren't repeated here.
 const SETTINGS_SEARCH_KEYWORDS = {
-  // ── Display · Icons
+  // ── Display · Appearance
   uiFont: 'font, fonts, typeface, typography, text, letters, writing, header font, heading font, mono, monospace, readability, dyslexia, legible, hard to read, atkinson, hyperlegible, golos, hanken, grotesk, mona sans, outfit, source sans, look, appearance',
-  iconStyle: 'icons, icon style, emoji, emojis, symbols, pictograms, drawn icons, line icons, outline icons, flat icons, monochrome icons, colorful icons, colourful icons, glyphs, classic, modern, look, appearance',
 
-  // ── Display · Main screen
-  showAvatar: 'avatar, profile picture, profile pic, pfp, photo, identity, nickname, username, user icon, account, my name, signed in, circle, face, hide avatar, remove avatar, turn off avatar',
+  // ── Display · Light or dark, and splashes (Extra)
   showSplashes: 'splash, splashes, splash text, yellow text, minecraft, funny text, jokes, tagline, slogan, quote, rotating text, bouncing text, floating text, badge, title text, distracting text, hide splash, remove splash',
-  showCabinetBtn: 'personal cabinet, cabinet, profile, account, my account, my stats, stats button, statistics, progress, person icon, user icon, avatar button, top bar button, toolbar, header icons, hide cabinet, remove cabinet button',
-  showManualBtn: 'manual, user manual, help, guide, instructions, tutorial, how to use, documentation, docs, faq, book, book icon, top bar button, toolbar, header icons, hide manual, remove manual button',
-  showThemeBtn: 'theme, themes, theme picker, theme selector, color theme, colour theme, colors, colours, palette, paint, skin, appearance, customize colors, accent color, top bar button, toolbar, header icons, hide theme button',
-  showDaylightBtn: 'dark mode, light mode, night mode, day mode, daylight, sun, moon, brightness, black background, white background, dark theme, light theme, toggle, switch, eye strain, top bar button, toolbar, header icons',
-  followDeviceTheme: 'system theme, device theme, auto dark mode, automatic dark mode, os theme, phone settings, computer settings, follow system, match system, dark mode automatically, light mode automatically, night automatically, sunset, schedule, auto light, auto dark',
+  themeMode: 'dark mode, light mode, night mode, day mode, daylight, sun, moon, brightness, black background, white background, dark theme, light theme, toggle, switch, eye strain, system theme, device theme, auto dark mode, automatic dark mode, os theme, phone settings, computer settings, follow system, match system, dark mode automatically, light mode automatically, night automatically, sunset, schedule, auto light, auto dark',
 
   // ── Display · Animations and figures
   reduceMotion: 'reduce motion, animations, animation, motion, turn off animations, disable animations, stop animations, no animations, remove animations, transitions, effects, fancy effects, smooth, instant, fast, faster, speed up, performance, lag, laggy, slow, slow phone, battery, power saving, motion sickness, dizzy, nausea, accessibility, distracting, calm, moving, movement, stop moving, things moving, phone dies, battery drain, drains battery, overheating, hot phone',
@@ -83,9 +77,7 @@ const SETTINGS_SEARCH_KEYWORDS = {
   quizStartMode: 'lockdown, lockdown browser, safe exam browser, seb, exam browser, ordinary, ask, remember, do not ask, start quiz, starting a quiz, random quiz',
   lockSolveAllOrder: 'order, lock order, order picker, skip picker, skip question, problems order, question order, solve all, entire set, sequence, fixed order, remember order, dont ask, always same order, picker',
   solveAllOrder: 'ordered, shuffled, shuffle, random order, randomize, randomise, randomize problems, shuffle problems, shuffle questions, problems, questions, in order, sequential, numbered order, mix, mixed, scramble, entire set, solve all, order',
-  showSolveAllNavRail: 'progress rail, line progress, progress line, progress bar, sidebar, side bar, scroll indicator, scrollbar, navigation, ticks, you are here, minimap, entire set, solve all, wide screen, desktop',
   showStickyScore: 'progress window, score, solved count, counter, badge, floating score, progress badge, how many solved, tally, corner, entire set, solve all, hide score, remove score',
-  openSolutionList: 'solution list, solutions list, list of solutions, all solutions, grid, problem grid, open by default, always open, show list, available solutions, which problems have solutions, worked solutions, next solution, previous solution, browse solutions, jump to problem',
   cardLayout: 'problem card, card layout, layout, inline, tabs, legacy, old layout, buttons, check button, solution button',
   commonMistakes: 'common mistakes, mistakes, wrong answer, reason, why wrong, hint, hints, misconception, explanation, turn off mistakes, hide mistakes',
   revealWrongInstantly: 'wrong answer, correct answer, show answer, reveal answer, see correct answer, instant feedback, immediate feedback, right away, mistakes, solution, answer key, skip step, check answer, feedback',
@@ -249,7 +241,7 @@ function collectSettingsSearchEntries() {
         key,
         el: group || node,
         tab: tab.id,
-        path: section ? `${tab.label} · ${section}` : tab.label,
+        path: section ? `${tab.label} | ${section}` : tab.label,
         words: {
           title: settingsSearchWords(title),
           keywords: [...new Set(keywords.join(' ').split(' ').filter(Boolean))],
@@ -319,49 +311,54 @@ function searchSettings(query) {
 // built once and kept across re-renders, so typing (focus, caret) is never
 // interrupted when something else re-renders the body (e.g. Go offline's
 // progress from a search result).
+// The results take the section's place while the side column's box has
+// text in it; emptying the box goes back to the section that was open.
 function renderSettingsSearchTab(body) {
-  let input = body.querySelector('#settingsSearchInput');
-  if (!input) {
-    body.innerHTML = `
-      <div class="settings-search-bar">
-        <svg class="settings-search-icon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false"><path d="M7 2.75a4.25 4.25 0 1 0 0 8.5 4.25 4.25 0 1 0 0-8.5M10.2 10.2 13.5 13.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <input type="search" id="settingsSearchInput" class="settings-search-input" placeholder="Search settings" aria-label="Search settings"
-               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-        <button type="button" class="settings-search-clear" id="settingsSearchClear" title="Clear" aria-label="Clear search" hidden>❌</button>
-      </div>
-      <div class="settings-search-results" id="settingsSearchResults" aria-live="polite"></div>
-    `;
-    input = body.querySelector('#settingsSearchInput');
-    // Our own ✕ instead of the browser's, so it follows the icon style
-    // (❌ in Modern, a drawn ✕ in Classic — js/icons.js).
-    const clear = body.querySelector('#settingsSearchClear');
-    const setQuery = (q) => {
-      settingsSearchQuery = q;
-      clear.hidden = !q;
-      renderSettingsSearchResults();
-    };
-    input.value = settingsSearchQuery;
-    clear.hidden = !settingsSearchQuery;
-    input.addEventListener('input', () => setQuery(input.value));
-    clear.addEventListener('click', () => {
-      input.value = '';
-      setQuery('');
-      input.focus();
-    });
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && input.value) {
-        e.preventDefault();
-        e.stopPropagation();
-        input.value = '';
-        setQuery('');
-      } else if (e.key === 'Enter') {
-        input.blur(); // closes the phone keyboard so the results are visible
-      }
-    });
-    requestAnimationFrame(() => { input.focus(); });
+  if (!body.querySelector('#settingsSearchResults')) {
+    body.innerHTML = '<div class="settings-search-results" id="settingsSearchResults" aria-live="polite"></div>';
   }
   renderSettingsSearchResults();
 }
+
+let _settingsTabBeforeSearch = 'display';
+
+function setSettingsSideSearch(q) {
+  settingsSearchQuery = q;
+  if (q.trim()) {
+    if (settingsActiveTab !== 'search') {
+      _settingsTabBeforeSearch = settingsActiveTab;
+      settingsActiveTab = 'search';
+      renderSettingsScreen();
+    } else {
+      renderSettingsSearchResults();
+    }
+  } else if (settingsActiveTab === 'search') {
+    settingsActiveTab = _settingsTabBeforeSearch;
+    renderSettingsScreen();
+  }
+}
+
+function clearSettingsSideSearch() {
+  settingsSearchQuery = '';
+  const input = document.getElementById('settingsSideSearch');
+  if (input) input.value = '';
+}
+
+(function () {
+  const input = document.getElementById('settingsSideSearch');
+  if (!input) return;
+  input.addEventListener('input', () => setSettingsSideSearch(input.value));
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && input.value) {
+      e.preventDefault();
+      e.stopPropagation();
+      input.value = '';
+      setSettingsSideSearch('');
+    } else if (e.key === 'Enter') {
+      input.blur(); // closes the phone keyboard so the results are visible
+    }
+  });
+})();
 
 function renderSettingsSearchResults() {
   const box = document.getElementById('settingsSearchResults');
@@ -379,12 +376,17 @@ function renderSettingsSearchResults() {
     box.append(note);
     return;
   }
-  if (partial) {
-    const note = document.createElement('div');
-    note.className = 'settings-search-note';
-    note.textContent = 'No exact match. Closest settings:';
-    box.append(note);
-  }
+  // One card under "N results" (or "Closest settings"), each row with
+  // where it lives under it, which opens it there.
+  const sec = document.createElement('section');
+  sec.className = 'set-sec';
+  const h = document.createElement('h2');
+  h.className = 'set-sec-h';
+  h.textContent = partial ? 'No exact match | closest settings' : `${results.length} ${results.length === 1 ? 'result' : 'results'}`;
+  const card = document.createElement('div');
+  card.className = 'set-card';
+  sec.append(h, card);
+  box.append(sec);
   for (const r of results) {
     const item = document.createElement('div');
     item.className = 'settings-search-result';
@@ -394,17 +396,17 @@ function renderSettingsSearchResults() {
     path.title = 'Open on its own tab';
     path.textContent = r.path + ' ›';
     path.addEventListener('click', () => openSettingFromSearch(r.tab, r.key));
-    item.append(path, r.el);
-    box.append(item);
+    item.append(r.el, path);
+    card.append(item);
   }
+  if (typeof settingsSyncSliderFills === 'function') settingsSyncSliderFills(box);
   if (typeof renderMathIn === 'function') renderMathIn(box);
 }
 
 // The 🔍 next to Settings' ✕: opens the Search tab, or puts the cursor back
 // in the box if it's already open.
 function openSettingsSearch() {
-  if (settingsActiveTab !== 'search') { switchSettingsTab('search'); return; }
-  const input = document.getElementById('settingsSearchInput');
+  const input = document.getElementById('settingsSideSearch');
   if (input) input.focus();
 }
 

@@ -30,7 +30,7 @@
 // This only shapes the page, it is not a security check: the keys SEB offers
 // are never verified, and grading stays in the browser, as in normal mode.
 
-const LOCKDOWN_HOSTS = ['impulsus.pages.dev', 'lumenus.pages.dev', 'localhost'];
+const LOCKDOWN_HOSTS = ['impulsus.pages.dev', 'lumenus.pages.dev', 'localhost', '127.0.0.1'];
 const LOCKDOWN_DROPOFF_URL = `${SUPABASE_URL}/functions/v1/lockdown-dropoff`;
 
 // Normal browser: tickets it is still waiting on, as [{ id, createdAt }].
@@ -66,7 +66,8 @@ function isLockdownSession() {
 }
 
 // The look travels in the link too, because SEB can't see this browser's
-// storage: base64url, so it stays one plain value inside the SEB link.
+// storage: base64url, so it stays one plain value inside the SEB link. So
+// does "When 50 minutes pass" (stop), chosen on the setup page.
 function lockdownThemeParam() {
   try {
     const color = getColorTheme();
@@ -74,6 +75,7 @@ function lockdownThemeParam() {
       color,
       mode: document.body.classList.contains('light') ? 'light' : 'dark',
       font: getSetting('display', 'uiFont'),
+      stop: typeof window.__scenarioStop === 'boolean' ? window.__scenarioStop : getSetting('study', 'autoStopAt50Min') === true,
     };
     if (color === 'custom') look.custom = getCustomDraft();
     return btoa(JSON.stringify(look)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -132,9 +134,17 @@ function lockdownUnsupportedDevice() {
   return /Android|CrOS|Linux/i.test(navigator.userAgent);
 }
 
+// Why lockdown can't start here, or '' when it can. The setup page still
+// offers it; the card then says why (openLockdownView).
+function lockdownBlockReason() {
+  if (lockdownUnsupportedDevice()) return "Safe Exam Browser runs on Windows, macOS and iPad, not on this device. You can still take this practice exam in your browser.";
+  if (!LOCKDOWN_HOSTS.includes(location.hostname)) return "Lockdown runs only on the course site, not on this address. You can still take this practice exam in your browser.";
+  if (!navigator.onLine) return "You're offline, so a lockdown attempt would have nowhere to be saved. You can still take this practice exam in your browser.";
+  return '';
+}
+
 function lockdownAvailable() {
-  return !isLockdownSession() && LOCKDOWN_HOSTS.includes(location.hostname)
-    && !lockdownUnsupportedDevice() && navigator.onLine;
+  return !isLockdownSession() && !lockdownBlockReason();
 }
 
 function setChoiceView(view) {
@@ -148,7 +158,19 @@ function showChoiceView(view) {
 }
 
 // Called by startSelected() (js/quiz-engine.js) once the main screen is gone.
+// The way of taking it, when the Practice exam setup page already chose
+// (js/exam-setup.js): used once, by the next openQuizStart.
+let _quizStartChoice = null;
+function setQuizStartChoice(choice) { _quizStartChoice = choice; }
+
 function openQuizStart() {
+  const picked = _quizStartChoice;
+  _quizStartChoice = null;
+  if (picked) {
+    if (picked === 'lockdown' && !isLockdownSession()) openLockdownView();
+    else startRandomQuiz();
+    return;
+  }
   const saved = getSetting('study', 'quizStartMode');
   if (!lockdownAvailable() || saved === 'ordinary') {
     startRandomQuiz();
@@ -182,14 +204,35 @@ const LOCKDOWN_HELP_DELAY_MS = 10 * 1000;
 const LOCKDOWN_DB_CHECK_MS = 3000;    // past this, go on: the check itself is what's slow
 let _lockdownHelpTimer = 0;
 
+const LOCKDOWN_TEXT_OPENING = 'It fills the screen and blocks other apps and sites until you finish. Your attempt comes back to your Stats here.';
+const LOCKDOWN_TEXT_DB = 'The database is offline right now, so a lockdown attempt would have nowhere to be saved. You can still take this practice exam in your browser.';
+const LOCKDOWN_TEXT_PENDING = "Your account was made while the database was offline and isn't registered yet, so a lockdown attempt would have nowhere to go. You can still take this practice exam in your browser.";
+
+function setLockdownCard(title, text) {
+  document.getElementById('lockdownStatus').textContent = title;
+  document.getElementById('lockdownText').textContent = text;
+}
+
+function setLockdownHelpOpen(open) {
+  document.getElementById('lockdownCard').classList.toggle('help', open);
+  document.getElementById('lockdownHelpToggle').setAttribute('aria-expanded', String(open));
+}
+
 // The card is reset here, not on leaving, so it doesn't collapse while fading.
 // Enter lockdown comes back through here, so the wait starts over.
 async function openLockdownView() {
   const card = document.getElementById('lockdownCard');
   const page = document.getElementById('choicePage');
-  card.classList.remove('help', 'db-blocked', 'pending-blocked');
-  document.getElementById('lockdownStatus').textContent = 'Opening Safe Exam Browser…';
+  card.classList.remove('db-blocked');
+  setLockdownHelpOpen(false);
+  setLockdownCard('Opening Safe Exam Browser…', LOCKDOWN_TEXT_OPENING);
   showChoiceView('lockdown');
+  const blocked = lockdownBlockReason();
+  if (blocked) {
+    card.classList.add('db-blocked');
+    setLockdownCard('Lockdown is unavailable', blocked);
+    return;
+  }
   await Promise.race([
     checkDbStatus({ force: true }),
     new Promise((resolve) => setTimeout(resolve, LOCKDOWN_DB_CHECK_MS)),
@@ -199,7 +242,7 @@ async function openLockdownView() {
   // take the chance.
   if (dbProblemText()) {
     card.classList.add('db-blocked');
-    document.getElementById('lockdownStatus').textContent = 'Lockdown is unavailable';
+    setLockdownCard('Lockdown is unavailable', LOCKDOWN_TEXT_DB);
     return;
   }
   // An account made offline (js/offline-account.js) has nowhere on the server
@@ -208,8 +251,8 @@ async function openLockdownView() {
     await syncPendingAccount();
     if (page.classList.contains('hidden') || page.dataset.view !== 'lockdown') return;
     if (getPendingAccount() && !getForumNickname()) {
-      card.classList.add('db-blocked', 'pending-blocked');
-      document.getElementById('lockdownStatus').textContent = 'Lockdown is unavailable';
+      card.classList.add('db-blocked');
+      setLockdownCard('Lockdown is unavailable', LOCKDOWN_TEXT_PENDING);
       return;
     }
   }
@@ -230,10 +273,15 @@ function enterLockdown() {
   _lockdownHelpTimer = setTimeout(showLockdownHelp, LOCKDOWN_HELP_DELAY_MS);
 }
 
+// Opens "I don't have it installed" by itself; the title stays.
 function showLockdownHelp() {
   clearTimeout(_lockdownHelpTimer);
-  document.getElementById('lockdownCard').classList.add('help');
-  document.getElementById('lockdownStatus').textContent = "Didn't open?";
+  setLockdownHelpOpen(true);
+}
+
+function toggleLockdownHelp() {
+  clearTimeout(_lockdownHelpTimer);
+  setLockdownHelpOpen(!document.getElementById('lockdownCard').classList.contains('help'));
 }
 
 function backFromLockdown() {

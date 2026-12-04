@@ -23,6 +23,7 @@ HOSTS = {
     'lumenus.pages.dev': 'https://lumenus.pages.dev',
     # python -m http.server 8000 (opened with a seb:// link)
     'localhost': 'http://localhost:8000',
+    '127.0.0.1': 'http://127.0.0.1:8000',
 }
 
 

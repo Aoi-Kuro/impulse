@@ -501,10 +501,10 @@ function forumTagInfo(scope, problemKey) {
   const quizNum = m[1];
   // "general" threads keep their GENERAL tag; real problems show their
   // CURRENT number ("P12") or "DEL" if retired — never the stored id.
-  const probId  = m[2].toLowerCase() === 'general' || typeof problemLabel !== 'function'
-    ? m[2].toUpperCase()
-    : problemLabel(parseInt(quizNum, 10), m[2]);
-  return { label: `Q${quizNum}—${probId}`, color: `var(--q${quizNum})` };
+  const probId  = m[2].toLowerCase() === 'general'
+    ? 'General'
+    : typeof problemLabel !== 'function' ? m[2].toUpperCase() : problemLabel(parseInt(quizNum, 10), m[2]);
+  return { label: `Set ${quizNum} | ${probId}`, color: `var(--q${quizNum})` };
 }
 
 // ── Composer: identity helpers ───────────────────────────────────────────────
@@ -752,6 +752,11 @@ function refreshForumIdentityUI() {
 // into; no need for a second copy of the cache/DiceBear/initials fallback
 // chain.
 function renderLandingIdentity(nickname) {
+  // The top bar's Log in / avatar (js/top-nav.js) follows every change,
+  // the demon easter egg below included.
+  if (typeof renderTopBarAccount === 'function') {
+    renderTopBarAccount(nickname || (typeof pendingAccountName === 'function' ? pendingAccountName() : ''));
+  }
   const btn      = document.getElementById('landingIdentityBtn');
   const avatarEl = document.getElementById('landingIdentityAvatar');
   if (!btn || !avatarEl) return;
@@ -782,12 +787,15 @@ function renderLandingIdentity(nickname) {
 function populateForumComposerQuizSelect(selectId = 'forumScopeQuizSelect') {
   const sel = document.getElementById(selectId);
   if (!sel || typeof QUIZZES === 'undefined') return;
-  sel.innerHTML = '<option value="global">🌐 Global</option>';
+  // The composer's is also the thread picker (what the list shows), so it
+  // starts with All; posting under All goes to Global.
+  const composer = selectId === 'forumScopeQuizSelect';
+  sel.innerHTML = (composer ? '<option value="all">All</option>' : '') + '<option value="global">Global</option>';
   QUIZZES.forEach((quiz, idx) => {
     if (!quiz.enabled) return;
     const opt = document.createElement('option');
     opt.value = `q${idx + 1}`;
-    opt.textContent = `Set ${idx + 1} | ${quiz.name}`;
+    opt.textContent = composer ? `Set #${idx + 1}` : `Set ${idx + 1} | ${quiz.name}`;
     sel.appendChild(opt);
   });
 }
@@ -817,9 +825,17 @@ function populateForumComposerProblemSelect(quizValue, selectId = 'forumScopePro
   const quiz = typeof QUIZZES !== 'undefined' ? QUIZZES[parseInt(quizNum, 10) - 1] : null;
 
   sel.innerHTML = '';
+  // The thread picker can also show the whole set (posting there goes to
+  // the set's general thread).
+  if (selectId === 'forumScopeProblemSelect') {
+    const allOpt = document.createElement('option');
+    allOpt.value = '__all';
+    allOpt.textContent = 'All problems';
+    sel.appendChild(allOpt);
+  }
   const generalOpt = document.createElement('option');
   generalOpt.value = '';
-  generalOpt.textContent = `General discussion (Set ${quizNum})`;
+  generalOpt.textContent = selectId === 'forumScopeProblemSelect' ? 'General discussion' : `General discussion (Set ${quizNum})`;
   sel.appendChild(generalOpt);
 
   if (quiz && Array.isArray(quiz.problems)) {
@@ -840,7 +856,7 @@ function onForumScopeQuizChange() {
   const probSel = document.getElementById('forumScopeProblemSelect');
   if (!sel || !probSel) return;
 
-  forumComposerQuiz = sel.value;
+  forumComposerQuiz = sel.value === 'all' ? 'global' : sel.value;
   forumComposerProblemId = '';
 
   if (forumComposerQuiz === 'global') {
@@ -848,13 +864,37 @@ function onForumScopeQuizChange() {
     probSel.innerHTML = '';
   } else {
     populateForumComposerProblemSelect(forumComposerQuiz);
+    probSel.value = '__all';
     probSel.style.display = '';
   }
+  forumShowThread(sel.value, '');
 }
 
 function onForumScopeProblemChange() {
   const probSel = document.getElementById('forumScopeProblemSelect');
-  if (probSel) forumComposerProblemId = probSel.value;
+  if (!probSel) return;
+  const v = probSel.value;
+  forumComposerProblemId = v === '__all' ? '' : v;
+  forumShowThread(forumFilter, v === '__all' ? '' : (v || 'general'));
+}
+
+// The thread picker is also what the list shows (the canvas has one
+// picker, not a separate Show row): the filter follows it.
+function forumShowThread(filter, problemFilter) {
+  if (!FORUM_FILTERS.includes(filter)) return;
+  if (filter === forumFilter && problemFilter === forumFilterProblemId) return;
+  forumFilter = filter;
+  forumFilterProblemId = problemFilter;
+  forumPendingNewCount = 0;
+  hideForumNewMsgsPill();
+  const container = document.getElementById('forumFilters');
+  if (container) {
+    container.querySelectorAll('.sf-chip').forEach(chip => {
+      chip.classList.toggle('active', chip.dataset.filter === filter);
+    });
+  }
+  updateForumFilterProblemSelect();
+  loadForumInitial();
 }
 
 // Resets the scope selector back to Global — called every time the forum
@@ -866,6 +906,7 @@ function resetForumComposerScope() {
   forumComposerProblemId = '';
   if (sel) sel.value = 'global';
   if (probSel) { probSel.style.display = 'none'; probSel.innerHTML = ''; }
+  syncForumComposerScopeFromFilter();
 }
 
 function prefillForumComposerName() {
@@ -1112,10 +1153,12 @@ function forumListTopAnchor(list) {
 // Whether the top of the list, where new rows land, is on screen. Changes
 // there animate; above the reader's view they happen at once, with the scroll
 // position adjusted so what they are reading stays put.
+// The newest end is the bottom of the message pane (#forumScroll, a
+// column-reverse scroller: scrollTop is 0 at the bottom, negative above).
 function forumListNearTop() {
-  const list = document.getElementById('forumMessageList');
-  if (!list) return window.scrollY < 40;
-  return list.getBoundingClientRect().top >= 0;
+  const scroller = document.getElementById('forumScroll');
+  if (!scroller) return true;
+  return Math.abs(scroller.scrollTop) < 40;
 }
 
 // Height changes step once per painted frame instead of following the clock.
@@ -1244,6 +1287,12 @@ function forumRemoveKeepingView(row) {
 // text and the height change.
 function forumMorphRow(prev, next, { fadeBody = true, fromH = null, stage = fadeBody, stagedH = null } = {}) {
   next.classList.remove('forum-message-enter');
+  // The row it replaces is on screen: no hiding until typeset (fm-math-wait,
+  // renderForumMessage). New text is typeset off screen before the swap
+  // (forumStageRow) and same text arrives already typeset, so the hide only
+  // blinked the row out and faded it back in — the flash after a send was
+  // confirmed.
+  next.classList.remove('fm-math-wait');
   if (!prev.isConnected) return Promise.resolve();
   if (forumReduceMotion() || !forumListNearTop()) {
     // Off screen (or no motion): no animation, but still typeset first, so
@@ -1505,7 +1554,7 @@ function forumGeminiPrepare(w) {
       stage.appendChild(el);
       return { text, el };
     });
-    if (fresh.length) {
+    if (fresh.some((l) => forumHasMath(l.text))) {
       await Promise.race([renderMathIn(stage), new Promise((r) => setTimeout(r, 6000))]);
       await new Promise((r) => requestAnimationFrame(() => r()));
     }
@@ -1838,6 +1887,14 @@ function forumResolveOptimisticSend(tempId, serverMessage, replySnapshot) {
   forumSyncGeminiThinking(cache || [finalMsg]);
 }
 
+// The send button is an arrow: while checking or sending it dims and says
+// so in its title.
+function forumSendBtnBusy(btn, label) {
+  btn.classList.toggle('busy', !!label);
+  btn.title = label || 'Send';
+  btn.setAttribute('aria-label', label || 'Send');
+}
+
 async function submitForumMessage(opts = {}) {
   const nameInput = document.getElementById('forumNameInput');
   const bodyInput = document.getElementById('forumBodyInput');
@@ -1884,6 +1941,12 @@ async function submitForumMessage(opts = {}) {
     return;
   }
 
+  // No account: Getting started, and the message goes out once there is one
+  // (it stays in the box meanwhile).
+  if (!claimedNickname) {
+    openForumGettingStarted(() => { if (getForumNickname()) submitForumMessage(opts); });
+    return;
+  }
   if (!name) {
     statusEl.textContent = 'Enter a name first.';
     statusEl.classList.add('forum-composer-status-error');
@@ -1946,7 +2009,7 @@ async function submitForumMessage(opts = {}) {
   // there's nothing left to claim.
   if (!claimedNickname) {
     sendBtn.disabled = true;
-    sendBtn.textContent = 'Checking name…';
+    forumSendBtnBusy(sendBtn, 'Checking name…');
     try {
       const { ok, data } = await callForumClaimNickname(name);
       if (ok && data && data.ok) {
@@ -1962,7 +2025,7 @@ async function submitForumMessage(opts = {}) {
       } else if (data && data.error === 'taken') {
         forumRevertOptimisticSend(tempId, body);
         sendBtn.disabled = false;
-        sendBtn.textContent = 'Send';
+        forumSendBtnBusy(sendBtn, '');
         openForumClaimModal('verify', name, () => submitForumMessage());
         return;
       } else {
@@ -1976,7 +2039,7 @@ async function submitForumMessage(opts = {}) {
   }
 
   sendBtn.disabled = true;
-  sendBtn.textContent = 'Sending…';
+  forumSendBtnBusy(sendBtn, 'Sending…');
   if (retryBtn) { retryBtn.disabled = true; }
   if (forceBtn) { forceBtn.disabled = true; forceBtn.textContent = 'Sending…'; }
 
@@ -2026,7 +2089,9 @@ async function submitForumMessage(opts = {}) {
     cancelForumReply();
 
     if (!getForumNickname()) saveForumName(name);
-    statusEl.textContent = 'Sent.';
+    // The message showing up in the list says it was sent.
+    statusEl.textContent = '';
+    statusEl.classList.remove('forum-composer-status-error');
 
     // Swap the placeholder for the real row, in place — see
     // forumResolveOptimisticSend for why this doesn't touch anything else
@@ -2058,7 +2123,7 @@ async function submitForumMessage(opts = {}) {
     statusEl.classList.add('forum-composer-status-error');
   } finally {
     sendBtn.disabled = false;
-    sendBtn.textContent = 'Send';
+    forumSendBtnBusy(sendBtn, '');
     if (retryBtn) { retryBtn.disabled = false; retryBtn.textContent = '↻'; }
     if (forceBtn) { forceBtn.disabled = false; forceBtn.textContent = 'Post as is'; }
   }
@@ -2118,6 +2183,15 @@ function openGettingStartedModal(onSuccess, opts) {
   document.getElementById('gettingStartedModalBackdrop')?.classList.add('visible');
 }
 
+// The forum's way in for someone without an account: the composer's
+// Getting started button, and Send without an account.
+function openForumGettingStarted(then) {
+  openGettingStartedModal(() => {
+    refreshForumIdentityUI();
+    if (typeof then === 'function') then();
+  });
+}
+
 function closeGettingStartedModal() {
   document.getElementById('gettingStartedModalBackdrop')?.classList.remove('visible');
   gettingStartedOnSuccess = null;
@@ -2137,6 +2211,9 @@ function chooseGettingStarted(mode) {
 
 function setGsFaqListOpen(open) {
   document.getElementById('gsFaq')?.classList.toggle('open', open);
+  // The list opens and closes like the setup pages' sections (js/rd-motion.js).
+  const list = document.querySelector('#gsFaq .gs-faq-list');
+  if (list) { if (typeof rdReveal === 'function') rdReveal(list, open); else list.hidden = !open; }
   document.getElementById('gsFaqToggle')?.setAttribute('aria-expanded', String(open));
 }
 
@@ -2195,7 +2272,7 @@ function openForumClaimModal(mode, prefillNickname, onSuccess, onBack) {
 
   if (mode === 'create') {
     if (title) title.textContent = 'Choose a nickname';
-    if (desc) desc.textContent = '';
+    if (desc) desc.textContent = 'It labels your attempts and forum posts. Nobody sees it until your first post.';
     if (nickInput) { nickInput.value = ''; nickInput.disabled = false; }
     if (pinRow) pinRow.style.display = 'none';
   } else if (mode === 'offline') {
@@ -2414,11 +2491,41 @@ function openForumPinModal(pinOverride, opts) {
   // (js/offline-account.js) until it is registered; say that it waits.
   const pending = !getForumNickname() && typeof getPendingAccount === 'function' ? getPendingAccount() : null;
   const pin = pinOverride || getForumPin() || (pending && pending.pin);
-  if (display) display.textContent = pin || '—';
+  // One box per digit; the number stays readable as one for screen readers.
+  if (display) {
+    display.innerHTML = pin
+      ? String(pin).split('').map(d => `<span aria-hidden="true">${d}</span>`).join('')
+      : '<span aria-hidden="true">—</span>';
+    display.setAttribute('aria-label', pin ? `PIN ${String(pin).split('').join(' ')}` : 'No PIN');
+    display.setAttribute('role', 'img');
+    display.dataset.pin = pin || '';
+  }
+  const copyBtn = document.getElementById('forumPinCopyBtn');
+  if (copyBtn) { copyBtn.textContent = 'Copy'; copyBtn.hidden = !pin; }
   const note = document.getElementById('forumPinModalPendingNote');
   if (note) note.style.display = pending && pin === pending.pin ? '' : 'none';
   forumPinModalAndThen = (opts && opts.andThen) || null;
+  // Right after making an account (Getting started, step 3): a welcome, and
+  // the button says the PIN is saved.
+  const welcome = !!(opts && (opts.andThen || opts.justClaimed));
+  const name = getForumNickname() || (pending && pending.nickname) || '';
+  const lead = backdrop.querySelector('.acct-lead');
+  if (lead) {
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    lead.innerHTML = welcome && name
+      ? `Welcome, <strong>${esc(name)}</strong>. Keep it secret: with it, anyone can take your nickname.`
+      : 'Keep it secret: with it, anyone can take your nickname.';
+  }
+  const closeBtn = backdrop.querySelector('.acct-btn.primary');
+  if (closeBtn) closeBtn.textContent = welcome ? 'I’ve saved it' : 'Close';
   backdrop.classList.add('visible');
+}
+function copyForumPin() {
+  const display = document.getElementById('forumPinModalDisplay');
+  const btn = document.getElementById('forumPinCopyBtn');
+  const pin = display && display.dataset.pin;
+  if (!pin || !navigator.clipboard) return;
+  navigator.clipboard.writeText(pin).then(() => { if (btn) btn.textContent = 'Copied'; }, () => {});
 }
 function closeForumPinModal() {
   document.getElementById('forumPinModalBackdrop')?.classList.remove('visible');
@@ -3692,14 +3799,97 @@ function renderForumMessageBody(bodyEl, text, opts = {}) {
     if (taggedChips.length) taggedChipsByLine.push({ lineEl, taggedChips });
   });
 
-  if (taggedChipsByLine.length) {
-    forumMentionHighlightData.set(bodyEl, taggedChipsByLine);
-    ensureForumMentionResizeObserver().observe(bodyEl);
-    // Wait a frame so the browser has actually wrapped the text before we
-    // measure where it wrapped — doing this synchronously would read
-    // pre-layout geometry.
-    requestAnimationFrame(() => positionForumMentionHighlights(bodyEl, taggedChipsByLine));
-  }
+  forumTrackMentionHighlights(bodyEl, taggedChipsByLine);
+}
+
+function forumTrackMentionHighlights(bodyEl, taggedChipsByLine) {
+  if (!taggedChipsByLine.length) return;
+  forumMentionHighlightData.set(bodyEl, taggedChipsByLine);
+  ensureForumMentionResizeObserver().observe(bodyEl);
+  // Wait a frame so the browser has actually wrapped the text before we
+  // measure where it wrapped — doing this synchronously would read
+  // pre-layout geometry.
+  requestAnimationFrame(() => positionForumMentionHighlights(bodyEl, taggedChipsByLine));
+}
+
+// ── Typeset once, then from the cache ───────────────────────────────────────
+// The same cache Solve-All uses (js/math-cache.js): an element's typeset
+// HTML is stored with the MathJax CSS rules that HTML needs, keyed by a
+// hash of its source text, so the next time the same text shows it goes in
+// as it is and MathJax never runs for it. Keys start with "forum:<font>:"
+// or "forumq:<font>:" (the reply quote), apart from the problems'
+// "q<N>_P<id>".
+//
+// Text with no maths never goes through MathJax at all. Every typeset call
+// waits in MathJax's one queue, so a plain message used to sit hidden
+// (fm-math-wait) behind every message with maths ahead of it.
+function forumHasMath(text) {
+  return /\$|\\[([]|\\begin\{/.test(text || '');
+}
+
+const forumRestoredCss = new Set();
+let forumRestoredCssQueued = false;
+function forumAddRestoredCss(css) {
+  if (!css || forumRestoredCss.has(css)) return;
+  forumRestoredCss.add(css);
+  if (forumRestoredCssQueued) return;
+  forumRestoredCssQueued = true;
+  // Once per task, before the rows paint: the rules the restored bodies need.
+  queueMicrotask(() => {
+    forumRestoredCssQueued = false;
+    if (typeof injectRestoredStyles === 'function') injectRestoredStyles([...forumRestoredCss], 'mjx-cache-forum-styles');
+  });
+}
+
+// A stored body back in place: the HTML, then what JS hung on it (mention
+// chips' listeners, the viewer's own-mention highlight).
+function forumRestoreCachedBody(el, cached) {
+  el.innerHTML = cached.html;
+  forumAddRestoredCss(cached.css);
+  const own = getForumIdentityName().trim().toLowerCase();
+  const byLine = new Map();
+  el.querySelectorAll('.forum-mention-chip').forEach((chip) => {
+    const name = chip.dataset.name || chip.textContent.replace(/^@/, '');
+    forumWireMentionChip(chip, name);
+    const line = chip.closest('.forum-message-line');
+    if (own && line && name.toLowerCase() === own) {
+      if (!byLine.has(line)) byLine.set(line, []);
+      byLine.get(line).push(chip);
+    }
+  });
+  forumTrackMentionHighlights(el, [...byLine].map(([lineEl, taggedChips]) => ({ lineEl, taggedChips })));
+}
+
+// Typesets `el` (built from `text`) unless the cache has it; stores a fresh
+// result. Resolves once `el` shows its final maths.
+// Messages are in the interface font, and MathJax sizes maths to the letter
+// height of the text around it, so a copy cached under one font came back
+// the wrong size under another (a theme or Settings > Font): the font is
+// part of the key, and each font builds its own copy once.
+function forumMathFontKey() {
+  const sans = getComputedStyle(document.body).getPropertyValue('--sans') || '';
+  return (sans.split(',')[0] || '').replace(/['"\s]/g, '').toLowerCase() || 'sans';
+}
+
+function forumTypesetCached(el, text, prefix, { cache = true } = {}) {
+  if (!forumHasMath(text)) return Promise.resolve();
+  const canCache = cache && typeof getCachedMathHTML === 'function' && typeof storeCachedMathHTML === 'function';
+  const key = prefix + forumMathFontKey() + ':' + mathCacheHashOf(text);
+  const cached = canCache ? getCachedMathHTML(key, text) : null;
+  if (cached) { forumRestoreCachedBody(el, cached); return Promise.resolve(); }
+  return renderMathIn(el).then(async () => {
+    // Broken LaTeX is never stored: it is typeset again next time.
+    if (!canCache || !el.querySelector('mjx-container') || el.querySelector('mjx-merror')) return;
+    // MathJax's stylesheet can lag a frame behind the typeset (see
+    // finalizeFreshMathCache in js/quiz-engine.js): read it two frames on.
+    await nextFrame(); await nextFrame();
+    const copy = el.cloneNode(true);
+    // The viewer's own highlight is drawn per viewer: not part of the text.
+    copy.querySelectorAll('.forum-message-mention-highlight').forEach((n) => n.remove());
+    const html = copy.innerHTML;
+    const css = extractCssForHtml(html);
+    if (css) storeCachedMathHTML(key, mathCacheHashOf(text), html, css);
+  });
 }
 
 // Draws a full-width highlight bar (see .forum-message-mention-highlight)
@@ -3748,6 +3938,15 @@ function positionForumMentionHighlights(bodyEl, taggedChipsByLine) {
 // `ownNameLower` (already lowercased; empty string never matches) — empty
 // array if none — so the caller can measure exactly which visual row(s)
 // those specific chips land on (see positionForumMentionHighlights).
+// A chip's listeners. Also run on chips restored from the math cache
+// (forumRestoreCachedBody), whose HTML came back without them.
+function forumWireMentionChip(chip, name) {
+  chip.addEventListener('click', () => openForumMentionProfile(name));
+  chip.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openForumMentionProfile(name); }
+  });
+}
+
 function renderForumLineWithMentions(container, text, ownNameLower) {
   FORUM_MENTION_RE.lastIndex = 0;
   let lastIndex = 0;
@@ -3762,12 +3961,10 @@ function renderForumLineWithMentions(container, text, ownNameLower) {
     const chip = document.createElement('span');
     chip.className = 'forum-mention-chip';
     chip.textContent = '@' + name;
+    chip.dataset.name = name;
     chip.setAttribute('role', 'button');
     chip.setAttribute('tabindex', '0');
-    chip.addEventListener('click', () => openForumMentionProfile(name));
-    chip.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openForumMentionProfile(name); }
-    });
+    forumWireMentionChip(chip, name);
     container.appendChild(chip);
     if (ownNameLower && name.toLowerCase() === ownNameLower) taggedChips.push(chip);
     lastIndex = FORUM_MENTION_RE.lastIndex;
@@ -3913,6 +4110,7 @@ function renderForumMessage(msg, opts = {}) {
   // showing the poster's old name/avatar forever after they renamed.
   row.dataset.msgAuthorName = msg.author_name;
   row.dataset.msgAvatarSvg  = msg.avatar_svg || '';
+  row.dataset.msgCreatedAt  = msg.created_at || '';
 
   // Only the sentinel device_id the Edge Function itself inserts under gets
   // the avatar — see FORUM_GEMINI_BOT_DEVICE_ID above for why author_name
@@ -4106,13 +4304,21 @@ function renderForumMessage(msg, opts = {}) {
       : `↩ ${msg.reply_to_author_name}: ${forumReplyQuoteSnippet(msg.reply_to_body)}`;
     quote.addEventListener('click', () => jumpForumToMessage(msg.reply_to_id));
     content.appendChild(quote);
-    quoteTypeset = renderMathIn(quote);
+    quoteTypeset = forumTypesetCached(quote, quote.textContent, 'forumq:');
   }
   content.appendChild(body);
   row.appendChild(content);
   // Kept so forumRevealRow/forumMorphRow can wait for the final height.
-  row._typeset = Promise.all([quoteTypeset, msg.flag_status !== 'deleted' ? renderMathIn(body) : null])
+  const bodySource = msg.flag_status === 'deleted' ? '' : body.textContent;
+  // An unconfirmed send (opts.pending) can still change: not cached.
+  row._typeset = Promise.all([quoteTypeset, forumTypesetCached(body, bodySource, 'forum:', { cache: !opts.pending })])
     .then(() => { row._typesetDone = true; });
+  // Hidden until its maths is typeset, so raw LaTeX never flashes (at most
+  // 8 s, in case MathJax stalls); rows without maths show at once.
+  row.classList.add('fm-math-wait');
+  const reveal = () => row.classList.remove('fm-math-wait');
+  row._typeset.then(reveal, reveal);
+  setTimeout(reveal, 8000);
 
   // Fade/slide-in instead of the row just snapping into place — applies to
   // every freshly-created row (initial load, "load older", and live-poll
@@ -4184,6 +4390,9 @@ function setForumStatus(text, isError = false) {
   list.innerHTML = '';
   const status = document.createElement('div');
   status.className = 'forum-status' + (isError ? ' forum-status-error' : '');
+  // "Loading messages…" and "Searching…" appear only if it takes a while
+  // (css/forum.css), so a quick load doesn't flash them.
+  if (/…$/.test(text)) status.classList.add('forum-status-wait');
   status.textContent = text;
   list.appendChild(status);
 }
@@ -4616,7 +4825,7 @@ function syncForumComposerScopeFromFilter() {
   if (!isQuizFilter) {
     forumComposerQuiz = 'global';
     forumComposerProblemId = '';
-    quizSel.value = 'global';
+    quizSel.value = forumFilter === 'all' ? 'all' : 'global';
     probSel.style.display = 'none';
     probSel.innerHTML = '';
     return;
@@ -4627,7 +4836,7 @@ function syncForumComposerScopeFromFilter() {
 
   quizSel.value = forumFilter;
   populateForumComposerProblemSelect(forumFilter);
-  probSel.value = forumComposerProblemId;
+  probSel.value = !forumFilterProblemId ? '__all' : forumComposerProblemId;
   probSel.style.display = '';
 }
 
@@ -4642,6 +4851,7 @@ function syncForumComposerScopeFromFilter() {
 // quiz's 'general' sub-filter; a quiz with one specific problem -> that
 // exact problem.
 function syncForumFilterFromComposerScope() {
+  if (forumFilter === 'all' || (forumFilter === forumComposerQuiz && !forumFilterProblemId)) return;
   const newFilter = forumComposerQuiz === 'global' ? 'global' : forumComposerQuiz;
   const newSubFilter = forumComposerQuiz === 'global' ? '' : (forumComposerProblemId || 'general');
   if (newFilter === forumFilter && newSubFilter === forumFilterProblemId) return;
@@ -4658,6 +4868,7 @@ function syncForumFilterFromComposerScope() {
     });
   }
   updateForumFilterProblemSelect();
+  syncForumComposerScopeFromFilter();
 }
 
 function onForumFilterProblemChange() {
@@ -4765,6 +4976,17 @@ function setForumProblemOnlyMode(on) {
   if (scopeRow) scopeRow.style.display = on ? 'none' : '';
   if (filters)  filters.style.display  = on ? 'none' : '';
   if (ctx)      ctx.style.display      = on ? '' : 'none';
+  const lock = document.getElementById('forumThreadLock');
+  if (lock) lock.hidden = !on;
+}
+
+// The problem row: "Set 1 | P110", its topic, Hide or Show problem, ⌄.
+function forumProblemContextToggleHtml(body, expanded) {
+  const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  return `<span class="fm-ctx-tag" style="--tag-color: var(--q${esc(body.dataset.quizNum)})">Set ${esc(body.dataset.quizNum)} | ${esc(body.dataset.problemLabel)}</span>`
+    + `<span class="fm-ctx-topic">${esc(body.dataset.topic)}</span>`
+    + `<span class="fm-ctx-hint">${expanded ? 'Hide' : 'Show problem'}</span>`
+    + '<svg class="fm-ctx-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>';
 }
 
 // Looks up the problem's own text from QUIZZES (same data solve-all cards
@@ -4779,9 +5001,16 @@ function showForumProblemContext(quizNum, problemId) {
   body.innerHTML = problem ? problem.text : '';
   body.dataset.problemId = problemId;
   body.dataset.problemLabel = label;
+  body.dataset.quizNum = String(quizNum);
+  body.dataset.topic = problem && problem.topic ? problem.topic : '';
   body.style.display = '';
-  toggle.textContent = '▾ Hide ' + label;
+  toggle.innerHTML = forumProblemContextToggleHtml(body, true);
   toggle.dataset.expanded = 'true';
+  toggle.setAttribute('aria-expanded', 'true');
+  const lockText = document.getElementById('forumThreadLockText');
+  if (lockText) lockText.textContent = `Set ${quizNum} | ${label}`;
+  const lockChip = document.getElementById('forumThreadLockChip');
+  if (lockChip) lockChip.style.setProperty('--tag-color', `var(--q${quizNum})`);
   if (typeof renderMathIn === 'function') renderMathIn(body);
 }
 
@@ -4792,7 +5021,8 @@ function toggleForumProblemContext() {
   const wasExpanded = toggle.dataset.expanded === 'true';
   body.style.display = wasExpanded ? 'none' : '';
   toggle.dataset.expanded = wasExpanded ? 'false' : 'true';
-  toggle.textContent = (wasExpanded ? '▸ Show ' : '▾ Hide ') + (body.dataset.problemLabel || 'problem');
+  toggle.setAttribute('aria-expanded', String(!wasExpanded));
+  toggle.innerHTML = forumProblemContextToggleHtml(body, !wasExpanded);
   if (!wasExpanded && typeof renderMathIn === 'function') renderMathIn(body);
 }
 
@@ -5031,7 +5261,9 @@ async function forumLiveTick() {
     // Keep whatever the reader was looking at in the same visual spot. The
     // page (not the list) is what scrolls now, so measure against the whole
     // document's height instead of the old list.scrollTop/scrollHeight.
-    window.scrollTo(0, prevScrollY + (document.documentElement.scrollHeight - prevScrollHeight));
+    // The pane keeps its distance from the bottom, so what the reader is
+    // looking at stays put as rows land under it.
+    void prevScrollY; void prevScrollHeight;
     forumPendingNewCount += freshMsgs.length;
     showForumNewMsgsPill();
   }
@@ -5042,8 +5274,8 @@ function showForumNewMsgsPill() {
   const pill = document.getElementById('forumNewMsgsPill');
   if (!pill) return;
   pill.textContent = forumPendingNewCount === 1
-    ? '▲ 1 new message'
-    : `▲ ${forumPendingNewCount} new messages`;
+    ? '↓ 1 new message'
+    : `↓ ${forumPendingNewCount} new messages`;
   pill.style.display = 'block';
 }
 
@@ -5053,7 +5285,8 @@ function hideForumNewMsgsPill() {
 }
 
 function scrollForumToTop() {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const scroller = document.getElementById('forumScroll');
+  if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' });
   forumPendingNewCount = 0;
   hideForumNewMsgsPill();
 }
@@ -5079,8 +5312,11 @@ function onForumListScroll() {
     hideForumNewMsgsPill();
   }
 
-  const distanceToBottom = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
-  if (distanceToBottom < FORUM_INFINITE_SCROLL_THRESHOLD_PX) {
+  // Older messages are above: load more near the top of the pane.
+  const scroller = document.getElementById('forumScroll');
+  if (!scroller) return;
+  const distanceToOldest = scroller.scrollHeight - scroller.clientHeight - Math.abs(scroller.scrollTop);
+  if (distanceToOldest < FORUM_INFINITE_SCROLL_THRESHOLD_PX) {
     loadForumOlder();
   }
 }
@@ -5408,5 +5644,77 @@ if (typeof _isStatsScreenOpen === 'function' && _isStatsScreenOpen()) {
 }
 
 (function initForumListScrollWatcher() {
-  window.addEventListener('scroll', onForumListScroll);
+  const scroller = document.getElementById('forumScroll');
+  if (scroller) scroller.addEventListener('scroll', onForumListScroll, { passive: true });
+})();
+
+// ── Day lines ──
+// "Today", "Yesterday" or the date above each day's first message. Added
+// after any change to the list (first load, new rows, older pages), so
+// no render path has to know about them.
+function forumDayLabel(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(new Date()) - day(d)) / 86400000);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+function forumSyncDayLines(list) {
+  // The list is newest first, shown reversed: a day's line goes after its
+  // oldest row in the DOM, which puts it above that row on screen.
+  const rows = [...list.children].filter((el) => el.classList.contains('forum-message'));
+  const want = new Map();
+  rows.forEach((row, i) => {
+    const label = forumDayLabel(row.dataset.msgCreatedAt);
+    const next = rows[i + 1];
+    if (label && (!next || forumDayLabel(next.dataset.msgCreatedAt) !== label)) want.set(row, label);
+  });
+  list.querySelectorAll(':scope > .fm-day').forEach((line) => {
+    const prev = line.previousElementSibling;
+    if (!prev || want.get(prev) !== line.dataset.label) line.remove();
+    else want.delete(prev);
+  });
+  want.forEach((label, row) => {
+    const line = document.createElement('div');
+    line.className = 'fm-day';
+    line.dataset.label = label;
+    line.setAttribute('role', 'separator');
+    line.innerHTML = '<span></span>' + label + '<span></span>';
+    row.after(line);
+  });
+}
+(function initForumDayLines() {
+  const list = document.getElementById('forumMessageList');
+  if (!list) return;
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; forumSyncDayLines(list); });
+  }).observe(list, { childList: true });
+})();
+
+// ── ‹ back: named after the screen it goes back to ──
+(function initForumBackLabel() {
+  const screen = document.getElementById('forumScreen');
+  const label = document.getElementById('forumBackLabel');
+  if (!screen || !label) return;
+  const name = () => {
+    const host = typeof forumFabHostId !== 'undefined' ? forumFabHostId : null;
+    if (host === 'statsScreen') return 'Stats';
+    if (host === 'reviewScreen') return 'Review';
+    if (host === 'solutionScreen') return 'Solution';
+    if (host === 'appPage') {
+      if (document.getElementById('resultsNav') && !document.getElementById('resultsNav').hidden) return 'Results';
+      return typeof selectedMode !== 'undefined' && selectedMode === 'solveall' ? 'Entire set' : 'Practice exam';
+    }
+    return host === 'choicePage' ? 'Back' : 'Home';
+  };
+  new MutationObserver(() => {
+    if (screen.classList.contains('visible')) label.textContent = name();
+  }).observe(screen, { attributes: true, attributeFilter: ['class'] });
 })();

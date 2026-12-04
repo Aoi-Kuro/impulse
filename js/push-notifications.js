@@ -151,9 +151,14 @@ function renderPushToggleBtn(state) {
   // (see .forum-push-toggle-btn.blocked in forum.css) and stays tappable
   // so onPushToggleBtnClick can explain what happened.
   btn.disabled = false;
-  if (state === 'subscribed') { btn.textContent = '🔔'; btn.title = 'Notifications on — tap to turn off'; }
-  else if (state === 'blocked') { btn.textContent = '🚫'; btn.title = 'Notifications blocked — tap for how to turn them back on'; }
-  else { btn.textContent = '🔕'; btn.title = 'Get notified when someone tags you, even with the site closed'; }
+  // A drawn bell (the forum's message box); blocked has a line through it.
+  const bell = '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path>';
+  btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${bell}${state === 'blocked' ? '<path d="M3 3l18 18"></path>' : ''}</svg>`;
+  btn.setAttribute('aria-pressed', String(state === 'subscribed'));
+  if (state === 'subscribed') btn.title = 'Notifications on: tap to turn off';
+  else if (state === 'blocked') btn.title = 'Notifications blocked: tap for how to turn them back on';
+  else btn.title = 'Get notified when someone tags you, even with the site closed';
+  btn.setAttribute('aria-label', btn.title);
 }
 
 async function refreshPushToggleBtn() {

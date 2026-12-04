@@ -6,7 +6,7 @@
    preview: IMPULSE | PHYS 161 | Q1 P136 and the problem's condition on
    the left, the figure's last step on the right — or, for a solution
    without a figure, the start of the solution text. Always drawn in the
-   Ocean dark theme, whatever theme the page itself is in (the colours
+   Paper dark theme, whatever theme the page itself is in (the colours
    are set on the card, see editor/share-card.css).
 
    ShareCard.build(host, data) empties `host`, draws the card into it and
@@ -95,10 +95,27 @@ const ShareCard = (function () {
 
   /** Fills `el` (inside `box`, which centres it) with as much of the
       condition as fits in `box`. */
+  /** Maths straight after a word (no space: "m s$^{-2}$") is kept on the
+      word's line; otherwise the line could break between them and leave
+      "−2" alone on the next one. */
+  function glueMathToWords(root) {
+    root.querySelectorAll('mjx-container:not([display="true"])').forEach((m) => {
+      const prev = m.previousSibling;
+      if (!prev || prev.nodeType !== 3) return;
+      const match = /(\S+)$/.exec(prev.data);
+      if (!match) return;
+      const glue = document.createElement('span');
+      glue.style.whiteSpace = 'nowrap';
+      prev.data = prev.data.slice(0, -match[1].length);
+      m.before(glue);
+      glue.append(match[1], m);
+    });
+  }
+
   async function fitCondition(box, el, text) {
     const tokens = text.match(TOKEN_RE) || [];
     let count = tokensWithinCap(tokens);
-    const show = async (n) => { el.textContent = joinTokens(tokens, n); await typeset(el); };
+    const show = async (n) => { el.textContent = joinTokens(tokens, n); await typeset(el); glueMathToWords(el); };
     const overflows = () => el.offsetHeight > box.clientHeight + 1;
 
     for (const size of TEXT_SIZES) {
@@ -123,13 +140,12 @@ const ShareCard = (function () {
     return e;
   }
 
-  // Soft circular blobs behind everything: [left, top, diameter, colour].
+  // Blurred glows behind everything: [left, top, diameter, colour].
   // Kept off the middle of the figure's side: a figure's filled areas are
   // the flat page colour and would show as boxes over a bubble.
   const BUBBLES = [
-    [-320, -360, 1000, 'c1'], [260, 180, 760, 'white'], [-180, 640, 620, 'white'],
-    [560, -120, 380, 'white'], [420, 820, 440, 'c1'],
-    [1640, -540, 800, 'white'], [1580, 820, 900, 'c1'],
+    [-260, -300, 980, 'c1'], [-300, 640, 820, 'c2'], [520, 860, 520, 'c3'],
+    [1560, -480, 760, 'c4'], [1620, 860, 700, 'c3'],
   ];
 
   // Most of the solution ever typeset, in source characters: more could
@@ -183,6 +199,9 @@ const ShareCard = (function () {
     const solution = steps.length ? '' : printable(data.solution).trim();
 
     const card = el('div', 'sc-card' + (steps.length || solution ? '' : ' sc-solo'));
+    // Hyphenation (the justified text) needs the language on the card
+    // itself: the stored image is drawn from the card alone (toJpeg).
+    card.lang = 'en';
     const bg = el('div', 'sc-bubbles');
     BUBBLES.forEach(([x, y, d, c]) => {
       const b = el('div', 'sc-bubble sc-bubble-' + c);
@@ -220,7 +239,7 @@ const ShareCard = (function () {
 
     // Measuring before the fonts arrive would fit the text in the
     // fallback font's metrics.
-    await Promise.all(['italic 900 64px Kanit', '600 40px "IBM Plex Mono"', '40px "STIX Two Text"']
+    await Promise.all(['italic 900 64px Kanit', '600 40px Fraunces', '40px Literata', '40px "STIX Two Text"']
       .map((f) => document.fonts.load(f).catch(() => {})));
     if (steps.length) drawFigure(panel, steps);
     else if (solution) await drawSolution(panel, solution);
@@ -235,7 +254,8 @@ const ShareCard = (function () {
   // every stored image made with an older design (share.design).
   // 2: the stored image is 1280×720 instead of 1920×1080.
   // 3: Ocean dark instead of Ocean light.
-  const DESIGN = 3;
+  // 4: Paper dark (the redesign's themes), with a blurred glow.
+  const DESIGN = 4;
   const JPEG_QUALITY = 0.9;
 
   // The card is laid out at W×H but stored at 1280×720: apps show it at
@@ -248,8 +268,8 @@ const ShareCard = (function () {
   // and a font missing from the image falls back to another one, drawn
   // over a layout measured with the real one. Only the subsets the card's
   // text can need, as each is a separate file inlined into every image.
-  const FONT_CSS_URL = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600'
-    + '&family=IBM+Plex+Sans:wght@400;600&family=STIX+Two+Text:ital,wght@0,400;1,400'
+  const FONT_CSS_URL = 'https://fonts.googleapis.com/css2?family=Fraunces:wght@600'
+    + '&family=Literata:wght@400;600&family=STIX+Two+Text:ital,wght@0,400;1,400'
     + '&family=Kanit:ital,wght@1,900&display=swap';
   const FONT_SUBSETS = ['latin', 'latin-ext', 'greek'];
   let fontCSS = null;
@@ -328,14 +348,13 @@ const ShareCard = (function () {
       .replace(/\s+/g, ' ').trim();
   }
 
-  /** og:title and og:description for a shared link to this solution;
+  /** og:title for a shared link to this solution. The description is left
+      empty on purpose: the preview shows only the title and the card (the
+      function serving /s/ links writes none either). mathToText above stays
+      for when a description comes back.
       by: as for build() (names the author of a non-default version). */
   function linkText({ app, label, condition, by }) {
-    const plain = conditionText(condition)
-      .replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$((?:\\.|[^$\\])+)\$/g,
-        (m, a, b, c, d) => mathToText(a || b || c || d))
-      .replace(/\s+/g, ' ').trim();
-    const description = plain.length > 200 ? plain.slice(0, 200).replace(/\s+\S*$/, '') + '…' : plain;
+    const description = '';
     const name = String(by || '').replace(/^@/, '').trim();
     return { title: `${label} · Solution${name ? ' by @' + name : ''} | ${app}`, description };
   }

@@ -245,7 +245,14 @@ async function openManualScreen(pageId) {
     if (pageSection) {
       manualExpandedSections.add(pageSection.id);
       manualActiveSubsectionId = pageId;
+    } else if (MANUAL_SECTIONS[0] && MANUAL_SECTIONS[0].subsections[0]) {
+      // The canvas always shows a page: the first one.
+      manualExpandedSections.add(MANUAL_SECTIONS[0].id);
+      manualActiveSubsectionId = MANUAL_SECTIONS[0].subsections[0].id;
     }
+    manualSearchQuery = '';
+    const search = document.getElementById('manualSearch');
+    if (search) search.value = '';
     renderManualSidebar();
     renderManualContent();
   }, 280);
@@ -326,9 +333,13 @@ function toggleManualSection(sectionId) {
 // brought into view. The sidebar keeps its own scroll position as before.
 function selectManualSubsection(sectionId, subId, fromContent) {
   manualExpandedSections.add(sectionId);
+  const changed = manualActiveSubsectionId !== subId;
   manualActiveSubsectionId = subId;
   renderManualSidebar();
   renderManualContent();
+  if (changed && typeof rdFadeIn === 'function') rdFadeIn(document.getElementById('manualContent'));
+  closeManualSheet();
+  if (fromContent === 'top') { window.scrollTo(0, 0); return; }
   if (fromContent) {
     const content = document.getElementById('manualContent');
     // 72px: clear of the fixed top bar.
@@ -347,32 +358,138 @@ document.getElementById('manualContent')?.addEventListener('click', (e) => {
   if (section) selectManualSubsection(section.id, id, true);
 });
 
+// Each chapter's coloured tile, by its id in course/manual.json (the
+// canvas's icons); an unknown chapter gets a grey dot.
+const MANUAL_CHAPTER_ICONS = {
+  start:        ['#ff9f0a', ['M5 21V4', 'M5 4h11l-2 4 2 4H5']],
+  account:      ['#0a84ff', ['M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z', 'M20 21a8 8 0 0 0-16 0']],
+  quizzes:      ['#30b158', ['M12 6a8 8 0 1 1 0 16 8 8 0 0 1 0-16Z', 'M12 14v-4', 'M10 2h4', 'M12 2v4']],
+  solutions:    ['#5e5ce6', ['M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2Z', 'M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8Z']],
+  forum:        ['#32ade6', ['M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z']],
+  'stats-sync': ['#bf5af2', ['M4 20V11', 'M10 20V5', 'M16 20v-7', 'M22 20v-11']],
+  stats:        ['#bf5af2', ['M4 20V11', 'M10 20V5', 'M16 20v-7', 'M22 20v-11']],
+  settings:     ['#8e8e93', ['M4 7h10', 'M18 7h2', 'M16 5v4', 'M4 17h4', 'M12 17h8', 'M10 15v4']],
+  appearance:   ['#ff375f', ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z', 'M12 3v18', 'M12 8h5', 'M12 12h6', 'M12 16h5']],
+  about:        ['#636366', ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z', 'M12 11v6', 'M12 7.5h.01']],
+};
+function manualChapterTile(section) {
+  const [color, paths] = MANUAL_CHAPTER_ICONS[section.id] || ['#8e8e93', ['M12 11a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z']];
+  return `<span class="man-tile" style="background:${color}" aria-hidden="true"><svg viewBox="0 0 24 24">${paths.map(d => `<path d="${d}"></path>`).join('')}</svg></span>`;
+}
+const MANUAL_CHEVRON = '<svg class="man-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>';
+
+function manualSubButton(section, sub, cls) {
+  const on = sub.id === manualActiveSubsectionId;
+  return `<button type="button" class="${cls}${on ? ' active' : ''}"${on ? ' aria-current="page"' : ''}
+        onclick="selectManualSubsection('${section.id}','${sub.id}','top')">${sub.title}</button>`;
+}
+
+// ── Search: pages whose title or text has every word typed ──
+let manualSearchQuery = '';
+function onManualSearch(q) {
+  manualSearchQuery = q;
+  renderManualSidebar();
+}
+function manualSearchHits(q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length || !MANUAL_SECTIONS) return null;
+  const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').toLowerCase();
+  const hits = [];
+  MANUAL_SECTIONS.forEach(section => section.subsections.forEach(sub => {
+    const title = sub.title.toLowerCase();
+    const text = title + ' ' + section.title.toLowerCase() + ' ' + plain(sub.html || '');
+    if (words.every(w => text.includes(w))) hits.push({ section, sub, inTitle: words.every(w => title.includes(w)) });
+  }));
+  return hits.sort((a, b) => b.inTitle - a.inTitle);
+}
+
 function renderManualSidebar() {
   const sidebar = document.getElementById('manualSidebar');
   if (!sidebar || !MANUAL_SECTIONS) return;
 
-  sidebar.innerHTML = MANUAL_SECTIONS.map(section => {
-    const expanded = manualExpandedSections.has(section.id);
-    const subsHtml = section.subsections.map(sub => `
-      <button type="button"
-        class="manual-subsection-btn${sub.id === manualActiveSubsectionId ? ' active' : ''}"
-        onclick="selectManualSubsection('${section.id}','${sub.id}')">
-        ${sub.title}
-      </button>
-    `).join('');
-
-    return `
+  const hits = manualSearchHits(manualSearchQuery);
+  if (hits) {
+    sidebar.innerHTML = hits.length
+      ? `<div class="man-hits-note">${hits.length} ${hits.length === 1 ? 'page' : 'pages'}</div>` + hits.map(h => `
+        <button type="button" class="man-hit${h.sub.id === manualActiveSubsectionId ? ' active' : ''}" onclick="selectManualSubsection('${h.section.id}','${h.sub.id}','top')">
+          ${manualChapterTile(h.section)}<span><span class="man-hit-title">${h.sub.title}</span><span class="man-hit-ch">${h.section.title}</span></span>
+        </button>`).join('')
+      : `<div class="man-hits-note">Nothing matches “${manualSearchQuery.trim().replace(/</g, '&lt;')}”.</div>`;
+  } else {
+    sidebar.innerHTML = MANUAL_SECTIONS.map(section => {
+      const expanded = manualExpandedSections.has(section.id);
+      return `
       <div class="manual-section${expanded ? ' expanded' : ''}">
-        <button type="button" class="manual-section-header" onclick="toggleManualSection('${section.id}')">
-          <span class="manual-section-chevron">▸</span>
-          <span class="manual-section-icon">${section.icon}</span>
-          <span class="manual-section-title">${section.title}</span>
+        <button type="button" class="manual-section-header" aria-expanded="${expanded}" onclick="toggleManualSection('${section.id}')">
+          <span class="man-ch">${manualChapterTile(section)}<span class="manual-section-title">${section.title}</span></span>${MANUAL_CHEVRON}
         </button>
-        <div class="manual-subsection-list">${subsHtml}</div>
-      </div>
-    `;
-  }).join('');
+        <div class="manual-subsection-list">${section.subsections.map(sub => manualSubButton(section, sub, 'manual-subsection-btn')).join('')}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // The sheet (phones and tablets): every chapter open.
+  const sheetNav = document.getElementById('manualSheetNav');
+  if (sheetNav) {
+    sheetNav.innerHTML = MANUAL_SECTIONS.map(section => `
+      <div class="man-sheet-ch">
+        <span class="man-ch">${manualChapterTile(section)}<span>${section.title}</span></span>
+        <div class="man-sheet-subs">${section.subsections.map(sub => manualSubButton(section, sub, 'man-sheet-sub')).join('')}</div>
+      </div>`).join('');
+  }
 }
+
+function openManualSheet() {
+  const sheet = document.getElementById('manualSheet');
+  if (!sheet) return;
+  sheet.hidden = false;
+  document.getElementById('manualContentsBtn')?.setAttribute('aria-expanded', 'true');
+  const current = sheet.querySelector('.man-sheet-sub.active');
+  if (current) current.scrollIntoView({ block: 'center' });
+}
+function closeManualSheet() {
+  const sheet = document.getElementById('manualSheet');
+  if (!sheet || sheet.hidden) return;
+  sheet.hidden = true;
+  document.getElementById('manualContentsBtn')?.setAttribute('aria-expanded', 'false');
+}
+
+// ── On this page: the page's headings ──
+function renderManualToc(content) {
+  const toc = document.getElementById('manualToc');
+  const heads = [...content.querySelectorAll('.manual-content-body h3')];
+  heads.forEach((h, i) => { h.id = `man-h-${i}`; });
+  const chips = content.querySelector('.man-chips');
+  if (!heads.length) {
+    if (toc) toc.innerHTML = '';
+    if (chips) chips.remove();
+    return;
+  }
+  const link = (h, cls) => `<a href="#${h.id}" class="${cls}" onclick="return scrollToManualHeading('${h.id}')">${h.textContent}</a>`;
+  if (toc) toc.innerHTML = `<span class="man-toc-title">On this page</span>` + heads.map(h => link(h, 'man-toc-link')).join('');
+  if (chips) chips.innerHTML = heads.map(h => link(h, 'man-chip')).join('');
+  syncManualToc();
+}
+function scrollToManualHeading(id) {
+  const h = document.getElementById(id);
+  if (h) window.scrollTo({ top: h.getBoundingClientRect().top + window.scrollY - 76, behavior: 'smooth' });
+  return false;
+}
+// The heading being read: the last one above a line a third down the screen.
+function syncManualToc() {
+  const toc = document.getElementById('manualToc');
+  if (!toc || !toc.children.length) return;
+  const heads = [...document.querySelectorAll('#manualContent .manual-content-body h3')];
+  let current = null;
+  heads.forEach(h => { if (h.getBoundingClientRect().top < window.innerHeight / 3) current = h.id; });
+  const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+  if (atEnd && heads.length) current = heads[heads.length - 1].id;
+  toc.querySelectorAll('.man-toc-link').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + current));
+}
+window.addEventListener('scroll', () => {
+  const screen = document.getElementById('manualScreen');
+  if (screen && screen.classList.contains('visible')) syncManualToc();
+}, { passive: true });
 
 // ── Content pane ─────────────────────────────────────────────────────────
 function renderManualContent() {
@@ -396,16 +513,18 @@ function renderManualContent() {
   const found = pages[i];
 
   const pagerBtn = (x, label, cls) => x ? `
-      <button type="button" class="manual-pager-btn ${cls}" onclick="selectManualSubsection('${x.section.id}','${x.sub.id}',true)">
+      <button type="button" class="manual-pager-btn ${cls}" onclick="selectManualSubsection('${x.section.id}','${x.sub.id}','top')">
         <small>${label}</small><span>${x.sub.title}</span>
-      </button>` : '';
+      </button>` : '<span></span>';
 
   content.innerHTML = `
-    <div class="manual-content-eyebrow">${found.section.icon} ${found.section.title}</div>
+    <div class="manual-content-eyebrow">${found.section.title}</div>
     <h2 class="manual-content-title">${found.sub.title}</h2>
+    <nav class="man-chips" aria-label="On this page"></nav>
     <div class="manual-content-body">${manualFillTokens(found.sub.html)}</div>
-    <div class="manual-pager">${pagerBtn(pages[i - 1], '← Previous', 'prev')}${pagerBtn(pages[i + 1], 'Next →', 'next')}</div>
+    <div class="manual-pager">${pagerBtn(pages[i - 1], '‹ Previous', 'prev')}${pagerBtn(pages[i + 1], 'Next ›', 'next')}</div>
   `;
+  renderManualToc(content);
 
   // The answer demo typesets its own preview, so it starts once the page's
   // math is done and MathJax never works on the same nodes twice.
@@ -844,3 +963,25 @@ async function manualLatexDemoRender(demo, raw) {
 
   if (typeof renderMathIn === 'function') await renderMathIn(preview);
 }
+
+
+// The chapter list is sticky, but until the page scrolls it starts under the
+// title, so a fixed "screen minus top bar" height let its end hang below the
+// window: its last chapters could not be reached without the page (and the
+// open chapter) scrolling too. Keep its height to the space below its top.
+(function () {
+  const side = document.querySelector('.man-side');
+  if (!side) return;
+  let raf = 0;
+  function fit() {
+    raf = 0;
+    if (!side.getClientRects().length) return;          // Manual closed, or phone
+    const top = Math.max(side.getBoundingClientRect().top, parseFloat(getComputedStyle(side).top) || 0);
+    side.style.setProperty('--man-side-max', Math.max(160, Math.floor(window.innerHeight - top - 18)) + 'px');
+  }
+  const queue = () => { if (!raf) raf = requestAnimationFrame(fit); };
+  window.addEventListener('scroll', queue, { passive: true });
+  window.addEventListener('resize', queue);
+  new MutationObserver(queue).observe(document.getElementById('manualScreen') || document.body, { attributes: true, attributeFilter: ['class'] });
+  queue();
+})();

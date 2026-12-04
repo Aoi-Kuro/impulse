@@ -164,7 +164,14 @@
 #solveAllContainer.cards-settled > .problem-card {
   content-visibility: auto; contain-intrinsic-size: auto 26rem;
 }
-#solveAllContainer.cards-settled > .problem-card.card-moving { content-visibility: visible; }
+/* Within three screens: drawn ahead, so a fast scroll finds them ready
+   (js/card-layout.js). Further off they stay skipped (still found by
+   find-in-page, which content-visibility: hidden would not allow). */
+#solveAllContainer.cards-settled > .problem-card.card-near { content-visibility: visible; }
+/* While one moves, it keeps content-visibility (switching it off redrew the
+   plain text half a pixel off, so it jumped against the maths) and lets what
+   moves show past its edge instead. */
+#solveAllContainer.cards-settled > .problem-card.card-moving { overflow-clip-margin: 1000px; }
 .problem-card.card-ready { transform: translateZ(0); }
 
 

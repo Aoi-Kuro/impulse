@@ -79,7 +79,8 @@
 
     const title = document.createElement('div');
     title.className = 'editor-access-title';
-    title.textContent = '📘 Editorial';
+    // The book, as on Home's Entire set card.
+    title.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2Z"></path><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8Z"></path></svg><span>Editorial</span>';
 
     const sub = document.createElement('div');
     sub.className = 'editor-access-sub';
@@ -105,6 +106,9 @@
     row.append(open, newTab);
     panel.append(title, sub, row);
     document.body.appendChild(panel);
+    // Under the logo it came from, not at the screen's edge.
+    const r = logo.getBoundingClientRect();
+    panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - panel.offsetWidth - 8)) + 'px';
 
     requestAnimationFrame(() => panel.classList.add('visible'));
     setTimeout(() => document.addEventListener('pointerdown', onOutside), 0);

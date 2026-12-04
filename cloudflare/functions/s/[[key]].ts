@@ -4,7 +4,8 @@
 // previews (Telegram, WhatsApp, Discord, iMessage, X, …) are made by
 // crawlers that read the page's <meta> tags and never run JavaScript, so
 // this answers with a tiny page carrying that solution's own tags: its
-// title, its description and the picture the editor drew when it was
+// title and the picture the editor drew when it was (no description, on
+// purpose: the preview is just the title and the card)
 // published (migration 012, editor/share-card.js). The same page sends a
 // person on to /?solution=q3_P148i straight away, where the site opens it.
 //
@@ -63,7 +64,6 @@ async function page(url: URL, key: string, id: string | null): Promise<Response>
   const target = new URL(`/?solution=${encodeURIComponent(key)}${id ? "~" + id : ""}`, url).href;
   const share = await shareOf(key, id);
   const title = share?.title || COURSE?.shareTitle || "";
-  const description = share?.description || COURSE?.description || "";
   const image = share?.image && COURSE
     ? `${COURSE.supabaseUrl}/storage/v1/object/public/share-cards/${encodeURIComponent(share.image)}`
     : new URL("/course/preview.png", url).href;
@@ -75,17 +75,14 @@ async function page(url: URL, key: string, id: string | null): Promise<Response>
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
-<meta name="description" content="${esc(description)}">
 <meta name="robots" content="noindex">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="${esc(COURSE?.shareTitle || "")}">
 <meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(url.origin + url.pathname)}">
 <meta property="og:image" content="${esc(image)}">${size}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(title)}">
-<meta name="twitter:description" content="${esc(description)}">
 <meta name="twitter:image" content="${esc(image)}">
 <script>location.replace(${JSON.stringify(target).replace(/</g, "\\u003c")})</script>
 </head><body><p><a href="${esc(target)}">Open the solution</a></p></body></html>`;

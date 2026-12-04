@@ -16,10 +16,11 @@ function applyLockdownLinkTheme() {
     if (typeof look.color === 'string') localStorage.setItem(`${STORAGE_PREFIX}-color-theme`, look.color);
     if (look.mode === 'light' || look.mode === 'dark') localStorage.setItem(`${STORAGE_PREFIX}-theme`, look.mode);
     if (look.custom) localStorage.setItem(`${STORAGE_PREFIX}-custom-theme`, JSON.stringify(look.custom));
-    if (typeof look.font === 'string') {
-      localStorage.setItem('flux_settings', JSON.stringify({ display: { uiFont: look.font } }));
-      window.applyUiFont(look.font);
-    }
+    const settings = {};
+    if (typeof look.font === 'string') settings.display = { uiFont: look.font };
+    if (typeof look.stop === 'boolean') settings.study = { autoStopAt50Min: look.stop };
+    if (Object.keys(settings).length) localStorage.setItem('flux_settings', JSON.stringify(settings));
+    if (typeof look.font === 'string') window.applyUiFont(look.font);
   } catch (e) { /* a broken value just means the default look */ }
 }
 
@@ -64,9 +65,29 @@ function announceLockdownOpened(ticket, tries = 20) {
   });
 }
 
-function setLockdownSaveNote(text) {
-  const note = document.getElementById('lockdownSaveNote');
-  if (note) note.textContent = text;
+// After Check answers: a card over the page, under the top bar. Saving (a
+// spinner), saved (a green tick), or failed (the amber tile and why). Exit
+// lockdown is its button; "See your results" puts it away.
+const LOCKDOWN_SAVE_TITLES = { saving: 'Saving your attempt…', saved: 'Attempt saved', failed: 'Not saved' };
+
+function setLockdownSaveState(state, text) {
+  const layer = document.getElementById('lockdownSaveLayer');
+  const card = document.getElementById('lockdownSaveCard');
+  if (!layer || !card) return;
+  // Out of #appPage, so its fade can't move a fixed layer.
+  if (layer.parentElement !== document.body) document.body.appendChild(layer);
+  card.dataset.state = state;
+  document.getElementById('lockdownSaveTitle').textContent = LOCKDOWN_SAVE_TITLES[state];
+  document.getElementById('lockdownSaveNote').textContent = text;
+  layer.hidden = false;
+  document.documentElement.classList.add('ld-saving-shown');
+  if (typeof toggleCalculator === 'function' && document.getElementById('calcToggleBtn').getAttribute('aria-pressed') === 'true') toggleCalculator();
+}
+
+function closeLockdownSaveCard() {
+  const layer = document.getElementById('lockdownSaveLayer');
+  if (layer) layer.hidden = true;
+  document.documentElement.classList.remove('ld-saving-shown');
 }
 
 let _lockdownSaving = Promise.resolve();
@@ -75,7 +96,7 @@ let _lockdownSaving = Promise.resolve();
 function dropOffLockdownAttempt(entry) {
   const ticket = lockdownSessionTicket();
   if (!ticket) {
-    setLockdownSaveNote("This attempt can't be saved. Start lockdown from the site's button to save attempts.");
+    setLockdownSaveState('failed', "This attempt can't be saved. Start lockdown from the site's button to save attempts.");
     return;
   }
   const attempt = {
@@ -88,19 +109,19 @@ function dropOffLockdownAttempt(entry) {
     answers: entry.answers,
     attempted_at: entry.date,
   };
-  setLockdownSaveNote('Saving your attempt…');
+  setLockdownSaveState('saving', 'Keep this window open for a moment.');
   _lockdownSaving = _lockdownSaving.then(async () => {
     for (let tries = 0; tries < 3; tries++) {
       try {
         await lockdownDropoffCall({ action: 'put', ticket, attempt });
-        setLockdownSaveNote('Saved. It will appear in your Stats back in your normal browser.');
+        setLockdownSaveState('saved', 'Saved. It will appear in your Stats back in your normal browser.');
         return;
       } catch (e) {
         await new Promise(r => setTimeout(r, 2000));
       }
     }
     await checkDbStatus();
-    setLockdownSaveNote(`Couldn't save this attempt. ${dbProblemText() || 'Check your connection.'}`);
+    setLockdownSaveState('failed', `Couldn't save this attempt. ${dbProblemText() || 'Check your connection.'}`);
   });
 }
 
@@ -119,11 +140,39 @@ function requestExitLockdown() {
   confirmLeaveRandomQuiz(exitLockdown);
 }
 
+// The line over Start: what the attempt will be.
+function renderLockdownSetupLine() {
+  const line = document.getElementById('ldSetupLine');
+  if (!line) return;
+  const WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+  const n = typeof QUIZ_SIZE === 'number' && QUIZ_SIZE > 0 ? QUIZ_SIZE : 7;
+  const stops = typeof getSetting === 'function' && getSetting('study', 'autoStopAt50Min') === true;
+  line.textContent = [`${WORDS[n] || n} problems`, stops ? 'stops at 50:00' : 'no time limit', 'the calculator is in the top bar'].join(' | ');
+}
+
+// html.ld-exam while a practice exam is open: the top bar's Calculator
+// shows only then, and the calculator closes with the exam.
+function watchLockdownExam() {
+  const app = document.getElementById('appPage');
+  if (!app) return;
+  const sync = () => {
+    const on = app.classList.contains('visible');
+    document.documentElement.classList.toggle('ld-exam', on);
+    if (!on) {
+      closeLockdownSaveCard();
+      if (document.getElementById('calcToggleBtn').getAttribute('aria-pressed') === 'true' && typeof toggleCalculator === 'function') toggleCalculator();
+    }
+  };
+  new MutationObserver(sync).observe(app, { attributes: true, attributeFilter: ['class'] });
+  sync();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   readLockdownLinkTicket();
   checkDbStatus({ force: true });
-  const sub = document.querySelector('.landing-sub');
-  if (sub) sub.textContent = '🔒 Lockdown mode: choose a set and hit start';
+  watchLockdownExam();
 });
+// After every script has run, so the settings are there to read.
+window.addEventListener('load', renderLockdownSetupLine);
 
 applyLockdownLinkTheme();

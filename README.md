@@ -251,7 +251,6 @@ impulse/
 │   ├── top-bar-scroll.js    Top-bar backdrop state on scroll
 │   ├── top-bar-tips.js      Rotating one-line tips in the top bar
 │   ├── top-bar-quiz-status.js  Clock + battery in the top bar (full screen)
-│   ├── solve-all-nav.js     Solve-All progress rail (wide screens)
 │   ├── changelog.js         Changelog panel + "field lines" cursor effect
 │   ├── manual.js            User manual screen (reads course/manual.json)
 │   ├── license.js           Copyright screen (statements + LICENSE text)
@@ -285,7 +284,6 @@ impulse/
 │   ├── manual.css           Manual screen
 │   ├── license.css          Copyright screen
 │   ├── settings.css         Settings screen + Display hide classes
-│   ├── solve-all-nav.css    Solve-All progress rail
 │   ├── figure.css           Solution figures (shared with the editor)
 │   ├── solutions.css        "Solution" button + Solution screen
 │   ├── card-layouts.css     Looks of the Inline and Tabs card layouts
@@ -681,7 +679,7 @@ attempts.
    `course/animations/quiz1.js` .. `quiz4.js`, `manual.js`, `figure-anim.js`,
    `figure-style.js`,
    `top-bar-scroll.js`, `top-bar-tips.js`, `top-bar-quiz-status.js`,
-   `solve-all-nav.js`, `changelog.js`, `manual.js`, `license.js`,
+   `changelog.js`, `manual.js`, `license.js`,
    `settings.js`, `settings-search.js`, `offline-mode.js`, the Supabase JS client (jsDelivr CDN),
    `site-visits.js`, `forum.js`, `push-notifications.js`. When the last one
    has loaded, the loader sets `window.tier2Loaded` and fires `tier2-loaded`
@@ -764,14 +762,6 @@ current card kept in place), turns itself off when the last flag is removed,
 and resets when Entire Set closes. "🗑 Reset Progress" clears
 the session (locally and on the server). Broken typesetting is fixed from
 Settings › Sync & Storage › *Reset prerendered LaTeX equations*.
-
-**Solve-All progress rail** (`js/solve-all-nav.js`, wide screens only, at
-least 12 cards on show): tick marks every N problems, a "you are here" segment and a
-scroll pointer; clicking jumps. Flagged problems get a dot in their flag
-colour; a tap within `FLAG_MAGNET_PX` of a dot goes to the nearest flagged
-problem, centred on screen. The file is self-contained and watches the DOM
-with a `MutationObserver` instead of being called by the engine (the cards'
-`data-flag` attributes and the container's class included).
 
 ### Adaptive ML
 

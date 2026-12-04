@@ -81,19 +81,18 @@
     else goToStats();
   }
 
+  // Also the top bar's Stats link and avatar, and Home's Your stats card
+  // (js/top-nav.js).
+  function openPersonalCabinet() {
+    if (typeof openStatsScreen !== 'function') return;
+    // Open to everyone: attempts are kept on the device, so Stats has
+    // something to show signed out too (an account only syncs them).
+    openCabinet();
+  }
+  window.openPersonalCabinet = openPersonalCabinet;
+
   a.addEventListener('click', (e) => {
     e.preventDefault();
-    if (typeof openStatsScreen !== 'function') return;
-    // Signed out, a personal cabinet has nothing to show: sign in first, then
-    // carry on to Stats. getForumNickname is in js/forum.js, which loads late.
-    // An account made offline (js/offline-account.js) counts as signed in.
-    if (typeof getForumNickname === 'function' && !getForumNickname()
-        && !(typeof getPendingAccount === 'function' && getPendingAccount())) {
-      if (isOpen('statsScreen')) openSfpGettingStarted();
-      else if (typeof offlineAccountGate === 'function') offlineAccountGate(openCabinet, { quiz: false });
-      else openGettingStartedModal(openCabinet);
-      return;
-    }
-    openCabinet();
+    openPersonalCabinet();
   });
 })();

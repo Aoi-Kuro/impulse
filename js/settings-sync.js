@@ -320,6 +320,7 @@ function _ssApplySettings() {
   if (typeof applyDisplaySettings === 'function') applyDisplaySettings();
   if (typeof applyNotificationSettings === 'function') applyNotificationSettings();
   if (typeof applyStudySettings === 'function') applyStudySettings();
+  if (typeof renderScenarioSlots === 'function') renderScenarioSlots(); // Home's scenarios (js/scenarios.js)
 }
 
 // Makes the page show the stored values of `codes` — after a merge here,

@@ -54,7 +54,13 @@ function deriveTheme(bg, text, accent, accent2){
 }
 
 /* ── state ── */
-function getColorTheme(){ return localStorage.getItem(THEME_KEY) || DEFAULT_COLOR_THEME; }
+// The redesign's design themes (window.RD_THEMES, index.html's <head>). A
+// saved id from the old colour themes (Nord, Sakura, custom…) means Impulse.
+function getColorTheme(){
+  const v = localStorage.getItem(THEME_KEY) || DEFAULT_COLOR_THEME;
+  if (!window.RD_THEMES) return v; // offline.html: no design themes there
+  return window.RD_THEMES.some(t => t.id === v) ? v : DEFAULT_COLOR_THEME;
+}
 function defaultCustomDraft(){
   return {
     night:{ bg:'#0d1117', text:'#e6edf3', accent:'#58a6ff', accent2:'#ff8a98' },
@@ -165,7 +171,14 @@ window.__updateOnColorVars = updateOnColorVars;
 
 function applyColorTheme(id, persist, skipFade){
   if (!skipFade) themeFadeTick();
-  if (id === 'custom') {
+  if (window.applyRdTheme) {
+    // A design theme: data-rd-theme on <html> (css/themes.css). The old
+    // per-body presets and the custom builder don't exist in the redesign.
+    clearCustomVars();
+    document.body.removeAttribute('data-theme');
+    id = window.applyRdTheme(id);
+    try { localStorage.setItem('flux_rd_theme', id); } catch (e) {} // the <head> script's copy
+  } else if (id === 'custom') {
     document.body.removeAttribute('data-theme');
     applyCustomForCurrentMode();
   } else {
@@ -174,6 +187,8 @@ function applyColorTheme(id, persist, skipFade){
     else document.body.setAttribute('data-theme', id);
   }
   if (persist) localStorage.setItem(THEME_KEY, id);
+  // Settings' Theme tiles, if drawn (after saving: they read the choice).
+  if (typeof refreshDesignThemeTiles === 'function') refreshDesignThemeTiles();
   updateOnColorVars();
   if (persist) {
     if (typeof settingsSyncNoteLocalChanges === 'function') settingsSyncNoteLocalChanges(); // js/settings-sync.js

@@ -42,6 +42,8 @@ const SETTINGS_DEFAULTS = {
     showThemeBtn:    true,
     showDaylightBtn: true,
     followDeviceTheme: false,
+    plainThemeBg:    false,   // Theme > Plain background: no pattern behind the page
+
     showForumFab:    true,
     // The 👤 personal cabinet button beside the logo (js/cabinet-link.js).
     showCabinetBtn:  true,
@@ -79,11 +81,10 @@ const SETTINGS_DEFAULTS = {
     // 'classic' (single-colour drawn icons) | 'modern' (the emoji) —
     // js/icons.js, which also applies it before first paint.
     iconStyle:       'classic',
-    // One font for all UI text over the colour theme's own (Outfit unless
-    // changed), or 'theme' to keep the theme's — the old default, listed as
-    // "<its name> (previous)". The list and applyUiFont() live in
-    // index.html's <head>, which applies it before first paint.
-    uiFont:          'outfit',
+    // One font for all UI text (Inter unless changed). The list and
+    // applyUiFont() live in index.html's <head>, which applies it before
+    // first paint.
+    uiFont:          'theme',
   },
   notifications: {
     hideUpdateReminder: false,
@@ -107,7 +108,7 @@ const SETTINGS_DEFAULTS = {
     redrawnFigures: true,
     resetFilterOnLoad: false,
     autoStopAt50Min: false,
-    fullscreenRandomN: true,
+    fullscreenRandomN: false,
     // 'ask' | 'ordinary' | 'lockdown': how a Random N attempt starts, set by
     // the choice screen's "Remember" (js/lockdown.js).
     quizStartMode: 'ask',
@@ -126,7 +127,7 @@ const SETTINGS_DEFAULTS = {
     selectLastUsedQuiz: true,
     cumulativeDefaultOn: false,
     lockSolveAllOrder: false,
-    // 'ordered' | 'unordered' — sub of lockSolveAllOrder, which order gets
+    // 'ordered' | 'unordered' | 'adaptive' — sub of lockSolveAllOrder, which order gets
     // used automatically once the order-picker modal is skipped.
     solveAllLockedOrder: 'ordered',
     revealWrongInstantly: false,
@@ -135,16 +136,21 @@ const SETTINGS_DEFAULTS = {
     commonMistakes: 'note',
     // 'inline' | 'tabs' | 'legacy': where a card's controls sit (js/card-layout.js).
     cardLayout: 'inline',
-    // The left/right progress rail shown beside Solve-All on wide screens
-    // (js/solve-all-nav.js). On by default — it's been the only behavior
-    // until now, so this just makes it optional going forward.
+    // The progress rail that stood beside Entire Set on wide screens; the
+    // rail was removed in the redesign (2026-11-29). Kept so saved and
+    // synced settings that carry it still read cleanly.
     showSolveAllNavRail: true,
     // The floating solved-count badge, bottom-right, during Solve-All
     // (#stickyScore). Was always on; now optional, still on by default.
     showStickyScore: true,
     // The Solution screen opens with its Solution list already showing,
     // with no ✕, instead of the ‹ › row (js/solutions.js, openSolution).
-    openSolutionList: true,
+    // No longer used: the Solution list starts folded on every page load and
+    // stays open between solutions once opened (js/solutions.js). Kept so
+    // saved and synced settings that carry it still read cleanly.
+    openSolutionList: false,
+    // Home's saved practice exams (js/scenarios.js); synced with the rest.
+    scenarios: [],
   },
   offline: {
     // ms epoch when the current "Go offline" 24h window expires — null
@@ -176,6 +182,19 @@ function loadSettings() {
     raw = null; // corrupted/foreign value — fall back to defaults rather than throw
   }
   settingsCache = migrateSettings(raw);
+  // The redesign made Inter the default font. Outfit was the default
+  // before, and defaults are saved along with real choices, so a saved
+  // 'outfit' moves to Inter once; the mark keeps a later pick of Outfit.
+  // index.html's font script reads the same mark before this file loads.
+  try {
+    if (!localStorage.getItem('flux_font_inter')) {
+      if (raw && settingsCache.display.uiFont === 'outfit') {
+        settingsCache.display.uiFont = 'inter';
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settingsCache));
+      }
+      localStorage.setItem('flux_font_inter', '1');
+    }
+  } catch (e) { /* storage unavailable: the default applies this load */ }
   return settingsCache;
 }
 
@@ -212,7 +231,7 @@ function migrateSettings(raw) {
   // with real choices, so an old 'default' can't be told apart from a
   // deliberate pick: it moves to the new default, and "(previous)" in the
   // list brings the theme font back.
-  if (merged.display.uiFont === 'default' || !merged.display.uiFont) merged.display.uiFont = 'outfit';
+  if (merged.display.uiFont === 'default' || !merged.display.uiFont) merged.display.uiFont = 'theme';
   // "Hide field lines by default" (off, so lines showed) became "Show field
   // lines" (off): a new key, so everyone starts without the lines behind
   // the changelog. Defaults were saved too, so the old value can't tell a
@@ -372,9 +391,9 @@ function openSettingsScreen(initialTab = 'display', focusRowKey = null) {
   if (!landing || !settings || settingsIsOpen) return;
   settingsIsOpen = true;
   const requestedTab = ['display', 'notifications', 'study', 'offline'].includes(initialTab) ? initialTab : 'display';
-  // #saNavRail/#stickyScore are position:fixed and independent of whichever
-  // screen is showing, so they render on top of #settingsScreen unless we
-  // hide them explicitly — see the html.settings-screen-open rule in
+  // #stickyScore is position:fixed and independent of whichever screen is
+  // showing, so it renders on top of #settingsScreen unless we hide it
+  // explicitly — see the html.settings-screen-open rule in
   // css/settings.css. Toggled immediately (not inside the fade timeout
   // below) so there's no frame where they're still visible over the
   // incoming panel.
@@ -700,17 +719,23 @@ function renderSettingsBackupSection() {
   `;
 }
 
+// The side column's sections, each with its coloured icon tile. Search
+// isn't one of them any more: the box above them shows its results in
+// place of the section ('search', js/settings-search.js).
 const SETTINGS_TABS = [
-  { id: 'display',       label: 'Display' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'study',         label: 'Study' },
-  { id: 'offline',       label: 'Sync & Storage' },
-  { id: 'search',        label: 'Search' }, // js/settings-search.js
+  { id: 'display',       label: 'Display',        color: '#0a84ff', icon: '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.9 4.9 1.4 1.4"></path><path d="m17.7 17.7 1.4 1.4"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m4.9 19.1 1.4-1.4"></path><path d="m17.7 6.3 1.4-1.4"></path>' },
+  { id: 'notifications', label: 'Notifications',  color: '#ff453a', icon: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path>' },
+  { id: 'study',         label: 'Study',          color: '#30b158', icon: '<path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2Z"></path><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8Z"></path>' },
+  { id: 'offline',       label: 'Sync & Storage', color: '#8e8e93', icon: '<path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"></path><path d="M3 21v-5h5"></path><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"></path><path d="M21 3v5h-5"></path>' },
 ];
 
 function switchSettingsTab(tabId) {
+  // Picking a section leaves the search.
+  if (tabId !== 'search' && typeof clearSettingsSideSearch === 'function') clearSettingsSideSearch();
+  const changed = settingsActiveTab !== tabId;
   settingsActiveTab = tabId;
   renderSettingsScreen();
+  if (changed && typeof rdFadeIn === 'function') rdFadeIn(document.getElementById('settingsBody'));
 }
 
 function renderSettingsScreen() {
@@ -721,11 +746,75 @@ function renderSettingsScreen() {
 function renderSettingsTabs() {
   const nav = document.getElementById('settingsTabs');
   if (!nav) return;
-  nav.innerHTML = SETTINGS_TABS.map(t => `
-    <button class="settings-tab-btn${t.id === settingsActiveTab ? ' active' : ''}"
-            onclick="switchSettingsTab('${t.id}')">${t.label}</button>
-  `).join('');
+  // In place when only the picked tab changed, so its highlight eases over.
+  const put = typeof rdSetHTML === 'function' ? (html) => rdSetHTML(nav, html) : (html) => { nav.innerHTML = html; };
+  put(SETTINGS_TABS.map(t => {
+    const on = t.id === settingsActiveTab;
+    return `
+    <button type="button" class="settings-tab-btn${on ? ' active' : ''}"${on ? ' aria-current="page"' : ''}
+            onclick="switchSettingsTab('${t.id}')"><span class="set-tab-tile" style="background:${t.color}" aria-hidden="true"><svg viewBox="0 0 24 24">${t.icon}</svg></span>${t.label}</button>`;
+  }).join(''));
 }
+
+// The canvas's look: each heading with its rows in one rounded card. The
+// tabs render a heading followed by loose rows (and Sync & Storage its own
+// panels), so this gathers them after the fact: a heading starts a card,
+// Go offline, Cache & storage and Backup each get one of their own.
+function settingsGroupIntoCards(body) {
+  const out = [];
+  let card = null;
+  const section = (title) => {
+    const sec = document.createElement('section');
+    sec.className = 'set-sec';
+    if (title) {
+      const h = document.createElement('h2');
+      h.className = 'set-sec-h';
+      h.textContent = title;
+      sec.append(h);
+    }
+    card = document.createElement('div');
+    card.className = 'set-card';
+    sec.append(card);
+    out.push(sec);
+  };
+  for (const el of [...body.children]) {
+    if (el.classList.contains('settings-section-header')) { section(el.textContent.trim()); continue; }
+    const panel = el.matches('.settings-offline-panel, .settings-cache-section, .settings-backup-section');
+    if (panel) {
+      const h = el.querySelector(':scope > .settings-offline-heading');
+      let title = '';
+      if (el.classList.contains('settings-offline-panel')) title = 'Offline';
+      else if (h) {
+        title = h.textContent.trim();
+        // Cache & storage: its heading is the card's. Backup: the canvas's
+        // "Settings file" row under it.
+        if (el.classList.contains('settings-backup-section')) h.textContent = 'Settings file';
+        else h.remove();
+      }
+      section(title);
+      card.append(el);
+      card = null;
+      continue;
+    }
+    if (!card) section('');
+    card.append(el);
+  }
+  body.replaceChildren(...out);
+  settingsSyncSliderFills(body);
+}
+
+// Sliders show their filled part in blue (--fill, css/settings.css).
+function settingsSyncSliderFills(root) {
+  root.querySelectorAll('.settings-slider input[type="range"]').forEach((r) => {
+    const min = parseFloat(r.min) || 0, max = parseFloat(r.max) || 100;
+    r.style.setProperty('--fill', `${((parseFloat(r.value) - min) / (max - min)) * 100}%`);
+  });
+}
+document.addEventListener('input', (e) => {
+  if (e.target.matches && e.target.matches('#settingsScreen .settings-slider input[type="range"]')) {
+    settingsSyncSliderFills(e.target.closest('.settings-slider'));
+  }
+});
 
 // One row-renderer per tab. Display has the five Phase 1 toggles; the rest
 // still render their empty-state note. Later phases replace a tab's body
@@ -735,6 +824,7 @@ function renderSettingsBody() {
   const body = document.getElementById('settingsBody');
   if (!body) return;
 
+  body.classList.toggle('set-searching', settingsActiveTab === 'search');
   if (settingsActiveTab === 'display') {
     body.innerHTML = renderSettingsDisplayTab();
   } else if (settingsActiveTab === 'notifications') {
@@ -751,7 +841,9 @@ function renderSettingsBody() {
     if (typeof renderMathIn === 'function') renderMathIn(body);
   } else if (settingsActiveTab === 'search' && typeof renderSettingsSearchTab === 'function') {
     renderSettingsSearchTab(body); // js/settings-search.js
+    return;
   }
+  settingsGroupIntoCards(body);
 }
 
 // One row per Display toggle: {key in SETTINGS_DEFAULTS.display, section,
@@ -765,53 +857,16 @@ function renderSettingsBody() {
 // stored value.
 const DISPLAY_TOGGLES = [
   {
-    key: 'showAvatar',
-    section: 'main',
-    title: 'Show floating avatar',
-    desc: 'Shows the signed-in identity avatar on the main page.',
-  },
-  {
-    key: 'showSplashes',
-    section: 'main',
-    title: 'Show floating splashes',
-    desc: 'Shows the Minecraft-style splash text badge on the main page.',
-  },
-  {
-    key: 'showCabinetBtn',
-    section: 'main',
-    title: 'Show personal cabinet button',
-    desc: 'Shows the 👤 button beside the logo that opens your stats.',
-  },
-  {
-    key: 'showManualBtn',
-    section: 'main',
-    title: 'Show manual button',
-    desc: 'Shows the 📖 manual button in the top icon strip.',
-  },
-  {
-    key: 'showThemeBtn',
-    section: 'main',
-    title: 'Show theme selector button',
-    desc: 'Shows the 🎨 color-theme button in the top icon strip.',
-  },
-  {
-    key: 'showDaylightBtn',
-    section: 'main',
-    title: 'Show daylight switch button',
-    desc: 'Shows the light/dark mode toggle in the top icon strip.',
-  },
-  {
-    key: 'followDeviceTheme',
-    section: 'main',
-    title: 'Follow device theme',
-    desc: 'Match light/dark mode to your device automatically.',
-    sub: 'showDaylightBtn', // rendered indented, directly under the row for the key above
-  },
-  {
     key: 'showForumFab',
     section: 'extra',
     title: 'Show floating forum button',
     desc: 'Shows the floating 💬 forum button that follows you through the sets, Stats and elsewhere off the main page.',
+  },
+  {
+    key: 'showSplashes',
+    section: 'extra',
+    title: 'Show splashes',
+    desc: 'Shows the changing line after the greeting on the main page.',
   },
   {
     key: 'showTopBarTip',
@@ -839,10 +894,12 @@ const DISPLAY_TOGGLES = [
   },
 ];
 
+// The redesign's top bar has no avatar, cabinet, manual, theme or daylight
+// buttons, so their rows (showAvatar, showCabinetBtn, showManualBtn,
+// showThemeBtn, showDaylightBtn) are gone; their stored values stay and do
+// nothing. Light or dark is the first row of Appearance (renderThemeModeRow).
 const DISPLAY_SECTIONS = [
-  { id: 'font',  title: 'Font' },
-  { id: 'icons', title: 'Icons' },
-  { id: 'main',  title: 'Main screen' },
+  { id: 'appearance', title: 'Appearance' },
   { id: 'anim',  title: 'Animations and figures' },
   { id: 'extra', title: 'Extra' },
   { id: 'vision', title: 'Colour vision' },
@@ -909,8 +966,11 @@ function renderSettingsDisplayTab() {
   const html = [];
   for (const sec of DISPLAY_SECTIONS) {
     html.push(`<div class="settings-section-header">${sec.title}</div>`);
-    if (sec.id === 'font') html.push(renderUiFontRow());
-    if (sec.id === 'icons') html.push(renderIconStyleRow());
+    if (sec.id === 'appearance') {
+      html.push(renderDesignThemeRow());
+      html.push(renderThemeModeRow());
+      html.push(renderUiFontRow());
+    }
     if (sec.id === 'anim') {
       html.push(renderReduceMotionGroup());
       html.push(renderFigureSettingsRows());
@@ -919,6 +979,118 @@ function renderSettingsDisplayTab() {
     html.push(renderToggles(sec.id));
   }
   return html.join('');
+}
+
+// Theme: the design themes (css/themes.css, built by
+// tools/themes/build_themes.py), each with a dark and a light version picked
+// by the Light or dark row. A tile previews the version showing now: page,
+// a card with "Aa" in the theme's heading font, and its accent. Colours here
+// are copies of the palettes there.
+const DESIGN_THEME_PREVIEW = {
+  default:   { font: "'Inter Tight', sans-serif",  dark: ['#0b0b0c', '#1c1c1e', '#f5f5f7', '#2997ff'], light: ['#e9e9ee', '#ffffff', '#1d1d1f', '#0071e3'] },
+  paper:     { font: "'Fraunces', Georgia, serif",  dark: ['#1b1712', '#2f2920', '#ece3d3', '#e3a76f'], light: ['#ebe3d2', '#fffdf8', '#2b2520', '#8c2f1b'] },
+  blueprint: { font: "'IBM Plex Mono', monospace",  dark: ['#0b2342', '#143a6a', '#e6f1ff', '#5fd0ff'], light: ['#dfe8f4', '#ffffff', '#0d2a4d', '#0b5cad'] },
+  chalk:     { font: "'Patrick Hand', sans-serif",  dark: ['#1f2b26', '#2f4038', '#f1f0e8', '#f6d860'], light: ['#dfe7df', '#ffffff', '#1e2b25', '#2f6f4f'] },
+  phosphor:  { font: "'VT323', monospace",          dark: ['#090b07', '#171d12', '#b6f39a', '#ffb000'], light: ['#e4ecdb', '#ffffff', '#1a2a14', '#0f7a2f'] },
+  twilight:  { font: "'Fredoka', sans-serif",       dark: ['#1d1730', '#30284f', '#f3edff', '#c4a5ff'], light: ['#efe4f4', '#ffffff', '#2d2340', '#7c4dff'] },
+};
+// Both versions go in as variables; css/redesign.css shows the one for the
+// mode on now, so a Light or dark switch needs no redraw.
+function designThemeTiles() {
+  const cur = typeof getColorTheme === 'function' ? getColorTheme() : 'default';
+  if (typeof loadRdThemeFonts === 'function') loadRdThemeFonts();
+  return (window.RD_THEMES || []).map(t => {
+    const p = DESIGN_THEME_PREVIEW[t.id];
+    if (!p) return '';
+    const vars = ['b', 'c', 't', 'a'].map((k, i) => `--td${k}:${p.dark[i]};--tl${k}:${p.light[i]}`).join(';');
+    const on = t.id === cur;
+    return `
+        <button type="button" class="rd-theme-tile${on ? ' active' : ''}" role="radio" aria-checked="${on}" data-theme-id="${t.id}"
+                style="${vars};--tf:${p.font.replace(/"/g, '&quot;')}" onclick="pickDesignTheme('${t.id}')">
+          <span class="rd-theme-prev"><span class="rd-theme-card">Aa<i></i></span></span>
+          <span class="rd-theme-name">${t.name}</span>
+        </button>`;
+  }).join('');
+}
+function renderDesignThemeRow() {
+  if (!window.RD_THEMES) return '';
+  return `
+    <div class="settings-row rd-theme-row" data-row-key="designTheme">
+      <div class="settings-row-label">
+        <div class="settings-row-title">Theme</div>
+        <div class="settings-row-desc">Colours, fonts and background. Each comes in dark and light: pick which below.</div>
+      </div>
+      <div class="rd-theme-grid" role="radiogroup" aria-label="Theme">${designThemeTiles()}
+      </div>
+    </div>
+    <div class="settings-row" data-row-key="plainThemeBg"${designThemeHasPattern() ? '' : ' hidden'}>
+      <div class="settings-row-label">
+        <div class="settings-row-title">Plain background</div>
+        <div class="settings-row-desc">One flat colour behind the page instead of the theme's pattern.</div>
+      </div>
+      <label class="settings-switch">
+        <input type="checkbox" ${getSetting('display', 'plainThemeBg') === true ? 'checked' : ''}
+               onchange="setSetting('display', 'plainThemeBg', this.checked); applyDisplaySettings();">
+        <span class="settings-switch-track"></span>
+      </label>
+    </div>
+  `;
+}
+// Every theme but Impulse has a pattern (css/themes.css).
+function designThemeHasPattern() {
+  return (typeof getColorTheme === 'function' ? getColorTheme() : 'default') !== 'default';
+}
+// The theme's font comes with it (Font goes back to "Theme's font"); a font
+// picked afterwards still wins.
+function pickDesignTheme(id) {
+  const apply = () => {
+    if (typeof applyColorTheme === 'function') applyColorTheme(id, true, true);
+    pickUiFont('theme'); // also renames the Font row's "… (theme)" label
+  };
+  if (typeof runThemeChange === 'function') runThemeChange(apply); else apply();
+}
+function refreshDesignThemeTiles() {
+  document.querySelectorAll('.rd-theme-grid').forEach(g => rdSetHTML(g, designThemeTiles()));
+  // Plain background opens under it for a patterned theme, closes for Impulse.
+  const pattern = designThemeHasPattern();
+  document.querySelectorAll('[data-row-key="plainThemeBg"]').forEach(r => {
+    if (typeof rdReveal === 'function') rdReveal(r, pattern); else r.hidden = !pattern;
+  });
+}
+
+// Light or dark: Dark, Light, or Follow device (display.followDeviceTheme,
+// which keeps the mode matched to the device: applyFollowDeviceTheme). Dark
+// and Light set the mode itself (setThemeMode in js/quiz-engine.js, saved as
+// STORAGE_PREFIX + '-theme' and synced as before).
+function themeModeValue() {
+  if (getSetting('display', 'followDeviceTheme') === true) return 'follow';
+  return document.body.classList.contains('light') ? 'light' : 'dark';
+}
+function renderThemeModeRow() {
+  const current = themeModeValue();
+  const btn = (value, label) => `
+          <button type="button" class="settings-choice-btn${current === value ? ' active' : ''}" data-theme-mode="${value}"
+                  aria-pressed="${current === value}" onclick="setThemeModeSetting('${value}')">${label}</button>`;
+  return `
+    <div class="settings-row" data-row-key="themeMode">
+      <div class="settings-row-label">
+        <div class="settings-row-title">Light or dark</div>
+        <div class="settings-row-desc">Follow device matches light/dark mode to your device automatically.</div>
+      </div>
+      <div class="settings-choice-group">${btn('dark', 'Dark')}${btn('light', 'Light')}${btn('follow', 'Follow device')}</div>
+    </div>
+  `;
+}
+function setThemeModeSetting(value) {
+  const follow = value === 'follow';
+  setSetting('display', 'followDeviceTheme', follow);
+  applyFollowDeviceTheme();
+  applyDisplaySettings();
+  if (!follow && typeof setThemeMode === 'function') setThemeMode(value === 'light');
+  document.querySelectorAll('[data-row-key="themeMode"] .settings-choice-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.themeMode === value);
+    b.setAttribute('aria-pressed', String(b.dataset.themeMode === value));
+  });
 }
 
 // Colour correction: shifts every colour on the site so colours a given
@@ -950,27 +1122,6 @@ function renderColorCorrectionRow() {
       </div>
       <select class="settings-select" id="settingsColorCorrection" aria-label="Colour correction"
               onchange="setSetting('display', 'colorCorrection', this.value); applyColorCorrection();">${options}</select>
-    </div>
-  `;
-}
-
-// Icons: Modern (emoji) or Classic (drawn), js/icons.js. Each button shows
-// its own sample whatever the current style: Modern's emoji are kept as
-// they are (.ic-keep), Classic's are pre-wrapped and always drawn
-// (.ic-always).
-function renderIconStyleRow() {
-  const style = getSetting('display', 'iconStyle') === 'modern' ? 'modern' : 'classic';
-  const btn = (value, label, sample) => `
-          <button type="button" class="settings-choice-btn settings-icon-style-btn${style === value ? ' active' : ''}" data-icon-style="${value}"
-                  onclick="setIconStyleSetting('${value}')">${label}<span class="settings-icon-style-sample">${sample}</span></button>`;
-  return `
-    <div class="settings-row" data-row-key="iconStyle">
-      <div class="settings-row-label">
-        <div class="settings-row-title">Icon style</div>
-      </div>
-      <div class="settings-choice-group">${
-        btn('modern', 'Modern', '<span class="ic-keep">🎨 ⚠️</span>')}${
-        btn('classic', 'Classic', '<span class="ic ic-always" data-ic="palette">🎨</span> <span class="ic ic-always" data-ic="warning">⚠️</span>')}</div>
     </div>
   `;
 }
@@ -1010,12 +1161,12 @@ function uiFontOptions() {
   const fonts = window.UI_FONT_OPTIONS || [];
   const themeName = (uiThemeSansFont().split(',')[0] || '').replace(/['"]/g, '').trim();
   return fonts
-    .map(f => f.id === 'theme' && themeName ? { ...f, name: `${themeName} (previous)` } : f)
+    .map(f => f.id === 'theme' && themeName ? { ...f, name: `${themeName} (theme)` } : f)
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 function uiFontById(id) {
   const fonts = uiFontOptions();
-  return fonts.find(f => f.id === id) || fonts.find(f => f.id === 'outfit') || fonts[0];
+  return fonts.find(f => f.id === id) || fonts.find(f => f.id === 'inter') || fonts[0];
 }
 
 function renderUiFontRow() {
@@ -1115,14 +1266,6 @@ function pickUiFont(value) {
       o.setAttribute('aria-selected', o.dataset.font === value ? 'true' : 'false');
     });
     toggleUiFontMenu(picker, false);
-  });
-}
-
-function setIconStyleSetting(value) {
-  setSetting('display', 'iconStyle', value);
-  applyDisplaySettings();
-  document.querySelectorAll('[data-row-key="iconStyle"] .settings-choice-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.iconStyle === value);
   });
 }
 
@@ -1401,10 +1544,12 @@ function renderSettingsNotificationsTab() {
   const goSilentOn = getSetting('notifications', 'goSilent') === true;
 
   return `
+    <div class="settings-section-header">Updates</div>
     <div class="settings-group">
       ${renderRow('hideUpdateReminder', 'Hide update reminder', 'Hides the "new version available" banner.')}
       ${renderRow('forceRefreshOutsideQuiz', 'Update anyway outside a practice exam', 'While the reminder above is hidden, silently reloads the page the instant you\u2019re not in the middle of a practice exam.', { sub: true, blocked: !hideUpdate })}
     </div>
+    <div class="settings-section-header">Quiet</div>
     <div class="settings-group">
       ${renderRow('goSilent', 'Go silent', 'Hides every notification badge (problem buttons, the forum button) and the update banner, and mutes forum push notifications while it\u2019s on.')}
       ${renderRow('goSilentAutoOff24h', 'Turn off automatically after 24 hours', 'Turns Go silent back off on its own a day after you enable it.', { sub: true, blocked: !goSilentOn })}
@@ -1441,13 +1586,14 @@ function syncNotificationSubBlock(parentKey, parentOn) {
 function renderSettingsStudyTab() {
   const showLiveTimerOn = getSetting('study', 'showLiveTimer') !== false;
   const lockOrderOn     = getSetting('study', 'lockSolveAllOrder') === true;
-  const lockedOrder     = getSetting('study', 'solveAllLockedOrder') === 'unordered' ? 'unordered' : 'ordered';
-  const navRailOn       = getSetting('study', 'showSolveAllNavRail') !== false;
+  const lockedOrderRaw  = getSetting('study', 'solveAllLockedOrder');
+  const lockedOrder     = lockedOrderRaw === 'unordered' || lockedOrderRaw === 'adaptive' ? lockedOrderRaw : 'ordered';
   const quizStart       = getSetting('study', 'quizStartMode');
   const quizStartBtn = (value, label) => `<button type="button" class="settings-choice-btn${quizStart === value ? ' active' : ''}" data-start="${value}"
                   onclick="setSetting('study', 'quizStartMode', '${value}'); syncQuizStartActive('${value}');">${label}</button>`;
 
   return `
+    <div class="settings-section-header">Problems</div>
     <div class="settings-row" data-row-key="redrawnFigures">
       <div class="settings-row-label">
         <div class="settings-row-title">Redrawn figures</div>
@@ -1460,7 +1606,7 @@ function renderSettingsStudyTab() {
       </label>
     </div>
 
-    <div class="settings-section-header">Practice Exam</div>
+    <div class="settings-section-header">Practice exam</div>
 
     <div class="settings-row" data-row-key="quizStartMode">
       <div class="settings-row-label">
@@ -1535,8 +1681,8 @@ function renderSettingsStudyTab() {
     <div class="settings-group">
       <div class="settings-row" data-row-key="fullscreenRandomN">
         <div class="settings-row-label">
-          <div class="settings-row-title">Full screen for Random N</div>
-          <div class="settings-row-desc">Enters full screen the moment a Random N attempt starts. It stays on after Check answers; the button next to New exam switches it off and on.</div>
+          <div class="settings-row-title">Full screen for practice exams</div>
+          <div class="settings-row-desc">Enters full screen the moment an attempt starts. It stays on after Check answers; the button next to New exam switches it off and on.</div>
         </div>
         <label class="settings-switch">
           <input type="checkbox" ${getSetting('study', 'fullscreenRandomN') === true ? 'checked' : ''}
@@ -1560,7 +1706,7 @@ function renderSettingsStudyTab() {
     <div class="settings-row" data-row-key="selectLastUsedQuiz">
       <div class="settings-row-label">
         <div class="settings-row-title">Select last used set by default</div>
-        <div class="settings-row-desc">The main page opens on the set you last started, in Random or Entire Set, instead of always Set #1. Applies from your next page load.</div>
+        <div class="settings-row-desc">The main page opens on the set you last started, a practice exam or Entire set, instead of always Set #1. Applies from your next page load.</div>
       </div>
       <label class="settings-switch">
         <input type="checkbox" ${getSetting('study', 'selectLastUsedQuiz') !== false ? 'checked' : ''}
@@ -1593,7 +1739,7 @@ function renderSettingsStudyTab() {
       </label>
     </div>
 
-    <div class="settings-section-header">Entire Set</div>
+    <div class="settings-section-header">Entire set</div>
 
     <div class="settings-group">
       <div class="settings-row" data-row-key="lockSolveAllOrder">
@@ -1617,26 +1763,16 @@ function renderSettingsStudyTab() {
                   onclick="setSetting('study', 'solveAllLockedOrder', 'ordered'); syncSolveAllOrderActive('ordered');">Ordered</button>
           <button type="button" class="settings-choice-btn${lockedOrder === 'unordered' ? ' active' : ''}" ${lockOrderOn ? '' : 'disabled'} data-order="unordered"
                   onclick="setSetting('study', 'solveAllLockedOrder', 'unordered'); syncSolveAllOrderActive('unordered');">Shuffled</button>
+          <button type="button" class="settings-choice-btn${lockedOrder === 'adaptive' ? ' active' : ''}" ${lockOrderOn ? '' : 'disabled'} data-order="adaptive"
+                  onclick="setSetting('study', 'solveAllLockedOrder', 'adaptive'); syncSolveAllOrderActive('adaptive');">ML guidance</button>
         </div>
       </div>
-    </div>
-
-    <div class="settings-row" data-row-key="showSolveAllNavRail">
-      <div class="settings-row-label">
-        <div class="settings-row-title">Line progress</div>
-        <div class="settings-row-desc">Shows the progress rail beside Entire Set on wide screens — problem ticks, a "you are here" segment, and a pointer that tracks scroll.</div>
-      </div>
-      <label class="settings-switch">
-        <input type="checkbox" ${navRailOn ? 'checked' : ''}
-               onchange="setSetting('study', 'showSolveAllNavRail', this.checked); applyStudySettings();">
-        <span class="settings-switch-track"></span>
-      </label>
     </div>
 
     <div class="settings-row" data-row-key="showStickyScore">
       <div class="settings-row-label">
         <div class="settings-row-title">Show progress window</div>
-        <div class="settings-row-desc">The floating solved-count badge, bottom-right, while Entire Set is open.</div>
+        <div class="settings-row-desc">The floating solved-count badge, bottom-right, while Entire set is open.</div>
       </div>
       <label class="settings-switch">
         <input type="checkbox" ${getSetting('study', 'showStickyScore') !== false ? 'checked' : ''}
@@ -1681,20 +1817,6 @@ function renderSettingsStudyTab() {
         <button type="button" class="settings-choice-btn${(getSetting('study', 'commonMistakes') || 'note') === value ? ' active' : ''}" data-mistakes="${value}"
                 onclick="setCommonMistakesMode('${value}');">${label}</button>`).join('')}
       </div>
-    </div>
-
-    <div class="settings-section-header">Solutions</div>
-
-    <div class="settings-row" data-row-key="openSolutionList">
-      <div class="settings-row-label">
-        <div class="settings-row-title">Show the solution list by default</div>
-        <div class="settings-row-desc">Every solution shows the grid of all the problems in its set under it. Turn off to get ‹ › buttons and a Solution list button instead, with ✕ to close the list.</div>
-      </div>
-      <label class="settings-switch">
-        <input type="checkbox" ${getSetting('study', 'openSolutionList') !== false ? 'checked' : ''}
-               onchange="setSetting('study', 'openSolutionList', this.checked); if (typeof syncSolutionListClose === 'function') syncSolutionListClose();">
-        <span class="settings-switch-track"></span>
-      </label>
     </div>
   `;
 }
@@ -1762,7 +1884,6 @@ function syncSolveAllOrderActive(order) {
 // relevant row's onchange.
 function applyStudySettings() {
   document.documentElement.classList.toggle('settings-hide-topic-while-active', getSetting('study', 'hideTopicWhileActive') === true);
-  document.documentElement.classList.toggle('settings-hide-sa-nav-rail', getSetting('study', 'showSolveAllNavRail') === false);
   document.documentElement.classList.toggle('settings-hide-sticky-score', getSetting('study', 'showStickyScore') === false);
   // Classes rather than a redraw, so a change applies to the cards on screen.
   const mistakes = getSetting('study', 'commonMistakes') || 'note';
@@ -1814,6 +1935,7 @@ const DISPLAY_TOGGLE_HIDE_CLASSES = {
 // this file) so a live-toggled change since the anti-flicker script last
 // ran is reconciled, and again from each toggle's onchange above.
 function applyDisplaySettings() {
+  document.documentElement.classList.toggle('rd-plain-bg', getSetting('display', 'plainThemeBg') === true);
   for (const key of Object.keys(DISPLAY_TOGGLE_HIDE_CLASSES)) {
     const cls = DISPLAY_TOGGLE_HIDE_CLASSES[key];
     let shown = getSetting('display', key) !== false;
@@ -1833,7 +1955,7 @@ function applyDisplaySettings() {
   applyColorCorrection();
   // The cabinet button showing or not moves the Editorial link beside it.
   if (typeof layoutLogoLinks === 'function') layoutLogoLinks();
-  if (typeof setIconStyle === 'function') setIconStyle(getSetting('display', 'iconStyle'));
+  if (typeof setIconStyle === 'function') setIconStyle('classic'); // the Icon style row is gone
   if (typeof applyUiFont === 'function') applyUiFont(getSetting('display', 'uiFont'));
 }
 

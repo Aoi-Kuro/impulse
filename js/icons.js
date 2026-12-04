@@ -1,6 +1,6 @@
 // ─── Icon style: Modern (emoji) or Classic (drawn) ──────────────────────────
-// Settings > Display > Icons (display.iconStyle, js/settings.js). Modern is
-// the emoji the interface is written with; Classic (the default) swaps each
+// Always Classic now (the Settings row is gone). Modern is the emoji the
+// interface is written with; Classic swaps each
 // of them for a single-colour line icon from ICON_PATHS below, drawn in the
 // text colour around it.
 //
@@ -206,9 +206,7 @@ html.icons-classic .editor-quick-link .ic { width: 1.15em; height: 1.15em; verti
   }
   window.setIconStyle = setIconStyle;
 
-  // Same localStorage read as index.html's anti-flicker script.
-  try {
-    const raw = JSON.parse(localStorage.getItem('flux_settings') || 'null');
-    setIconStyle(raw && raw.display && raw.display.iconStyle);
-  } catch (e) {}
+  // Classic for everyone: the Icon style setting is gone (a saved 'modern'
+  // stays in storage and does nothing).
+  setIconStyle('classic');
 })();

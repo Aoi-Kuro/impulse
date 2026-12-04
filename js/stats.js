@@ -15,7 +15,18 @@ const STATS_KEY = STORAGE_PREFIX + '_stats_v2';
 // quizSeriesColor(n) (see js/theme-colors.js) — called fresh each time
 // rather than cached, so charts follow the active color theme even if
 // it's toggled without a page reload.
-function quizColor(i) { return quizSeriesColor(i + 1); } // i is 0-based
+// The sets' colours (the redesign's Stats board), by theme. i is 0-based.
+const STATS_SET_COLORS = { dark: ['#2997ff', '#bf5af2', '#64d2ff', '#ff9f0a'], light: ['#0071e3', '#8944ab', '#0a84a8', '#c45500'] };
+// A design theme (css/themes.css) gives its own four as --rd-set1..4.
+function quizColor(i) {
+  const list = STATS_SET_COLORS[document.body.classList.contains('light') ? 'light' : 'dark'];
+  const k = ((i % list.length) + list.length) % list.length;
+  if (document.documentElement.hasAttribute('data-rd-theme')) {
+    const v = getComputedStyle(document.body).getPropertyValue('--rd-set' + (k + 1)).trim();
+    if (v) return v;
+  }
+  return list[k];
+}
 
 // ── Storage ──────────────────────────────────────────────────────────────────
 // Validates the shape of one stored attempt, dropping anything that doesn't
@@ -182,22 +193,45 @@ let _reviewProblemsForCounts = null;
 
 let _reviewReturnScrollY = 0;
 
+// Stats and the review swap like the other screens: the one leaving fades
+// out (fadeOutPage, 0.28 s), then the other fades in (fadeInPage on
+// .visible). Each swap checks after the wait that it is still wanted: the
+// logo ("go home", js/quiz-engine.js) or the Forum may have taken over, and
+// they clear .fading-out.
+const REVIEW_SWAP_MS = 280;
+let _reviewSwapTimer = 0;
+function _reviewNoMotion() {
+  return document.documentElement.classList.contains('settings-reduce-motion') ||
+    (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
 function openAttemptReview(hash) {
   const attempt = loadStats().find(a => a.hash === hash);
-  if (!attempt) return;
+  const stats = document.getElementById('statsScreen');
+  const review = document.getElementById('reviewScreen');
+  if (!attempt || !review || (stats && stats.classList.contains('fading-out'))) return;
   _reviewReturnScrollY = typeof captureScreenScroll === 'function' ? captureScreenScroll() : (window.scrollY || 0);
   renderAttemptReview(attempt);
-  document.getElementById('statsScreen')?.classList.remove('visible');
-  document.getElementById('reviewScreen')?.classList.add('visible');
-  if (typeof scrollScreenToTop === 'function') scrollScreenToTop();
-  else window.scrollTo(0, 0);
-  // Per-problem forum buttons just came into view — same 5s counts poll
-  // live quiz cards use (idempotent, safe even if already running from
-  // elsewhere).
-  if (typeof startForumProblemCountsPolling === 'function') startForumProblemCountsPolling();
+  const show = () => {
+    if (stats) stats.classList.remove('visible', 'fading-out');
+    review.classList.remove('fading-out');
+    review.classList.add('visible');
+    if (typeof scrollScreenToTop === 'function') scrollScreenToTop();
+    else window.scrollTo(0, 0);
+    // Per-problem forum buttons just came into view — same 5s counts poll
+    // live quiz cards use (idempotent, safe even if already running from
+    // elsewhere).
+    if (typeof startForumProblemCountsPolling === 'function') startForumProblemCountsPolling();
+  };
+  clearTimeout(_reviewSwapTimer);
+  if (!stats || !stats.classList.contains('visible') || _reviewNoMotion()) { show(); return; }
+  stats.classList.add('fading-out');
+  _reviewSwapTimer = setTimeout(() => { if (stats.classList.contains('fading-out')) show(); }, REVIEW_SWAP_MS);
 }
 
 function closeAttemptReview() {
+  const review = document.getElementById('reviewScreen');
+  if (!review || review.classList.contains('fading-out')) return;
   // If the user got here by clicking a review score-box, its smooth
   // scrollIntoView() may still be animating. That animation belongs to the
   // review page, but the moment we hide the review it can keep running against
@@ -207,12 +241,18 @@ function closeAttemptReview() {
   const currentY = window.scrollY || window.pageYOffset || 0;
   window.scrollTo({ top: currentY, left: 0, behavior: 'auto' });
 
-  document.getElementById('reviewScreen')?.classList.remove('visible');
-  document.getElementById('statsScreen')?.classList.add('visible');
-  if (typeof restoreScreenScroll === 'function') restoreScreenScroll(_reviewReturnScrollY);
-  else window.scrollTo(0, _reviewReturnScrollY);
-  if (typeof stopForumProblemCountsPolling === 'function') stopForumProblemCountsPolling();
-  _reviewProblemsForCounts = null;
+  const back = () => {
+    review.classList.remove('visible', 'fading-out');
+    document.getElementById('statsScreen')?.classList.add('visible');
+    if (typeof restoreScreenScroll === 'function') restoreScreenScroll(_reviewReturnScrollY);
+    else window.scrollTo(0, _reviewReturnScrollY);
+    if (typeof stopForumProblemCountsPolling === 'function') stopForumProblemCountsPolling();
+    _reviewProblemsForCounts = null;
+  };
+  clearTimeout(_reviewSwapTimer);
+  if (!review.classList.contains('visible') || _reviewNoMotion()) { back(); return; }
+  review.classList.add('fading-out');
+  _reviewSwapTimer = setTimeout(() => { if (review.classList.contains('fading-out')) back(); }, REVIEW_SWAP_MS);
 }
 
 function _escAttr(s) { return (s || '').replace(/"/g, '&quot;'); }
@@ -224,108 +264,100 @@ function scrollToReviewCard(idx) {
   document.getElementById(`reviewCard-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
+// The same cards as the Review tab after an attempt (js/quiz-engine.js):
+// built from the live card's template, then put through the steps checkAll()
+// takes on each card (result class, coloured field, feedback, common-mistake
+// note, the "Your answer" line), with the score actually awarded at the time
+// rather than a regrade, in case grading rules changed since.
 function renderAttemptReview(attempt) {
+  const titleEl = document.getElementById('reviewTitle');
   const metaEl = document.getElementById('reviewMeta');
   const listEl = document.getElementById('reviewProblems');
   const boxesEl = document.getElementById('reviewScoreBoxes');
   if (!metaEl || !listEl) return;
 
-  const quizName = QUIZZES[attempt.quizNum - 1]?.name || '';
-  const dateStr = new Date(attempt.date).toLocaleDateString('en-GB', {day:'2-digit',month:'short',year:'numeric'});
-  const timeStr = new Date(attempt.date).toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit'});
-
-  metaEl.innerHTML = `
-    <span class="review-meta-item"><span class="review-meta-label">Quiz</span>#${attempt.quizNum} · ${quizName}</span>
-    <span class="review-meta-item"><span class="review-meta-label">Mode</span><span style="white-space:nowrap">${attempt.mode === 'cumulative' ? `Sets 1–${attempt.quizNum}` : 'Single Set'}${lockdownMark(attempt)}</span></span>
-    <span class="review-meta-item"><span class="review-meta-label">Date</span>${dateStr} ${timeStr}</span>
-    <span class="review-meta-item"><span class="review-meta-label">Duration</span>${fmtDuration(attempt.duration)}</span>
-    <span class="review-meta-item"><span class="review-meta-label">Score</span>${attempt.score}/${attempt.maxScore}</span>`;
+  const cumulative = attempt.mode === 'cumulative' && attempt.quizNum >= 2;
+  const d = new Date(attempt.date);
+  const when = d.toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(' at ', ', ');
+  if (titleEl) titleEl.textContent = cumulative ? `Sets #1–${attempt.quizNum}` : `Set #${attempt.quizNum}`;
+  metaEl.innerHTML = `Practice exam${lockdownMark(attempt)} | ${when} | ${typeof _fmtClock === 'function' ? _fmtClock(attempt.duration || 0) : fmtDuration(attempt.duration)}`;
 
   // Fed to paintForumProblemButtons (js/forum.js) via the 'rv-forum-' prefix
-  // so the review screen's per-problem forum buttons get live total/unread
-  // counts the same way live quiz cards do — see openAttemptReview/
-  // closeAttemptReview starting/stopping the shared poll.
+  // so the Discuss buttons get live counts like the live cards do (the poll
+  // is started and stopped by openAttemptReview/closeAttemptReview).
   _reviewProblemsForCounts = attempt.answers.map(a => ({ id: a.problem_id, _quizNum: a.quiz_num }));
 
-  // Same score-box pill row the live quiz's result breakdown and the
-  // "Last attempts" mini-panel use (js/quiz-engine.js) — each pill jumps to
-  // that problem's card in the list below instead of just being decorative.
+  // The score and a chip per problem, as in the Review tab; a chip scrolls
+  // to its card.
   if (boxesEl) {
-    boxesEl.innerHTML = attempt.answers.map((a, idx) => {
+    const pts = attempt.answers.reduce((t, a) => t + (Number(a.points) || 0), 0);
+    const disp = Number.isInteger(pts) ? pts : pts.toFixed(1);
+    const multi = new Set(attempt.answers.map(a => a.quiz_num)).size > 1;
+    const chips = attempt.answers.map((a, idx) => {
       const cls = a.points === 1 ? 'score-box-correct' : a.points === 0.9 ? 'score-box-partial' : 'score-box-wrong';
-      return `<span class="score-box ${cls}" title="${a.points} pt" onclick="scrollToReviewCard(${idx})">${problemLabel(a.quiz_num, a.problem_id)}</span>`;
-    }).join('');
+      const inner = typeof pqChipInner === 'function' ? pqChipInner(a.problem_id, a.quiz_num) : problemLabel(a.quiz_num, a.problem_id);
+      return `<button type="button" class="score-box ${cls}" title="${a.points} pt | show the problem" onclick="scrollToReviewCard(${idx})">${inner}</button>`;
+    }).join('') + (typeof pqToggleButton === 'function' ? pqToggleButton(multi) : '');
+    boxesEl.innerHTML = `<span class="rd-review-score">${disp}<span class="rd-review-den"> / ${attempt.answers.length}</span></span>`
+      + `<span class="rd-review-chips pq-row">${chips}</span>`;
   }
 
   listEl.innerHTML = '';
   attempt.answers.forEach((a, idx) => {
-    const p = findReviewProblem(a.quiz_num, a.problem_id);
+    const q = a.quiz_num;
+    const p = findReviewProblem(q, a.problem_id);
+    const pLabel = problemLabel(q, a.problem_id);
+    const idArg = _escAttr(a.problem_id).replace(/'/g, "\'");
+    const inSet = cumulative && q !== undefined;
+    let num = pLabel;
+    try { if (typeof problemNumber === 'function') num = problemNumber(q, a.problem_id); } catch (e) { /* removed problem: the label */ }
+    const typed = joinAnswer(a.entered_value, a.entered_unit);
+    const pts = a.points;
+
     const card = document.createElement('div');
     card.id = `reviewCard-${idx}`;
     card.className = 'problem-card review-problem-card';
-    const idArg = _escAttr(a.problem_id).replace(/'/g, "\\'");
-    // 📘 as on the quiz cards: js/solutions.js shows it only when this
-    // problem has a published solution — retired (DEL) ones included, since
-    // their solutions stay published and open like any other.
-    const flagHtml = typeof problemFlagHtml === 'function' ? problemFlagHtml(a.quiz_num, a.problem_id) : '';
-    const forumRowHtml = `
-        <div class="card-check-row" id="rv-forum-row-${idx}">
-          <button class="forum-problem-btn" id="rv-forum-btn-${idx}" title="Forum thread for ${problemLabel(a.quiz_num, a.problem_id)}"
-            onclick="openForumForProblem(${a.quiz_num}, '${idArg}')">
-            💬 <span id="rv-forum-total-${idx}"></span>
-            <span class="forum-problem-btn-badge" id="rv-forum-badge-${idx}" style="display:none;"></span>
-            <span class="forum-problem-btn-at" id="rv-forum-at-${idx}" style="display:none;">@</span>
-          </button>
-          <button class="solution-btn" data-quiz="${a.quiz_num}" data-problem="${_escAttr(a.problem_id)}" style="display:none;"
-            title="Worked solution for ${problemLabel(a.quiz_num, a.problem_id)}"
-            onclick="openSolution(${a.quiz_num}, '${idArg}')">📘 Solution</button>
-        </div>`;
-
-    if (!p) {
-      // The original problem text isn't available any more (quiz content
-      // changed since this attempt was taken) — show what was recorded
-      // instead of silently dropping the row from the review.
-      card.classList.add('wrong');
-      card.innerHTML = `
-        <div class="card-header"><span class="problem-num">${problemLabel(a.quiz_num, a.problem_id)} | Set #${a.quiz_num}</span>${flagHtml}</div>
-        <div class="problem-text" style="color:var(--muted)">This problem's original text is no longer available.</div>
-        <div class="answer-row">
-          <span class="answer-label">Answer =</span>
-          <input class="answer-input" type="text" value="${_escAttr(joinAnswer(a.entered_value, a.entered_unit))}" readonly tabindex="-1">
-        </div>
-        <div class="feedback show">Recorded score: <strong>${a.points}</strong> pt</div>
-        ${forumRowHtml}`;
-      listEl.appendChild(card);
-      return;
-    }
-
-    const typed = joinAnswer(a.entered_value, a.entered_unit);
-    const pts   = a.points; // trust the score actually awarded at the time over a live recompute, in case grading rules ever change later
-    const res   = { ...gradeAnswer(typed, p), pts };
-
-    card.classList.add(pts === 1 ? 'correct' : pts === 0.9 ? 'partial' : 'wrong');
-    const isCumulative = attempt.mode === 'cumulative' && a.quiz_num !== attempt.quizNum;
-    const pLabel = problemLabel(a.quiz_num, a.problem_id);
-    const numDisplay = isCumulative ? `${pLabel} | Set #${a.quiz_num}` : pLabel;
-
-    const fbClass = pts === 1 ? 'correct-fb' : pts === 0.9 ? 'partial-fb' : 'wrong-fb';
-    const fbHtml  = answerFeedbackHtml(res, p, true);
-
     card.innerHTML = `
       <div class="card-header">
-        <span class="problem-num">${numDisplay}</span>
-        ${typeof handoutButtonHtml === 'function' ? handoutButtonHtml(a.quiz_num) : ''}
-        <span class="problem-topic">${p.topic}</span>
-        ${flagHtml}
+        <span class="problem-index" aria-label="${pLabel}">${num}</span>
+        <span class="problem-num${inSet ? ' rd-num-set' : ''}">${inSet ? `Set #${q}` : pLabel}</span>
+        ${p && typeof handoutButtonHtml === 'function' ? handoutButtonHtml(q) : ''}
+        <span class="problem-topic">${p ? p.topic : ''}</span>
+        ${typeof problemFlagHtml === 'function' ? problemFlagHtml(q, a.problem_id) : ''}
       </div>
-      <div class="problem-text">${p.text}</div>
-      <div class="answer-row">
-        <span class="answer-label">Answer =</span>
-        <input class="answer-input ${pts === 1 ? 'correct-input' : pts === 0.9 ? 'partial-input' : 'wrong-input'}" type="text" value="${_escAttr(typed)}" readonly tabindex="-1">
-      </div>
-      <div class="feedback show ${fbClass}">${fbHtml}</div>
-      ${forumRowHtml}`;
+      <div class="problem-text">${p ? p.text : '<span style="color:var(--muted)">This problem’s text is no longer available.</span>'}</div>
+      <div class="answer-row">${answerInputHtml(`rv-ans-${idx}`)}</div>
+      <div class="card-result"><div class="feedback" id="rv-fb-${idx}"></div></div>
+      <div class="card-check-row" id="rv-forum-row-${idx}">
+        <button class="forum-problem-btn" id="rv-forum-btn-${idx}" title="Forum thread for ${pLabel}"
+          onclick="openForumForProblem(${q}, '${idArg}')">
+          💬 <span class="forum-tab-label">Discuss</span> <span id="rv-forum-total-${idx}"></span>
+          <span class="forum-problem-btn-badge" id="rv-forum-badge-${idx}" style="display:none;"></span>
+          <span class="forum-problem-btn-at" id="rv-forum-at-${idx}" style="display:none;">@</span>
+        </button>
+        <button class="solution-btn" data-quiz="${q}" data-problem="${_escAttr(a.problem_id)}" style="display:none;"
+          title="Worked solution for ${pLabel}" onclick="openSolution(${q}, '${idArg}')">📘 Solution</button>
+        ${p && typeof mistakeButtonHtml === 'function' ? mistakeButtonHtml(q, a.problem_id) : ''}
+      </div>`;
+    if (typeof placeCardParts === 'function') placeCardParts(card);
     listEl.appendChild(card);
+
+    const input = card.querySelector('.answer-input');
+    input.value = typed;
+    input.disabled = true;
+    if (typeof markAnswerInput === 'function') markAnswerInput(input, pts);
+    card.classList.add(pts === 1 ? 'correct' : pts === 0.9 ? 'partial' : 'wrong');
+    const fb = card.querySelector('.feedback');
+    if (!p) {
+      fb.classList.add('show', 'wrong-fb');
+      fb.textContent = `Recorded score: ${pts} pt`;
+      return;
+    }
+    const res = { ...gradeAnswer(typed, p), pts };
+    fb.classList.add('show', pts === 1 ? 'correct-fb' : pts === 0.9 ? 'partial-fb' : 'wrong-fb');
+    fb.innerHTML = answerFeedbackHtml(res, p, true);
+    if (typeof showMistakeHit === 'function') showMistakeHit(fb, typed, p, q, false);
+    if (typeof _buildReviewLine === 'function') _buildReviewLine(card, res, p, typed, fb);
   });
   renderMathIn(listEl);
   if (typeof refreshSolutionButtons === 'function') refreshSolutionButtons();
@@ -449,60 +481,59 @@ function renderStats() {
 }
 
 // ── Legend ────────────────────────────────────────────────────────────────────
-function renderLegend() {
-  const el = document.getElementById('statsLegend');
-  el.innerHTML = QUIZZES.map((q, i) =>
-    `<div class="legend-item">
-      <div class="legend-dot" style="background:${quizColor(i)}"></div>
-      <span>Set ${i+1}</span>
-    </div>`
-  ).join('');
-}
+// The set chips (renderFilters) are the chart's legend.
+function renderLegend() {}
 
 // ── Filters ───────────────────────────────────────────────────────────────────
+// Mode: All | Single | Multi-set in the card's header; under it a chip per
+// set, in its colour, that shows or hides its line (at least one stays).
 function renderFilters() {
-  const wrap = document.getElementById('statsFilters');
-  wrap.innerHTML = '';
-
-  // Quiz chips
-  const qg = document.createElement('div');
-  qg.className = 'sf-group';
-  qg.innerHTML = '<span class="sf-label">Set:</span>';
-  QUIZZES.forEach((q, i) => {
-    const n = i + 1;
-    const btn = document.createElement('button');
-    btn.className = 'sf-chip' + (sfQuizzes.has(n) ? ' active' : '');
-    btn.style.setProperty('--chip-color', quizColor(i));
-    btn.textContent = `#${n}`;
-    btn.title = q.name;
-    btn.onclick = () => {
-      if (sfQuizzes.has(n)) { if (sfQuizzes.size > 1) sfQuizzes.delete(n); }
-      else sfQuizzes.add(n);
-      renderStats();
-    };
-    qg.appendChild(btn);
-  });
-  wrap.appendChild(qg);
-
-  const div = document.createElement('div');
-  div.className = 'sf-divider';
-  wrap.appendChild(div);
-
-  // Mode chips
-  const mg = document.createElement('div');
-  mg.className = 'sf-group';
-  mg.innerHTML = '<span class="sf-label">Mode:</span>';
-  [['all','All'],['single','Single'],['cumulative','Multi-set']].forEach(([val, label]) => {
-    const btn = document.createElement('button');
-    btn.className = 'sf-chip' + (sfMode === val ? ' active mode-active' : '');
-    btn.textContent = label;
-    btn.onclick = () => { sfMode = val; renderStats(); };
-    mg.appendChild(btn);
-  });
-  wrap.appendChild(mg);
+  const seg = document.getElementById('statsModeSeg');
+  if (seg) {
+    rdSetHTML(seg, [['all', 'All'], ['single', 'Single'], ['cumulative', 'Multi-set']].map(([val, label]) =>
+      `<button type="button" role="radio" class="stats-seg-btn" aria-checked="${sfMode === val}" onclick="setStatsMode('${val}')">${label}</button>`).join(''));
+  }
+  const chips = document.getElementById('statsSetChips');
+  if (chips) {
+    rdSetHTML(chips, QUIZZES.map((q, i) => {
+      const n = i + 1;
+      const on = sfQuizzes.has(n);
+      return `<button type="button" class="stats-set-chip" aria-pressed="${on}" style="--chip-color:${quizColor(i)}" title="${_escAttr(q.name || '')}" onclick="toggleStatsSet(${n})"><span class="stats-set-dot"></span>Set #${n}</button>`;
+    }).join(''));
+  }
+}
+function setStatsMode(mode) { if (mode === sfMode) return; _chartCrossfade(); sfMode = mode; renderStats(); }
+function toggleStatsSet(n) {
+  if (sfQuizzes.has(n)) { if (sfQuizzes.size > 1) sfQuizzes.delete(n); else return; }
+  else sfQuizzes.add(n);
+  _chartCrossfade();
+  renderStats();
+}
+// A filter change redraws the chart canvas at once; a snapshot of the old
+// drawing laid over it fades out, so the lines change smoothly. Opacity only.
+function _chartCrossfade() {
+  const c = document.getElementById('statsChart');
+  if (!c || !c.width || !c.offsetWidth || !c.animate) return;
+  const de = document.documentElement;
+  if (de.classList.contains('settings-reduce-motion') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  c.parentElement.querySelectorAll(':scope > .stats-chart-ghost').forEach((g) => g.remove());
+  const g = document.createElement('canvas');
+  g.className = 'stats-chart-ghost';
+  g.setAttribute('aria-hidden', 'true');
+  g.width = c.width; g.height = c.height;
+  g.getContext('2d').drawImage(c, 0, 0);
+  if (getComputedStyle(c.parentElement).position === 'static') c.parentElement.style.position = 'relative';
+  Object.assign(g.style, { position: 'absolute', left: c.offsetLeft + 'px', top: c.offsetTop + 'px', width: c.offsetWidth + 'px', height: c.offsetHeight + 'px', pointerEvents: 'none' });
+  c.after(g);
+  const t = { duration: 280, easing: 'ease' };
+  g.animate([{ opacity: 1 }, { opacity: 0 }], t).finished.then(() => g.remove(), () => g.remove());
+  c.animate([{ opacity: 0 }, { opacity: 1 }], t);
 }
 
 // ── Chart ─────────────────────────────────────────────────────────────────────
+// Scores over time: each set's practice exams as a line, in its colour,
+// placed by date (each line starts at that set's first attempt), the score
+// out of 7 up the side. Lines and open dots, no fill.
 let _chartData = []; // cached for tooltip hit-testing
 
 function drawChart() {
@@ -511,132 +542,94 @@ function drawChart() {
   const ctx = canvas.getContext('2d');
   const dpr = window.devicePixelRatio || 1;
   const W = canvas.clientWidth || canvas.offsetWidth || 700;
-  const H = canvas.clientHeight || 240;
+  const H = canvas.clientHeight || 250;
   canvas.width  = W * dpr;
   canvas.height = H * dpr;
   ctx.scale(dpr, dpr);
 
-  const PAD = { top: 18, right: 18, bottom: 36, left: 40 };
+  const PAD = { top: 8, right: 8, bottom: 28, left: 22 };
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
 
-  const isLight = document.body.classList.contains('light');
-  const textC  = cssVar('--text');
-  const gridC  = cssVarRgba('--text', isLight ? 0.07 : 0.05);
+  const css = getComputedStyle(document.body);
+  const gridC  = css.getPropertyValue('--rd-line').trim() || 'rgba(255,255,255,0.08)';
   const mutedC = cssVar('--muted');
-  const bgBack = cssVar('--bg');
+  const surfaceC = cssVar('--surface');
+  const font = `12px ${css.getPropertyValue('--sans').trim() || 'Inter, sans-serif'}`;
 
   ctx.clearRect(0, 0, W, H);
 
-  // Group by quiz preserving chronological order
-  const all = loadStats(); // unfiltered for individual per-quiz series
-  const byQuiz = {1:[],2:[],3:[],4:[]};
+  // Each set's attempts, oldest first, under the mode filter.
+  const all = loadStats();
+  const byQuiz = { 1: [], 2: [], 3: [], 4: [] };
   all.forEach(a => { if (byQuiz[a.quizNum]) byQuiz[a.quizNum].push(a); });
-  // Apply mode filter per-series
-  const filtered = sfMode === 'all' ? null : sfMode;
-  if (filtered) {
-    for (let i = 1; i<=4; i++) byQuiz[i] = byQuiz[i].filter(a => a.mode === filtered);
-  }
+  if (sfMode !== 'all') for (let i = 1; i <= 4; i++) byQuiz[i] = byQuiz[i].filter(a => a.mode === sfMode);
+  for (let i = 1; i <= 4; i++) byQuiz[i].sort((a, b) => new Date(a.date) - new Date(b.date));
 
-  // Nothing to plot under the current filter: the empty message instead of
-  // the canvas (#statsChartEmpty, styled like the Attempt log's).
   _chartData = [];
-  const empty = ![1, 2, 3, 4].some(qi => sfQuizzes.has(qi) && byQuiz[qi].length);
+  const shown = [1, 2, 3, 4].filter(qi => sfQuizzes.has(qi) && byQuiz[qi].length);
   const wrapEl = canvas.closest('.stats-chart-wrap');
   const emptyEl = document.getElementById('statsChartEmpty');
   if (wrapEl && emptyEl) {
-    wrapEl.classList.toggle('is-empty', empty);
-    emptyEl.hidden = !empty;
-    if (empty) return;
+    wrapEl.classList.toggle('is-empty', !shown.length);
+    emptyEl.hidden = !!shown.length;
+    if (!shown.length) return;
   }
 
-  const maxAttempts = Math.max(...Object.values(byQuiz).map(a => a.length), 2);
   const MAX_SCORE = 7;
-
-  // Horizontal grid + Y labels
-  for (let s = 0; s <= MAX_SCORE; s++) {
-    const y = PAD.top + plotH * (1 - s / MAX_SCORE);
+  // Grid lines and labels at 7, 5, 3 and 1.
+  ctx.font = font;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  [7, 5, 3, 1].forEach((v) => {
+    const y = Math.round(PAD.top + plotH * (1 - v / MAX_SCORE)) + 0.5;
     ctx.strokeStyle = gridC;
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(PAD.left + plotW, y); ctx.stroke();
     ctx.fillStyle = mutedC;
-    ctx.font = `10px 'IBM Plex Mono', monospace`;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(s, PAD.left - 6, y);
-  }
+    ctx.fillText(String(v), PAD.left - 8, y);
+  });
 
-  // X axis attempt labels
-  const step = maxAttempts <= 8 ? 1 : maxAttempts <= 20 ? 2 : Math.ceil(maxAttempts / 10);
-  ctx.fillStyle = mutedC;
-  ctx.font = `10px 'IBM Plex Mono', monospace`;
-  ctx.textAlign = 'center';
+  // Time along the bottom: first, middle and last day.
+  const times = shown.flatMap(qi => byQuiz[qi].map(a => new Date(a.date).getTime()));
+  let t0 = Math.min(...times), t1 = Math.max(...times);
+  if (t1 - t0 < 60 * 1000) { t0 -= 12 * 3600 * 1000; t1 += 12 * 3600 * 1000; }
+  const xOf = (t) => PAD.left + (t - t0) / (t1 - t0) * plotW;
+  const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   ctx.textBaseline = 'top';
-  for (let i = 0; i < maxAttempts; i += step) {
-    const x = PAD.left + (i / Math.max(maxAttempts - 1, 1)) * plotW;
-    ctx.fillText(i + 1, x, PAD.top + plotH + 5);
-  }
-
-  // X axis label
   ctx.fillStyle = mutedC;
-  ctx.font = `9px 'IBM Plex Mono', monospace`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText('attempt #', PAD.left + plotW / 2, PAD.top + plotH + 28);
+  [[t0, 'left'], [(t0 + t1) / 2, 'center'], [t1, 'right']].forEach(([t, align]) => {
+    ctx.textAlign = align;
+    ctx.fillText(day(t), xOf(t), PAD.top + plotH + 10);
+  });
 
-  _chartData = [];
-
-  for (let qi = 1; qi <= 4; qi++) {
-    if (!sfQuizzes.has(qi)) continue;
-    const arr = byQuiz[qi];
-    if (arr.length === 0) continue;
+  shown.forEach((qi) => {
     const color = quizColor(qi - 1);
-
-    const points = arr.map((a, i) => ({
-      x: PAD.left + (i / Math.max(maxAttempts - 1, 1)) * plotW,
-      // Normalize each attempt's score to its own maxScore (which can be
-      // less than 6 under a tight topic/number filter) into a 0–1 fraction,
-      // then plot that fraction against the fixed 0–6 axis — so e.g. 1/2
-      // plots at the same height as 3/6, matching what the attempt log
-      // already shows.
+    const points = byQuiz[qi].map((a, i) => ({
+      x: xOf(new Date(a.date).getTime()),
+      // Each score out of its own maximum (a tight filter can make it less
+      // than 7), on the 0–7 scale, as the Attempt log reads it.
       y: PAD.top + plotH * (1 - a.score / (a.maxScore || MAX_SCORE)),
-      attempt: a, qi, idx: i
+      attempt: a, qi, idx: i,
     }));
-
-    // Gradient fill under the line
-    const grad = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + plotH);
-    grad.addColorStop(0, color + '28');
-    grad.addColorStop(1, color + '00');
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, PAD.top + plotH);
-    points.forEach(p => ctx.lineTo(p.x, p.y));
-    ctx.lineTo(points[points.length-1].x, PAD.top + plotH);
-    ctx.closePath();
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    // Line
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.5;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.beginPath();
-    points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.stroke();
-
-    // Dots
-    points.forEach(p => {
+    points.forEach((p) => {
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 4, 0, Math.PI*2);
-      ctx.fillStyle = color;
+      ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = surfaceC;
       ctx.fill();
-      ctx.strokeStyle = bgBack;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = color;
       ctx.stroke();
       _chartData.push(p);
     });
-  }
-
+  });
 }
 
 // Chart tooltip on hover
@@ -659,13 +652,13 @@ function initChartTooltip() {
       const dateStr = new Date(a.date).toLocaleDateString('en-GB', {day:'numeric',month:'short',year:'numeric'});
       const durStr  = fmtDuration(a.duration);
       tooltip.innerHTML =
-        `<span style="color:${quizColor(closest.qi-1)}">Set ${closest.qi}</span> | attempt ${closest.idx+1}<br>` +
-        `Score: <b>${a.score}/${a.maxScore}</b> · ${a.mode} · ${durStr}<br>` +
+        `<span style="color:${quizColor(closest.qi-1)}">Set #${closest.qi}</span> | attempt ${closest.idx+1}<br>` +
+        `Score: <b>${a.score}/${a.maxScore}</b> | ${a.mode === 'cumulative' ? 'Multi-set' : 'Single'} | ${durStr}<br>` +
         `${dateStr}`;
       const tw = tooltip.offsetWidth;
       // The tooltip is placed in .stats-chart-wrap, where the legend sits
       // above the canvas: offsetLeft/Top move it from canvas to box terms.
-      const left = canvas.offsetLeft + Math.min(mx + 12, rect.width - tw - 8);
+      const left = canvas.offsetLeft + Math.max(4, Math.min(mx + 12, rect.width - tw - 8));
       const top  = canvas.offsetTop + Math.max(my - 48, 4);
       tooltip.style.left = left + 'px';
       tooltip.style.top  = top  + 'px';
@@ -723,104 +716,74 @@ function expandAttemptLog() {
   setTimeout(cleanup, 420);
 }
 
+// "31:05" for a duration in seconds.
+function _fmtLogDuration(sec) {
+  if (!sec || sec < 1) return '—';
+  const m = Math.floor(sec / 60), sc = Math.floor(sec % 60);
+  return `${m}:${String(sc).padStart(2, '0')}`;
+}
+
 function renderTable() {
   const wrap = document.getElementById('statsTableWrap');
   const attempts = getFiltered().slice().reverse(); // newest first
-  const count = document.getElementById('statsRowCount');
-  if (count) count.textContent = attempts.length + ' attempt' + (attempts.length !== 1 ? 's' : '');
 
   const header = `
-    <div class="stats-table-header">
-      <span class="stats-table-title">Attempt log <span class="sfp-live-dot" id="attemptsSyncDot" title="Synced" style="display:none;"></span></span>
-      <span class="stats-table-header-right">
-        <button class="stats-io-btn" id="statsExportBtn" onclick="openExportFormatModal()" disabled>↓ Export stats</button>
-        <span class="stats-table-count" id="statsRowCount">${attempts.length} attempt${attempts.length !== 1 ? 's' : ''}</span>
-      </span>
+    <div class="stats-card-head">
+      <h2 class="stats-card-title">Attempt log<span class="sfp-live-dot" id="attemptsSyncDot" title="Synced" style="display:none;"></span></h2>
+      <button type="button" class="stats-chip-btn" id="statsExportBtn" onclick="openExportFormatModal()" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>Export</button>
     </div>`;
 
   if (attempts.length === 0) {
-    wrap.innerHTML = `<div class="stats-table-section">${header}<div class="stats-empty">
-      <div class="stats-empty-icon">📊</div>
-      <div>No attempts match the current filter.</div>
-    </div></div>`;
+    wrap.innerHTML = `<section class="stats-table-section" aria-label="Attempt log">${header}<div class="stats-empty">No attempts match the current filter.</div></section>`;
     if (typeof _setSyncButtonState === 'function') _setSyncButtonState(_attemptsSyncing ? 'syncing' : 'idle');
     if (typeof updateExportButtonState === 'function') updateExportButtonState();
     return;
   }
 
-  const tbody = attempts.map(a => {
-    const color = quizColor(a.quizNum - 1);
-    const name  = QUIZZES[a.quizNum - 1]?.name || '';
-    const dateStr = new Date(a.date).toLocaleDateString('en-GB', {day:'2-digit',month:'short',year:'numeric'});
-    const timeStr = new Date(a.date).toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit'});
-    const scoreClass = a.score >= a.maxScore ? 'score-perfect' :
-                       a.score >= a.maxScore * 0.8 ? 'score-good' :
-                       a.score >= a.maxScore * 0.6 ? 'score-ok' : 'score-low';
-    // Escaped into a single-quoted JS string literal inside the onclick
-    // attribute below — the hash itself is hex (computeAttemptHash in
-    // stats.js), so this is defensive rather than something that can
-    // currently fire, same reasoning as elsewhere in this file's inline
-    // handlers.
+  const rows = attempts.map(a => {
+    const max = a.maxScore || 7;
+    const ratio = a.score / max;
+    const scoreCls = ratio >= 5 / 7 ? 'is-good' : ratio >= 0.5 ? '' : 'is-low';
+    const set = a.mode === 'cumulative' ? `Sets #1–${a.quizNum}` : `Set #${a.quizNum}`;
+    const d = new Date(a.date);
+    const when = `${a.mode === 'cumulative' ? 'Multi-set' : 'Single'} | ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+    // The hash is hex (computeAttemptHash); escaped anyway for the inline handler.
     const hashAttr = a.hash.replace(/'/g, "\\'");
-    return `<tr>
-      <td>
-        <span class="quiz-badge" style="background:${color}22;color:${color}">
-          <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${color}"></span>
-          #${a.quizNum}<span class="quiz-badge-name"> · ${name}</span>
+    return `
+      <div class="al-row">
+        <span class="al-score ${scoreCls}">${a.score}<span class="al-max"> / ${max}</span></span>
+        <span class="al-what">
+          <span class="al-set"><span class="al-dot" style="background:${quizColor(a.quizNum - 1)}"></span>${set}${lockdownMark(a)}</span>
+          <span class="al-when">${when}${a.synced ? '' : ' | <span class="attempt-not-synced">not synced</span>'}</span>
         </span>
-      </td>
-      <td style="white-space:nowrap"><span class="mode-badge ${a.mode}">${a.mode === 'cumulative' ? `Sets 1–${a.quizNum}` : 'Single'}</span>${lockdownMark(a)}</td>
-      <td style="white-space:nowrap;color:var(--muted)">
-        ${dateStr} <span style="opacity:0.6">${timeStr}</span>
-        ${a.synced ? '' : '<div class="attempt-not-synced">not synced</div>'}
-      </td>
-      <td class="duration-cell">${fmtDuration(a.duration)}</td>
-      <td class="score-cell ${scoreClass}">${a.score}<span style="color:var(--muted);font-weight:400">/${a.maxScore}</span></td>
-      <td style="white-space:nowrap;">
-        <button class="review-btn" title="Review this attempt" onclick="openAttemptReview('${hashAttr}')">Review</button>
-        <button class="del-btn" title="Delete attempt" onclick="deleteAttempt('${hashAttr}')">🗑</button>
-      </td>
-    </tr>`;
+        <span class="al-dur">${_fmtLogDuration(a.duration)}</span>
+        <span class="al-actions">
+          <button type="button" class="stats-chip-btn al-review" onclick="openAttemptReview('${hashAttr}')">Review</button>
+          <button type="button" class="al-del" title="Delete attempt" aria-label="Delete attempt" onclick="deleteAttempt('${hashAttr}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M6 7l1 13h10l1-13"></path><path d="M9 7V4h6v3"></path></svg></button>
+        </span>
+      </div>`;
   }).join('');
 
   const needsCollapse = !_attemptLogExpanded && attempts.length > ATTEMPT_LOG_PREVIEW_COUNT;
 
   wrap.innerHTML = `
-    <div class="stats-table-section">
+    <section class="stats-table-section" aria-label="Attempt log">
       ${header}
       <div class="attempt-log-scroll" id="attemptLogScroll">
-        <div style="overflow-x:auto">
-          <table class="stats-table">
-            <thead><tr>
-              <th>Quiz</th><th>Mode</th><th>Date &amp; Time</th>
-              <th>Duration</th><th>Score</th><th style="width:104px">Actions</th>
-            </tr></thead>
-            <tbody>${tbody}</tbody>
-          </table>
-        </div>
+        <div class="al-rows">${rows}</div>
         ${needsCollapse ? `
           <div class="attempt-log-fade"></div>
-          <button class="attempt-log-showall-btn" onclick="expandAttemptLog()">Show all ${attempts.length} attempts</button>` : ''}
+          <button type="button" class="attempt-log-showall-btn" onclick="expandAttemptLog()">Show all ${attempts.length} attempts</button>` : ''}
       </div>
-    </div>`;
+    </section>`;
 
-  // Height is measured off the real rendered rows (thead + first N tbody
-  // rows) rather than a guessed pixel value, so it stays correct across
-  // font-size/padding changes (e.g. the @600px responsive tweaks above)
-  // without needing to be kept in sync by hand.
+  // The first rows' real height, plus a peek at the next one under the fade.
   if (needsCollapse) {
     const scrollEl = document.getElementById('attemptLogScroll');
-    const table = scrollEl && scrollEl.querySelector('table');
-    if (table) {
-      const rows = table.querySelectorAll('tbody tr');
-      let h = table.querySelector('thead')?.getBoundingClientRect().height || 0;
-      for (let i = 0; i < Math.min(ATTEMPT_LOG_PREVIEW_COUNT, rows.length); i++) {
-        h += rows[i].getBoundingClientRect().height;
-      }
-      // +40px lets the next row peek through under the fade instead of
-      // cutting off exactly on a row boundary.
-      scrollEl.style.maxHeight = (h + 40) + 'px';
-    }
+    const rowEls = scrollEl ? scrollEl.querySelectorAll('.al-row') : [];
+    let h = 0;
+    for (let i = 0; i < Math.min(ATTEMPT_LOG_PREVIEW_COUNT, rowEls.length); i++) h += rowEls[i].getBoundingClientRect().height;
+    if (scrollEl && h) scrollEl.style.maxHeight = (h + 40) + 'px';
   }
 
   if (typeof _setSyncButtonState === 'function') _setSyncButtonState(_attemptsSyncing ? 'syncing' : 'idle');
@@ -876,7 +839,7 @@ function _buildBestProblemScores() {
 // tiles the container width, per request — so a row reads as 5/10/15/20/25/30
 // boxes rather than an arbitrary number that happens to fit.
 function _computeProblemsOverviewCols(containerWidthPx) {
-  const targetBoxPx = 38; // desired approx width per box, gap included
+  const targetBoxPx = 27; // desired approx width per box, gap included (30 across a laptop, 10 on a phone)
   const step = 5;
   const cols = Math.floor(containerWidthPx / targetBoxPx / step) * step;
   return Math.max(step, cols);
@@ -895,11 +858,14 @@ function _applyProblemsOverviewCols() {
 // which also syncs every other instance's own active/knob state to match.
 function _poModeSwitchRowHtml() {
   return `
-    <div class="po-mode-switch-row">
-      <span class="filter-mode-option${_poMode === 'last' ? ' active' : ''}">Last attempt</span>
-      <div class="mode-toggle-track small${_poMode === 'best' ? ' on' : ''}" onclick="togglePoMode()"><div class="mode-toggle-knob"></div></div>
-      <span class="filter-mode-option${_poMode === 'best' ? ' active' : ''}">Best ever</span>
+    <div class="stats-seg po-mode-seg" role="radiogroup" aria-label="Which score">
+      <button type="button" role="radio" class="stats-seg-btn" data-po="last" aria-checked="${_poMode === 'last'}" onclick="setPoMode('last')">Last attempt</button>
+      <button type="button" role="radio" class="stats-seg-btn" data-po="best" aria-checked="${_poMode === 'best'}" onclick="setPoMode('best')">Best ever</button>
     </div>`;
+}
+function setPoMode(mode) {
+  if (mode === _poMode) return;
+  togglePoMode();
 }
 
 // Flips the Last/Best switch, persists the choice, and recolors every box
@@ -929,14 +895,11 @@ function _recolorProblemsOverview() {
     box.classList.remove('score-box-unattempted', 'score-box-correct', 'score-box-partial', 'score-box-wrong');
     box.classList.add(cls);
     box.title = rec
-      ? `${box.textContent} · ${_poMode === 'best' ? 'best' : 'latest'} attempt: ${rec.points} pt`
-      : `${box.textContent} · not attempted yet`;
+      ? `${box.getAttribute('aria-label') || box.textContent} | ${_poMode === 'best' ? 'best' : 'latest'} attempt: ${rec.points} pt`
+      : `${box.getAttribute('aria-label') || box.textContent} | not attempted yet`;
   });
-  document.querySelectorAll('.po-mode-switch-row').forEach(row => {
-    const [lastLabel, track, bestLabel] = row.children;
-    if (lastLabel) lastLabel.classList.toggle('active', _poMode === 'last');
-    if (bestLabel) bestLabel.classList.toggle('active', _poMode === 'best');
-    if (track) track.classList.toggle('on', _poMode === 'best');
+  document.querySelectorAll('.po-mode-seg .stats-seg-btn').forEach(b => {
+    b.setAttribute('aria-checked', String(b.dataset.po === _poMode));
   });
 }
 
@@ -970,14 +933,15 @@ function renderProblemsOverview() {
         : rec.points === 0.9 ? 'score-box-partial'
         : 'score-box-wrong';
       const title = rec
-        ? `${pLabel} · ${_poMode === 'best' ? 'best' : 'latest'} attempt: ${rec.points} pt`
-        : `${pLabel} · not attempted yet`;
+        ? `${pLabel} | ${_poMode === 'best' ? 'best' : 'latest'} attempt: ${rec.points} pt`
+        : `${pLabel} | not attempted yet`;
       // Clickable straight into that problem's forum thread — same
       // openForumForProblem() the in-quiz forum buttons use (js/forum.js),
       // so it lands on the identical thread/context view. data-quiz/
       // data-pid let _recolorProblemsOverview() find this exact box again
       // without a full rebuild.
-      return `<span class="score-box ${cls}" title="${title}" data-quiz="${quizNum}" data-pid="${p.id}" onclick="openForumForProblem(${quizNum}, '${p.id}')">${pLabel}</span>`;
+      const num = typeof problemNumber === 'function' ? problemNumber(quizNum, p.id) : pLabel;
+      return `<span class="score-box ${cls}" title="${title}" aria-label="${pLabel}" data-quiz="${quizNum}" data-pid="${p.id}" onclick="openForumForProblem(${quizNum}, '${p.id}')">${num}</span>`;
     }).join('');
 
     return `
@@ -997,27 +961,29 @@ function renderProblemsOverview() {
           <div class="tp-switch" id="poSwitch" role="tablist" aria-label="Set"
                style="--tp-n:${available.length};--tp-i:${selIdx};--tp-color:${quizColor(selected - 1)}">
             <span class="tp-switch-pill" aria-hidden="true"></span>
-            ${available.map((n) => `<button type="button" role="tab" data-quiz="${n}" aria-selected="${n === selected}" onclick="setProblemsQuiz(${n})">Set ${n}</button>`).join('')}
+            ${available.map((n) => `<button type="button" role="tab" data-quiz="${n}" aria-selected="${n === selected}" onclick="setProblemsQuiz(${n})">#${n}</button>`).join('')}
           </div>`;
 
   wrap.innerHTML = `
-      <div class="stats-table-section problems-overview-section">
-        <div class="stats-table-header tp-header po-header">
-          <span class="stats-table-title">Problems</span>
-          ${switchHtml}
-          ${_poModeSwitchRowHtml()}
-          <span class="stats-table-count po-count" id="poCount">${counts}</span>
+      <section class="stats-table-section problems-overview-section" aria-label="All problems">
+        <div class="stats-card-head">
+          <h2 class="stats-card-title">All problems</h2>
+          <div class="stats-card-tools">
+            ${_poModeSwitchRowHtml()}
+            ${switchHtml}
+          </div>
+          <span class="po-count" id="poCount" hidden>${counts}</span>
         </div>
         <div class="problems-overview-body">
           <div class="problems-overview-legend">
-            <span class="po-legend-item"><span class="score-box score-box-correct po-legend-swatch"></span>correct</span>
-            <span class="po-legend-item"><span class="score-box score-box-partial po-legend-swatch"></span>value only</span>
-            <span class="po-legend-item"><span class="score-box score-box-wrong po-legend-swatch"></span>wrong</span>
-            <span class="po-legend-item"><span class="score-box score-box-unattempted po-legend-swatch"></span>not attempted</span>
+            <span class="po-legend-item"><span class="po-legend-swatch score-box-correct"></span>Correct</span>
+            <span class="po-legend-item"><span class="po-legend-swatch score-box-partial"></span>Almost correct</span>
+            <span class="po-legend-item"><span class="po-legend-swatch score-box-wrong"></span>Wrong</span>
+            <span class="po-legend-item"><span class="po-legend-swatch score-box-unattempted"></span>Not tried</span>
           </div>
           <div class="po-groups" id="poGroups">${groups}</div>
         </div>
-      </div>`;
+      </section>`;
   _applyProblemsOverviewCols();
 }
 
@@ -1096,9 +1062,9 @@ function renderAdaptiveMap() {
   }
   const selIdx = available.indexOf(selected);
   wrap.innerHTML = `
-      <div class="stats-table-section am-section">
-        <div class="stats-table-header am-header">
-          <span class="stats-table-title">Adaptive ML</span>
+      <section class="stats-table-section am-section" aria-label="ML guidance">
+        <div class="stats-card-head">
+          <h2 class="stats-card-title"><span class="am-title-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H4v16h3"></path><path d="M17 4h3v16h-3"></path><circle cx="9.5" cy="9.5" r="1.3"></circle><circle cx="14.5" cy="9.5" r="1.3"></circle><circle cx="9.5" cy="14.5" r="1.3"></circle><circle cx="14.5" cy="14.5" r="1.3"></circle></svg></span>ML guidance</h2>
           <div class="tp-switch" id="amSwitch" role="tablist" aria-label="Set"
                style="--tp-n:${available.length};--tp-i:${selIdx};--tp-color:${quizColor(selected - 1)}">
             <span class="tp-switch-pill" aria-hidden="true"></span>
@@ -1106,7 +1072,7 @@ function renderAdaptiveMap() {
           </div>
         </div>
         <div class="am-body"><div id="amGroups">${groups}</div></div>
-      </div>`;
+      </section>`;
 }
 
 function setAdaptiveMapQuiz(quizNum) {
@@ -1291,8 +1257,57 @@ function topicRowsForAttemptHtml(attempt) {
   return rows.join('');
 }
 
+// The same topics as data, for the results of a practice exam
+// (renderAttemptTopicsMini, js/quiz-engine.js): each topic of the attempt
+// once, its average and best over all attempts (0..1, null with none), and
+// how this attempt went in it: 'correct' (all right), 'wrong' (none right)
+// or 'partial'.
+function attemptTopicRows(attempt) {
+  if (!attempt) return [];
+  const perf = _buildTopicPerformance();
+  const rows = new Map();
+  (attempt.answers || []).forEach((ans) => {
+    const quizNum = ans.quiz_num || attempt.quizNum;
+    const p = typeof getQuizProblem === 'function' ? getQuizProblem(quizNum, ans.problem_id) : null;
+    if (!p || !p.topic) return;
+    const key = `${quizNum}|${p.topic}`;
+    let r = rows.get(key);
+    if (!r) {
+      const t = perf.get(key);
+      const bestVals = t ? [...t.best.values()] : [];
+      r = {
+        topic: p.topic,
+        avg: t && t.n ? t.sum / t.n : null,
+        best: bestVals.length ? bestVals.reduce((a, v) => a + v, 0) / bestVals.length : null,
+        pts: [],
+      };
+      rows.set(key, r);
+    }
+    r.pts.push(Number(ans.points) || 0);
+  });
+  return [...rows.values()].map((r) => ({
+    topic: r.topic, avg: r.avg, best: r.best,
+    mark: r.pts.every(v => v === 1) ? 'correct' : r.pts.every(v => v < 0.9) ? 'wrong' : 'partial',
+  }));
+}
+
 // The same legend as the Stats card's header.
 const TP_LEGEND_HTML = '<span class="tp-legend"><span class="tp-key tp-avg"></span>average<span class="tp-key tp-key-ci"></span>95% interval<span class="tp-key tp-best"></span>best</span>';
+
+// The Stats card's row (the redesign): the average as a bar, the best as a
+// tick on it, both as percentages at the end.
+const TP_LEGEND_RD_HTML = '<span class="tp-legend-rd"><span><i class="tp-key-bar"></i>Average</span><span><i class="tp-key-tick"></i>Best</span></span>';
+function _tpRowRdHtml(topic, t) {
+  const avg = t && t.n ? t.sum / t.n : null;
+  const bestVals = t ? [...t.best.values()] : [];
+  const best = bestVals.length ? bestVals.reduce((sum, v) => sum + v, 0) / bestVals.length : null;
+  return `
+          <div class="tp-row-rd">
+            <span class="tp-rd-name">${_tpEsc(topic)}</span>
+            <span class="tp-rd-track">${avg === null ? '' : `<span class="tp-rd-fill" style="width:${_tpPct(avg)}%"></span>`}${best === null ? '' : `<span class="tp-rd-best" style="left:${_tpPct(best)}%"></span>`}</span>
+            <span class="tp-rd-vals"><span>${avg === null ? '—' : _tpPct(avg) + '%'}</span> | ${best === null ? '—' : _tpPct(best) + '%'}</span>
+          </div>`;
+}
 
 function renderTopicPerformance() {
   const wrap = document.getElementById('statsTopicsWrap');
@@ -1310,7 +1325,7 @@ function renderTopicPerformance() {
     // Topics in the order they first appear among the quiz's active problems.
     const topics = [];
     q.problems.forEach((pr) => { if (pr.topic && !topics.includes(pr.topic)) topics.push(pr.topic); });
-    const rows = topics.map((topic) => _tpRowHtml(topic, perf.get(`${quizNum}|${topic}`))).join('');
+    const rows = topics.map((topic) => _tpRowRdHtml(topic, perf.get(`${quizNum}|${topic}`))).join('');
 
     // No set badge: the switch in the header already says which set this is.
     return `
@@ -1328,16 +1343,18 @@ function renderTopicPerformance() {
           </div>`;
 
   wrap.innerHTML = `
-      <div class="stats-table-section tp-section">
-        <div class="stats-table-header tp-header">
-          <span class="stats-table-title">Topics</span>
-          ${switchHtml}
-          ${TP_LEGEND_HTML}
+      <section class="stats-table-section tp-section" aria-label="Topics">
+        <div class="stats-card-head">
+          <h2 class="stats-card-title">Topics</h2>
+          <div class="stats-card-tools">
+            ${TP_LEGEND_RD_HTML}
+            ${switchHtml}
+          </div>
         </div>
         <div class="tp-body">
           <div class="tp-groups" id="tpGroups">${groups}</div>
         </div>
-      </div>`;
+      </section>`;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -1389,7 +1406,7 @@ async function loadStatsPanel() {
   // fallback markup) until the first pollStatsPanel() below actually
   // resolves — which can visibly lag behind the rest of the panel opening,
   // especially before js/forum.js (tier 2) has even finished loading.
-  ['sfpDialParticipants', 'sfpDialVisits', 'sfpDialQuizzes'].forEach(id => renderTallyDial(id, null));
+  ['sfpMyMessages', 'sfpMyQuizzes', 'sfpDialParticipants', 'sfpDialVisits', 'sfpDialQuizzes'].forEach(id => renderTallyDial(id, null));
   await pollStatsPanel();
 }
 
@@ -1693,8 +1710,9 @@ async function pollStatsPanel() {
     if (joinedEl) {
       joinedEl.textContent = row.joined_at ? `Joined ${formatForumTime(row.joined_at)}` : 'Not registered yet';
     }
-    const myMsgEl = document.getElementById('sfpMyMessages');
-    if (myMsgEl) myMsgEl.textContent = (row.my_total_messages === null || row.my_total_messages === undefined) ? '—' : Number(row.my_total_messages);
+    const myMsgs = row.my_total_messages;
+    if (myMsgs === null || myMsgs === undefined) { _statsNumRemember('sfpMyMessages', null); renderTallyDial('sfpMyMessages', null); }
+    else renderTallyDial('sfpMyMessages', Number(myMsgs));
 
     renderTallyDial('sfpDialParticipants', Number(row.total_participants || 0));
     renderTallyDial('sfpDialVisits', Number(row.total_visits || 0));
@@ -1720,9 +1738,9 @@ async function pollStatsPanel() {
     // No identity yet — "my quizzes taken" doesn't mean anything without
     // one (the RPC below is keyed by device_id, so it'd otherwise show a
     // plain 0 instead of matching "my total messages"'s "—" above).
-    if (myQuizzesEl) myQuizzesEl.textContent = '—';
+    if (myQuizzesEl) { _statsNumRemember('sfpMyQuizzes', null); renderTallyDial('sfpMyQuizzes', null); }
   } else if (myQuizzesResult.status === 'fulfilled' && !myQuizzesResult.value.error) {
-    if (myQuizzesEl) myQuizzesEl.textContent = Number(myQuizzesResult.value.data || 0);
+    renderTallyDial('sfpMyQuizzes', Number(myQuizzesResult.value.data || 0));
   } else {
     console.error('My total quiz attempts poll error:', myQuizzesResult.status === 'rejected' ? myQuizzesResult.reason : myQuizzesResult.value.error);
     ok = false;
@@ -1805,96 +1823,84 @@ document.addEventListener('site-config-changed', (e) => {
   else if (_statsPanelPollTimer) _ensureSiteVisitsRealtime();
 });
 
-// Draws a hand-tally-counter graphic: chrome body, a ring + thumb lever on
-// top, and a 4-digit number-wheel window on the front — a live, physical
-// "click counter" reading rather than a static number. The body/lever/window
-// are built once per svgId; only the digits (and, when they actually change,
-// a lever press + digit pulse) re-render on each poll. Used three times now
-// (Total forum participants / Total visits / Total quizzes taken, all in
-// .sfp-dial-row) — every internal lookup is scoped to `svg` itself (class-
-// based, via querySelector) rather than a document-wide id, since three
-// copies of the same id on the page isn't valid HTML.
-function renderTallyDial(svgId, value) {
-  const svg = document.getElementById(svgId);
-  if (!svg) return;
+// One of the site-wide counts in its tile ("52,310"), or — while there is
+// no data yet.
+// ── The five number tiles ──
+// Opening Stats used to reset them to '—' and then snap to the numbers a
+// moment later. Now the last numbers this device saw show at once (the two
+// "My …" ones only for the same nickname); a fresh number that differs
+// counts over from the old one with the accent pulse, one that is the same
+// changes nothing, and the very first number ever (nothing remembered)
+// fades in over the '—'.
+const STATS_NUMS_KEY = STORAGE_PREFIX + '-stats-nums';
+const STATS_MY_TILES = new Set(['sfpMyMessages', 'sfpMyQuizzes']);
+let _statsNumsSaved = null;
+function _statsNums() {
+  if (!_statsNumsSaved) {
+    try { _statsNumsSaved = JSON.parse(localStorage.getItem(STATS_NUMS_KEY) || '{}') || {}; } catch (e) { _statsNumsSaved = {}; }
+  }
+  return _statsNumsSaved;
+}
+function _statsNumOwner(id) {
+  return STATS_MY_TILES.has(id) ? ((typeof getForumNickname === 'function' && getForumNickname()) || '') : '*';
+}
+function _statsNumRemembered(id) {
+  const e = _statsNums()[id];
+  return e && e.owner === _statsNumOwner(id) && Number.isFinite(e.v) ? e.v : null;
+}
+function _statsNumRemember(id, v) {
+  const all = _statsNums();
+  if (v === null) delete all[id]; else all[id] = { v, owner: _statsNumOwner(id) };
+  try { localStorage.setItem(STATS_NUMS_KEY, JSON.stringify(all)); } catch (e) { /* not remembered */ }
+}
+function _statsNumText(v) { return v === null ? '—' : v.toLocaleString('en-US'); }
+function _statsNoMotion() {
+  return document.documentElement.classList.contains('settings-reduce-motion') ||
+    (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+function _replayClass(el, cls) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
 
-  // `value` is null/undefined when there's genuinely no data yet — the
-  // panel just opened and pollStatsPanel() hasn't resolved, or a poll is
-  // still in flight — as distinct from a real, confirmed count of zero.
-  // Rendered as a dash in every digit slot (matching the "—" placeholder
-  // already used for sfpNickname/sfpJoinedAt/sfpMyMessages/sfpMyQuizzes)
-  // instead of leaving the dial blank until the first successful poll.
-  const isPlaceholder = value === null || value === undefined;
-  const n = Math.max(0, Math.floor(Number(value) || 0));
-  const digitCount = isPlaceholder ? 4 : Math.max(4, String(n).length);
-  const padded = isPlaceholder ? '-'.repeat(digitCount) : String(n).padStart(digitCount, '0');
-  // Distinct sentinel so the very first real value (including a genuine
-  // "0000") still counts as a change from the placeholder and triggers
-  // the pulse/lever-press below.
-  const datasetValue = isPlaceholder ? `placeholder-${digitCount}` : padded;
-
-  if (svg.dataset.built !== String(digitCount)) {
-    const cx = 75;
-    const winX = 25, winY = 63, winW = 100, winH = 40;
-    const slotW = winW / digitCount;
-
-    let dividers = '';
-    for (let i = 1; i < digitCount; i++) {
-      const x = (winX + slotW * i).toFixed(1);
-      dividers += `<line x1="${x}" y1="${winY + 3}" x2="${x}" y2="${winY + winH - 3}" class="sfp-tally-divider" />`;
-    }
-
-    let tspans = '';
-    for (let i = 0; i < digitCount; i++) {
-      const x = (winX + slotW * i + slotW / 2).toFixed(1);
-      tspans += `<tspan x="${x}">${padded[i]}</tspan>`;
-    }
-
-    svg.innerHTML = `
-      <!-- lanyard ring -->
-      <circle cx="${cx}" cy="12" r="6" class="sfp-tally-ring" />
-      <line x1="${cx}" y1="18" x2="${cx}" y2="26" class="sfp-tally-bracket" />
-      <!-- thumb lever -->
-      <g class="sfp-tally-lever-group">
-        <line x1="${cx - 13}" y1="38" x2="${cx - 13}" y2="26" class="sfp-tally-bracket" />
-        <line x1="${cx + 13}" y1="38" x2="${cx + 13}" y2="26" class="sfp-tally-bracket" />
-        <ellipse cx="${cx}" cy="26" rx="17" ry="8" class="sfp-tally-lever" />
-      </g>
-      <!-- body -->
-      <rect x="12" y="38" width="126" height="102" rx="20" class="sfp-tally-body" />
-      <rect x="12" y="38" width="126" height="40" rx="20" class="sfp-tally-shine" />
-      <!-- reset wheel on the side -->
-      <circle cx="128" cy="95" r="8" class="sfp-tally-wheel" />
-      <!-- grip lines near the base -->
-      <line x1="30" y1="122" x2="120" y2="122" class="sfp-tally-grip" />
-      <line x1="30" y1="128" x2="120" y2="128" class="sfp-tally-grip" />
-      <line x1="30" y1="134" x2="120" y2="134" class="sfp-tally-grip" />
-      <!-- digit window -->
-      <rect x="${winX}" y="${winY}" width="${winW}" height="${winH}" rx="4" class="sfp-tally-window" />
-      ${dividers}
-      <text x="0" y="${winY + winH / 2 + 6}" text-anchor="middle" class="sfp-tally-count">${tspans}</text>
-    `;
-    svg.dataset.built = String(digitCount);
-    svg.dataset.value = datasetValue;
+// value: a number, or null for "not known yet" (opening the screen), which
+// shows the remembered number if there is one.
+function renderTallyDial(id, value) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (value === null || value === undefined) {
+    cancelAnimationFrame(el._countFrame);
+    const kept = _statsNumRemembered(id);
+    el.textContent = _statsNumText(kept);
+    if (kept === null) delete el.dataset.n; else el.dataset.n = String(kept);
     return;
   }
-
-  const countText = svg.querySelector('.sfp-tally-count');
-  if (countText && svg.dataset.value !== datasetValue) {
-    svg.dataset.value = datasetValue;
-    Array.from(countText.children).forEach((tspan, i) => { tspan.textContent = padded[i]; });
-
-    countText.classList.remove('sfp-tally-count-pulse');
-    void countText.getBBox(); // reflow so the pulse can replay on back-to-back changes
-    countText.classList.add('sfp-tally-count-pulse');
-
-    const lever = svg.querySelector('.sfp-tally-lever-group');
-    if (lever) {
-      lever.classList.remove('sfp-tally-lever-press');
-      void lever.getBBox();
-      lever.classList.add('sfp-tally-lever-press');
-    }
+  const to = Math.max(0, Math.floor(Number(value) || 0));
+  const from = el.dataset.n !== undefined ? Number(el.dataset.n) : null;
+  el.dataset.n = String(to);
+  _statsNumRemember(id, to);
+  if (from === to) { el.textContent = _statsNumText(to); return; }
+  cancelAnimationFrame(el._countFrame);
+  if (_statsNoMotion()) { el.textContent = _statsNumText(to); return; }
+  if (from === null) {
+    // First number ever: '—' fades into it.
+    el.textContent = _statsNumText(to);
+    _replayClass(el, 'rd-num-in');
+    return;
   }
+  // Counts over from the old number (ease-out, longer for bigger jumps but
+  // never past 0.9 s), with the accent pulse.
+  _replayClass(el, 'rd-num-pulse');
+  const dur = Math.min(900, 350 + 120 * Math.log10(1 + Math.abs(to - from)));
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.max(0, Math.min(1, (now - t0) / dur)); // a frame's time can predate t0
+    const e = 1 - Math.pow(1 - k, 3);
+    el.textContent = _statsNumText(Math.round(from + (to - from) * e));
+    if (k < 1) el._countFrame = requestAnimationFrame(step);
+  };
+  el._countFrame = requestAnimationFrame(step);
 }
 
 // ── Redraw chart / re-flow problems overview on resize ──────────────────────
@@ -1907,4 +1913,17 @@ window.addEventListener('resize', () => {
 
 window.addEventListener('DOMContentLoaded', () => {
   initChartTooltip();
+  // Only for a theme switch: other classes on <body> come and go often.
+  // (light/dark, or a design theme on <html>).
+  const look = () => document.body.classList.contains('light') + '|' + document.documentElement.getAttribute('data-rd-theme');
+  let was = look();
+  const onLook = () => {
+    const now = look();
+    if (now === was) return;
+    was = now;
+    const st = document.getElementById('statsScreen');
+    if (st && st.classList.contains('visible')) renderStats();
+  };
+  new MutationObserver(onLook).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(onLook).observe(document.documentElement, { attributes: true, attributeFilter: ['data-rd-theme'] });
 });

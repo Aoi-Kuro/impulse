@@ -203,9 +203,68 @@ function initMathCache() {
 // responsible for actually injecting css somewhere before/as the html is
 // shown (see injectRestoredStyles below).
 function getCachedMathHTML(problemId, sourceText) {
+  const hash = _mathCacheHash(sourceText);
+  // Built at deploy (loadPrebuiltMath below) comes first: it was typeset
+  // with every font in place, and checked.
+  const built = _mathPrebuilt.get(problemId);
+  if (built && built.hash === hash) return built;
   const entry = _mathCacheMap.get(problemId);
   if (!entry) return null;
-  return entry.hash === _mathCacheHash(sourceText) ? entry : null;
+  return entry.hash === hash ? entry : null;
+}
+
+// ── Maths built at deploy ──
+// minify.py runs tools/math/prebuild.mjs: headless Edge opens each set's
+// Entire set through this same pipeline, waits for STIX Two to load, and
+// writes what this cache stored as course/math/q<N>.json. Starting an
+// Entire set fetches its file(s) first, so even a first visit on a new
+// device shows typeset maths without MathJax running.
+//
+// Nothing doubtful is used; MathJax typesets it in place instead, as
+// before: a file from another cache schema or MathJax version, an entry
+// with a MathJax error (broken LaTeX), an entry whose glyphs have no CSS,
+// and (in getCachedMathHTML) a problem whose text changed since the build.
+// A slow or missing file only waits so long, then the set opens anyway.
+const _mathPrebuilt = new Map();
+const _mathPrebuiltLoaded = new Map();   // quiz number -> promise
+const MATH_PREBUILT_WAIT_MS = 2500;
+// The build itself typesets everything afresh: tools/math/prebuild.mjs sets
+// window.__noPrebuiltMath before any page script runs (?noprebuiltmath works
+// too, read now, since the page later tidies its address).
+const _mathPrebuiltOff = !!window.__noPrebuiltMath || /[?&]noprebuiltmath(&|=|$)/.test(location.search);
+
+function _prebuiltEntryOk(e) {
+  if (!e || typeof e.hash !== 'string' || typeof e.html !== 'string' || typeof e.css !== 'string') return false;
+  // A problem with no maths at all: plain text, no TeX delimiter anywhere
+  // (anything that looks like unrendered TeX goes to MathJax instead).
+  if (e.plain === true) return !/mjx-|\$|\\\(|\\\[/.test(e.html);
+  if (!e.html.includes('mjx-container')) return false;
+  if (/<mjx-merror|data-mjx-error|mjx-error/i.test(e.html)) return false;
+  if (/mjx-c[0-9A-Fa-f]/.test(e.html) && !e.css.trim()) return false;
+  return true;
+}
+
+function _loadPrebuiltSet(quizNum) {
+  if (_mathPrebuiltLoaded.has(quizNum)) return _mathPrebuiltLoaded.get(quizNum);
+  const job = fetch(`course/math/q${quizNum}.json`, { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((file) => {
+      if (!file || file.schema !== MATH_CACHE_SCHEMA || !file.entries) return;
+      const mj = window.MathJax && MathJax.version;
+      if (!mj || file.mathjax !== mj) return;
+      for (const [key, e] of Object.entries(file.entries)) if (_prebuiltEntryOk(e)) _mathPrebuilt.set(key, e);
+    })
+    .catch(() => { _mathPrebuiltLoaded.delete(quizNum); });   // try again next time
+  _mathPrebuiltLoaded.set(quizNum, job);
+  return job;
+}
+
+// Resolves once the given sets' files are in (or have failed, or the wait
+// ran out).
+function loadPrebuiltMath(quizNums) {
+  if (_mathPrebuiltOff) return Promise.resolve();
+  const jobs = Promise.all([...new Set(quizNums)].map(_loadPrebuiltSet));
+  return Promise.race([jobs, new Promise((res) => setTimeout(res, MATH_PREBUILT_WAIT_MS))]);
 }
 
 function mathCacheHashOf(sourceText) {
@@ -386,7 +445,10 @@ function extractCssForHtml(html) {
 // same CSS parser as above) rather than by selector, since several
 // cards sharing a glyph will have stored the identical rule text
 // verbatim — no need to reason about selector forms again here.
-function injectRestoredStyles(cssSnippets) {
+// targetId: the <style> to fill. Each user keeps its own (Solve-All the
+// default one, the Forum 'mjx-cache-forum-styles'), so one filling never
+// wipes the rules the other's restored cards still need.
+function injectRestoredStyles(cssSnippets, targetId = 'mjx-cache-preload-styles') {
   const combined = cssSnippets.filter(Boolean).join('\n');
   const parts = [];
   if (combined) {
@@ -409,10 +471,10 @@ function injectRestoredStyles(cssSnippets) {
       el.remove();
     }
   }
-  let target = document.getElementById('mjx-cache-preload-styles');
+  let target = document.getElementById(targetId);
   if (!target) {
     target = document.createElement('style');
-    target.id = 'mjx-cache-preload-styles';
+    target.id = targetId;
     document.head.appendChild(target);
   }
   target.textContent = parts.join('\n');

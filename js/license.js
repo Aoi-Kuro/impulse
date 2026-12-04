@@ -20,6 +20,12 @@ const LICENSE_TEXTS = {
     file: 'LICENSE',
     online: 'https://www.gnu.org/licenses/agpl-3.0.html',
   },
+  // The answer engine's own license (the "Answer engine" card).
+  mit: {
+    label: 'MIT',
+    file: 'vendor/pt-answer/LICENSE',
+    online: 'https://opensource.org/license/mit',
+  },
 };
 
 let licenseActiveTab = 'agpl';
@@ -51,6 +57,7 @@ function openLicenseScreen() {
     renderLicenseTabs();
     renderLicenseText();
     renderLicenseSolutionAuthors();
+    if (window.__markLicenseToc) window.__markLicenseToc();
   }, 280);
 }
 
@@ -142,7 +149,7 @@ async function renderLicenseSolutionAuthors() {
         }
         const q = document.createElement('td');
         q.className = 'license-author-quiz';
-        q.textContent = `Q${quizNum}`;
+        q.textContent = `#${quizNum}`;
         const nums = document.createElement('td');
         nums.className = 'license-author-problems';
         nums.textContent = formatProblemNumberRuns(a.quizzes.get(quizNum));
@@ -193,10 +200,38 @@ function renderLicenseTabs() {
   const ids = Object.keys(LICENSE_TEXTS);
   nav.hidden = ids.length < 2;
   nav.innerHTML = ids.map((id) => `
-    <button type="button" class="settings-tab-btn${id === licenseActiveTab ? ' active' : ''}"
+    <button type="button" role="tab" class="lic-tab" aria-selected="${id === licenseActiveTab}"
             onclick="switchLicenseTab('${id}')">${LICENSE_TEXTS[id].label}</button>
   `).join('');
 }
+
+// ── On this page ──
+// A link scrolls its card under the top bar; the card in view is marked.
+function scrollToLicenseSection(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  return false;
+}
+(function () {
+  const links = () => [...document.querySelectorAll('.lic-toc a')];
+  function mark() {
+    const screen = document.getElementById('licenseScreen');
+    if (!screen || !screen.classList.contains('visible')) return;
+    const line = (parseFloat(getComputedStyle(document.body).getPropertyValue('--top-bar-h')) || 56) + 40;
+    let current = null;
+    links().forEach((a) => {
+      const el = document.getElementById(a.getAttribute('href').slice(1));
+      if (el && el.getBoundingClientRect().top <= line) current = a;
+    });
+    if (!current) current = links()[0];
+    // Scrolled to the end: the last cards can't reach the line, so the last one.
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) current = links()[links().length - 1];
+    links().forEach((a) => a.classList.toggle('on', a === current));
+  }
+  window.addEventListener('scroll', () => requestAnimationFrame(mark), { passive: true });
+  document.addEventListener('DOMContentLoaded', mark);
+  window.__markLicenseToc = mark;
+})();
 
 async function renderLicenseText() {
   const id = licenseActiveTab;
