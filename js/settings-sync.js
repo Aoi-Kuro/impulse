@@ -134,7 +134,10 @@ const SETTINGS_SYNC_CODES = (() => {
   codes['theme.color'] = {
     get: () => getColorTheme(),
     def: DEFAULT_COLOR_THEME,
-    valid: v => v === 'custom' || THEMES.some(t => t.id === v),
+    // The redesign's design themes (window.RD_THEMES, index.html's <head>);
+    // the old presets only where those don't exist (offline.html).
+    valid: v => (window.RD_THEMES ? window.RD_THEMES.some(t => t.id === v)
+      : v === 'custom' || THEMES.some(t => t.id === v)),
     write: v => localStorage.setItem(THEME_KEY, v),
     apply: () => applyColorTheme(getColorTheme(), false),
   };

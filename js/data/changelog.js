@@ -39,6 +39,7 @@ const DEPLOY_MESSAGE = '';
 // minors; fixes and small touches are patches, merged where they came
 // together. Until then the site counted up to 15.0.0.
 const CHANGELOG = [
+  { version: "9.0.1", note: "Your colour theme syncs across devices again; even spacing in Stats.", scope: 0 },
   { version: "9.0.0", note: "A new design for every screen, six themes with light and dark versions each, smoother motion throughout, and Entire set opens with its math already typeset.", scope: 0 },
   { version: "9.0.0", note: "New Look!", scope: 0 },
   { version: "8.0.1", note: "New address, impulsus.pages.dev; the model retrained on the whole term; common mistakes refreshed.", scope: 1 },

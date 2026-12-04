@@ -3308,6 +3308,9 @@ body.light { --rd-pop: #ffffff; --rd-none: #ececf0; --rd-on-mark: #ffffff; }
   flex-direction: column;
   gap: 16px;
 }
+/* A section with nothing to show (no ML map on a course without a model)
+   leaves its wrapper empty: hidden, so it doesn't add a second gap. */
+#statsScreen .stats-wrap > div:empty { display: none; }
 #statsScreen .stats-title-row { gap: 14px; }
 #statsScreen .stats-title-row .rd-back { width: 34px; height: 34px; }
 #statsScreen .stats-title-row .rd-back svg { width: 18px; height: 18px; }
