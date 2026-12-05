@@ -17,6 +17,8 @@
 // <nickname-rules>
 const NICKNAME_RE = /^[\p{L}\p{N}._-]{2,40}$/u;
 const RESERVED_NICKNAMES_LOWER = new Set(['gemini']);
+// Latin script only for Cyrillic: names like "Zhanelya", not "Жанеля".
+const CYRILLIC_NICKNAME_RE = /[\u0400-\u04FF]/;
 
 function normalizeNickname(raw = '') {
   return typeof raw === 'string' ? raw.normalize('NFC').trim() : '';
@@ -27,7 +29,7 @@ function nicknameKey(name = '') {
 }
 
 function nicknameProblem(name = '') {
-  if (!NICKNAME_RE.test(name)) return 'invalid_nickname';
+  if (!NICKNAME_RE.test(name) || CYRILLIC_NICKNAME_RE.test(name)) return 'invalid_nickname';
   if (RESERVED_NICKNAMES_LOWER.has(name.toLowerCase())) return 'flagged_nickname';
   return null;
 }

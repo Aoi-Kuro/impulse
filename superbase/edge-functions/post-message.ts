@@ -298,6 +298,13 @@ const MIN_SECONDS_BETWEEN_POSTS = 8;
 const GEMINI_MODEL_PRIMARY = "gemini-3.6-flash";
 const GEMINI_MODEL_FALLBACK = "gemini-3.5-flash-lite";
 const GEMINI_MENTION_RE = /(?:^|\s)@gemini\b/i;
+// Any Cyrillic letter (Russian, Kazakh): Gemini stays out (runGeminiReply).
+// @mentions are removed first, so a Cyrillic nickname like @парень in an
+// English message doesn't count.
+const CYRILLIC_RE = /[Ѐ-ӿ]/;
+function hasCyrillicText(body: string): boolean {
+  return CYRILLIC_RE.test(body.replace(/@[\p{L}\p{N}._-]+/gu, ""));
+}
 const GEMINI_BOT_NAME = "Gemini";
 // Fixed sentinel device_id for the bot's own inserts — any valid-looking UUID
 // works, it just needs to stay constant so the bot always gets the same
@@ -1466,6 +1473,16 @@ async function runGeminiReply(
   forceTrigger: boolean,
   repliedTo: { author_name: string; body: string } | null
 ) {
+  // Gemini never answers Russian (or any Cyrillic) text, even when tagged or
+  // replied to. A tagged message already shows a thinking row, so "declined"
+  // folds it.
+  if (hasCyrillicText(humanMsg.body)) {
+    await gLog(admin, humanMsg.id, "skipped_cyrillic");
+    if (forceTrigger || GEMINI_MENTION_RE.test(humanMsg.body)) {
+      await announceGeminiDone(admin, humanMsg.id, "declined");
+    }
+    return;
+  }
   let unprompted: StepIn = null;
   if (!forceTrigger && !GEMINI_MENTION_RE.test(humanMsg.body)) {
     let stepIn: StepIn = null;

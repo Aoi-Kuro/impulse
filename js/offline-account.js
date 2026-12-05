@@ -135,7 +135,7 @@ function _randomPin() {
 // The words for a name the rules or the list turned down, shared by the
 // offline sign-up (js/forum.js) and the rename window below.
 function nicknameProblemText(problem, name) {
-  if (problem === 'invalid_nickname') return 'Names need 2 to 40 letters, numbers, or . _ - (no spaces).';
+  if (problem === 'invalid_nickname') return 'Names need 2 to 40 Latin letters, numbers, or . _ - (no spaces).';
   if (problem === 'flagged_nickname') return "That name isn't allowed. Try something else.";
   if (problem === 'taken_offline') return `"${name}" is already taken. Pick another name, or if it's yours, wait until the database is back and log in.`;
   if (problem === 'taken') return `"${name}" is already taken. Pick another name.`;

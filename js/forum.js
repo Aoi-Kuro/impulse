@@ -1957,8 +1957,8 @@ async function submitForumMessage(opts = {}) {
     statusEl.classList.add('forum-composer-status-error');
     return;
   }
-  if (!claimedNickname && !/^[\p{L}\p{N}._-]+$/u.test(name)) {
-    statusEl.textContent = 'Name can only use letters, numbers, dots, underscores, or hyphens (no spaces).';
+  if (!claimedNickname && (!/^[\p{L}\p{N}._-]+$/u.test(name) || /[Ѐ-ӿ]/.test(name))) {
+    statusEl.textContent = 'Name can only use Latin letters, numbers, dots, underscores, or hyphens (no spaces).';
     statusEl.classList.add('forum-composer-status-error');
     return;
   }
@@ -2457,7 +2457,7 @@ async function submitForumClaimModal() {
       statusEl.textContent = 'Too many wrong attempts — try again in a bit.';
       statusEl.classList.add('forum-composer-status-error');
     } else if (data && data.error === 'invalid_nickname') {
-      statusEl.textContent = 'Names can only use letters, numbers, and . _ - (no spaces).';
+      statusEl.textContent = 'Names can only use Latin letters, numbers, and . _ - (no spaces).';
       statusEl.classList.add('forum-composer-status-error');
     } else if (data && data.error === 'flagged_nickname') {
       statusEl.textContent = "That name isn't allowed — try something else.";
@@ -2589,7 +2589,7 @@ async function submitForumChangeNickname() {
       statusEl.textContent = 'Too many attempts — try again in a bit.';
       statusEl.classList.add('forum-composer-status-error');
     } else if (data && data.error === 'invalid_nickname') {
-      statusEl.textContent = 'Nicknames can only use letters, numbers, and . _ - (no spaces).';
+      statusEl.textContent = 'Nicknames can only use Latin letters, numbers, and . _ - (no spaces).';
       statusEl.classList.add('forum-composer-status-error');
     } else if (data && data.error === 'flagged_nickname') {
       statusEl.textContent = "That nickname isn't allowed — try something else.";
