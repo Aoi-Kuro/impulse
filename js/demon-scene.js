@@ -25,6 +25,10 @@
   const landing = document.getElementById('landingScreen');
 
   let W = 0, H = 0, frame = 0, last = 0, shown = false;
+  // While Home rests (js/home-rest.js) the gas and the demon slow to a stop
+  // over about 1.5 s, and speed back up when it wakes: pace eases toward its
+  // target, and the drawing stops once it reaches 0.
+  let pace = 1, paceTarget = 1;
   let parts = [], door = 0, eyeX = 0, colors = {};
 
   const N = 26, R = 3.8;
@@ -34,14 +38,16 @@
     return getComputedStyle(document.body).getPropertyValue(name).trim() || fallback;
   }
 
-  // Room beside the clock: from the seconds' right edge to the page's, and
-  // from the date's top down to the greeting.
+  // Room beside the clock: from its last digit (the seconds', when shown)
+  // to the page's right edge, and from the date's top down to the greeting.
   function fit() {
-    const sec = view.querySelector('#homeSec') || view.querySelector('.home-clock');
+    const time = view.querySelector('#homeTime') || view.querySelector('.home-clock');
+    const sec = view.querySelector('#homeSec');
     const greet = view.querySelector('.home-greeting');
-    if (!sec || !greet) return false;
+    if (!time || !greet) return false;
     const v = view.getBoundingClientRect();
-    const room = v.right - sec.getBoundingClientRect().right - 60;
+    const right = Math.max(time.getBoundingClientRect().right, sec ? sec.getBoundingClientRect().right : 0);
+    const room = v.right - right - 60;
     const height = greet.getBoundingClientRect().top - v.top - 12;
     if (room < 260 || height < 96) return false;
     W = Math.min(440, room); H = Math.min(170, height);
@@ -175,9 +181,11 @@
     if (!shown) return;
     const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
     last = t;
-    if (homeOn() && !still.matches) step(dt);
+    pace += (paceTarget - pace) * Math.min(1, dt * 2.2);
+    if (Math.abs(paceTarget - pace) < 0.01) pace = paceTarget;
+    if (homeOn() && !still.matches && pace > 0) step(dt * pace);
     draw();
-    if (!still.matches && homeOn()) frame = requestAnimationFrame(loop);
+    if (!still.matches && homeOn() && (pace > 0 || paceTarget > 0)) frame = requestAnimationFrame(loop);
     else last = 0;
   }
 
@@ -195,12 +203,14 @@
     if (!frame) frame = requestAnimationFrame(loop);
   }
 
+  // He keeps moving while he fades out (css/redesign.css, .6 s), then stops.
+  let stopTimer = 0;
   function hide() {
     if (!shown) return;
     shown = false;
     box.classList.remove('on');
-    cancelAnimationFrame(frame);
-    frame = 0;
+    clearTimeout(stopTimer);
+    stopTimer = setTimeout(() => { if (!shown) { cancelAnimationFrame(frame); frame = 0; } }, 650);
   }
 
   // Coming back to the tab (or to Home) picks the motion up again.
@@ -208,6 +218,12 @@
   new MutationObserver(() => { if (shown && !frame) frame = requestAnimationFrame(loop); })
     .observe(landing, { attributes: true, attributeFilter: ['class', 'data-view'] });
   window.addEventListener('resize', () => { if (shown && !fit()) hide(); });
+  if (window.homeRest) {
+    window.homeRest.on((resting) => {
+      paceTarget = resting ? 0 : 1;
+      if (shown && !frame) frame = requestAnimationFrame(loop);
+    });
+  }
 
   window.demonScene = { show, hide };
 })();

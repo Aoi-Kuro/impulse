@@ -53,6 +53,11 @@
     const n = new Date();
     return n.getMonth() + 1 === month && n.getDate() === day;
   }
+  // The first Sunday of a month (Dombra Day, Teachers' Day).
+  function isFirstSunday (month) {
+    const n = new Date();
+    return n.getMonth() + 1 === month && n.getDay() === 0 && n.getDate() <= 7;
+  }
   function isDateRange (month, dayStart, dayEnd) {
     const n = new Date();
     return n.getMonth() + 1 === month && n.getDate() >= dayStart && n.getDate() <= dayEnd;
@@ -88,6 +93,7 @@
     // ── Kazakhstan / general holidays ──────────────────────────────
     NY:          () => isDateRange(1, 1, 2),   // New Year
     XMAS:        () => isDate(1, 7),           // Orthodox Christmas
+    XMASDEC:     () => isDate(12, 25),         // Christmas (25 December)
     WD:          () => isDate(3, 8),           // International Women's Day
     NAURYZ:      () => isDateRange(3, 21, 23), // Nauryz
     UNITY:       () => isDate(5, 1),           // Kazakhstan People's Unity Day
@@ -96,6 +102,14 @@
     ASTANADAY:   () => isDate(7, 6),           // Astana Day
     REPUBLICDAY: () => isDate(10, 25),         // Republic Day
     INDEPDAY:    () => isDate(12, 16),         // Independence Day
+    // Added with the holiday drawings (js/holiday-art.js), 2026-12-06.
+    GRATITUDE:   () => isDate(3, 1),           // Day of Gratitude
+    CONSTITUTION: () => isDate(3, 15),         // Constitution Day (15 March since the 2026 referendum)
+    KURBAN:      () => !!window.holidayArt && window.holidayArt.kurbanDay(new Date()) === 0, // Kurban Ait (moves; dates in js/holiday-art.js)
+    NUBDAY:      () => isDate(6, 28),          // Nazarbayev University's birthday
+    DOMBRA:      () => isFirstSunday(7),       // Dombra Day
+    KNOWLEDGE:   () => isDate(9, 1),           // Knowledge Day
+    TEACHERS:    () => isFirstSunday(10),      // Teachers' Day
 
     // ── Science / history anniversaries ────────────────────────────
     MAC84:          () => isDate(1, 24),  // First Macintosh, 1984
@@ -145,6 +159,15 @@
     LORENTZ:        () => isDate(7, 18),  // Lorentz's birthday, 1853
     HENRY:          () => isDate(12, 17), // Joseph Henry's birthday, 1797
   };
+
+  // Settings > Display > Misc > "Only standard splashes" (plainSplashesOnly,
+  // html.settings-plain-splashes): only the greeting lines after "Good
+  // morning." and the like (WELCOME_BACK_SPLASHES, FIRST_VISIT_SPLASHES), see
+  // showNewSplash; none of course/splashes.json and no demon. The deploy
+  // message still shows once.
+  function plainOnly () {
+    return document.documentElement.classList.contains('settings-plain-splashes');
+  }
 
   function eligible () {
     return splashes.filter(([, cond]) => !cond || (COND_ACTIVE[cond] && COND_ACTIVE[cond]()));
@@ -286,22 +309,29 @@
   }
 
   /* ── {pct} / {p} / {count} placeholders ───────────────────────────
-     The odds splash states its own real chance: the demon roll (below)
-     takes DEMON_CHANCE of draws, the rest are a uniform pick from the
-     pool eligible right now, so one splash's chance is
-     (1 - DEMON_CHANCE) / pool size. {pct} is that in percent, {p} an
-     upper bound rounded up to 3 decimals. {count} is every splash there
-     is, time- and date-specific ones included, plus the demon's lines
-     and minute events. Filled
-     in on the way out, so the no-repeat window still keys on the raw
-     text. */
-  function fillPlaceholders (text, poolSize) {
+     The odds splash states the real chance of the draw that picked it:
+     the demon roll (below) takes DEMON_CHANCE of draws, and the rest
+     are a uniform pick among the candidates of that moment, which are
+     the lines eligible right now (no holiday or anniversary line on
+     another day, no line for another time of day) minus the ones in
+     the no-repeat window (a holiday line already shown today included).
+     So its chance is (1 - DEMON_CHANCE) / candidates. {pct} is that in
+     percent, {p} an upper bound rounded up to 3 decimals. {count} is
+     every line the main screen can ever show: course/splashes.json, the
+     first-visit and welcome-back greetings, and the demon's lines and
+     minute events. Filled in on the way out, so the no-repeat window
+     still keys on the raw text. */
+  function splashCount () {
+    const welcome = Object.values(WELCOME_BACK_SPLASHES).reduce((n, list) => n + list.length, 0);
+    return splashes.length + FIRST_VISIT_SPLASHES.length + welcome + DEMON_SPLASHES.length + DEMON_EVENTS.length;
+  }
+  function fillPlaceholders (text, candidates) {
     if (text.indexOf('{') === -1) return text;
-    const p = (1 - DEMON_CHANCE) / poolSize;
+    const p = (1 - DEMON_CHANCE) / candidates;
     return text
       .replace('{pct}', (p * 100).toFixed(2))
       .replace('{p}', String(Math.ceil(p * 1000) / 1000))
-      .replace('{count}', String(splashes.length + DEMON_SPLASHES.length + DEMON_EVENTS.length));
+      .replace('{count}', String(splashCount()));
   }
 
   function pick () {
@@ -310,19 +340,21 @@
                                  // .filter() against a null splashes either way.
     const pool = eligible();
     if (!pool.length) return null;
-    return fillPlaceholders(pickRaw(pool), pool.length);
+    const { text, candidates } = pickRaw(pool);
+    return fillPlaceholders(text, candidates);
   }
 
+  // The chosen line and how many it was chosen from.
   function pickRaw (pool) {
     // A due holiday/anniversary splash always wins the first draw of
     // the day it's active, regardless of the no-repeat window below.
     const mandatoryChoice = pickDueMandatory(pool);
     if (mandatoryChoice) {
       rememberShown(mandatoryChoice);
-      return mandatoryChoice;
+      return { text: mandatoryChoice, candidates: 1 };
     }
 
-    if (pool.length === 1) return pool[0][0];
+    if (pool.length === 1) return { text: pool[0][0], candidates: 1 };
 
     const seen = loadSeen();
     let candidates = pool.filter(([text]) => !seen.includes(text));
@@ -330,7 +362,7 @@
 
     const choice = candidates[(Math.random() * candidates.length) | 0][0];
     rememberShown(choice);
-    return choice;
+    return { text: choice, candidates: candidates.length };
   }
 
   /* ── Easter egg: "Maxwell's Demon" (~1-in-100) ──────────────────────
@@ -440,7 +472,7 @@
   // The event whose minute it is now, if this browser hasn't had it this
   // year and someone can actually see the main screen.
   function dueDemonEvent () {
-    if (document.hidden || splashesHidden()) return null;
+    if (document.hidden || splashesHidden() || plainOnly()) return null;
     const landing = document.getElementById('landingScreen');
     if (landing && landing.classList.contains('hidden')) return null;
     const now = new Date();
@@ -644,8 +676,9 @@
       // for first-time visitors anyway).
       text = pickFresh(FIRST_VISIT_SPLASHES);
       greetingLine = true;
-    } else if (welcomeBack) {
-      // Back after a while: the time of day's line first; the deploy
+    } else if (welcomeBack || (plainOnly() && !text && !pendingDeployText)) {
+      // Back after a while (or, with "Only standard splashes", every time):
+      // the time of day's line first; the deploy
       // message, if any, waits for the next one.
       if (text) pendingDeployText = text;
       text = pickFresh(WELCOME_BACK_SPLASHES[dayPart()]);
@@ -655,7 +688,7 @@
       text = text || pendingDeployText;
       pendingDeployText = '';
       held = true;
-    } else if (!splashesHidden() && Math.random() < DEMON_CHANCE) {
+    } else if (!splashesHidden() && !plainOnly() && Math.random() < DEMON_CHANCE) {
       text = DEMON_SPLASHES[(Math.random() * DEMON_SPLASHES.length) | 0];
       enterDemonMode();
     } else {

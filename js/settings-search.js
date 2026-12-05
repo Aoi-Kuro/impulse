@@ -36,6 +36,11 @@ const SETTINGS_SEARCH_KEYWORDS = {
 
   // ── Display · Light or dark, and splashes (Extra)
   showSplashes: 'splash, splashes, splash text, yellow text, minecraft, funny text, jokes, tagline, slogan, quote, rotating text, bouncing text, floating text, badge, title text, distracting text, hide splash, remove splash',
+  newYearAllDecember: 'new year, december, christmas tree, tree, holiday season, winter, early, whole december, all december, festive',
+  hideHolidayArt: 'holiday, holidays, illustration, drawing, picture, art, beside the clock, hide holiday, remove holiday, no pictures, clean main page, distracting',
+  plainSplashesOnly: 'splash, splashes, standard, plain, holiday lines, anniversary, birthday, demon, maxwell, easter egg, special lines, non-standard, only normal',
+  hideClockSeconds: 'clock, seconds, time, hide seconds, remove seconds, hours and minutes, ticking, main page clock',
+  hideReligiousArt: 'religious, religion, christmas, orthodox, kurban, kurban ait, eid, holiday, holidays, holiday picture, holiday illustration, drawing beside the clock, illustration, picture, faith, secular, hide religious',
   themeMode: 'dark mode, light mode, night mode, day mode, daylight, sun, moon, brightness, black background, white background, dark theme, light theme, toggle, switch, eye strain, system theme, device theme, auto dark mode, automatic dark mode, os theme, phone settings, computer settings, follow system, match system, dark mode automatically, light mode automatically, night automatically, sunset, schedule, auto light, auto dark',
 
   // ── Display · Animations and figures

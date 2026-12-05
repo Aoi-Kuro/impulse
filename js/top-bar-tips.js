@@ -39,9 +39,9 @@
    --bg/--surface flip; that's the single source of truth this file
    reacts to, rather than polling body's class list.
 
-   Every TRIGGER_INTERVAL_MS a new tip attempts to show (current value is
-   short for debugging — will become a configurable/toggleable interval
-   in Settings, see the second built-in tip). Once up, a tip stays for
+   Every TRIGGER_INTERVAL_MS a new tip attempts to show (20 minutes; it
+   was 20 s while building this, then 30 h, which in practice meant
+   never). Settings > Display can hide tips altogether. Once up, a tip stays for
    VISIBLE_MS and is then faded out — except if the bar drops back out of
    its --surface state, or the active screen becomes ineligible (Manual/
    Settings open, or its width reference collapses), in which case it
@@ -58,7 +58,7 @@
 (function () {
   'use strict';
 
-  const TRIGGER_INTERVAL_MS = 108000000; // how often a tip attempts to show — debug value
+  const TRIGGER_INTERVAL_MS = 1200000; // how often a tip attempts to show: every 20 minutes
   const VISIBLE_MS          = 15000;  // how long a shown tip stays up before auto-fading
   const HOLD_MS             = 2000;  // pause at the start of a long tip before it scrolls
   const SCROLL_SPEED_PX_S   = 55;    // marquee speed once a tip overflows its box

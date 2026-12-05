@@ -38,6 +38,17 @@ const SETTINGS_DEFAULTS = {
   display: {
     showAvatar:      true,
     showSplashes:    true,
+    // Hides the Christmas (25 Dec, 7 Jan) and Kurban Ait drawings beside the clock
+    // (js/holiday-art.js); framed as hide, so true hides.
+    hideReligiousArt: false,
+    // Misc (Settings > Display > Misc), all framed so true changes something:
+    // the New Year drawing from 1 December instead of 18 December; no
+    // holiday drawing at all; only the plain splash lines (no holiday,
+    // anniversary or demon lines, js/splash.js); no seconds on the clock.
+    newYearAllDecember: true,
+    hideHolidayArt:   false,
+    plainSplashesOnly: false,
+    hideClockSeconds: false,
     showManualBtn:   true,
     showThemeBtn:    true,
     showDaylightBtn: true,
@@ -881,6 +892,36 @@ const DISPLAY_TOGGLES = [
     desc: 'Shows the changing line after the greeting on the main page.',
   },
   {
+    key: 'newYearAllDecember',
+    section: 'misc',
+    title: 'Show the New Year illustration all December',
+    desc: 'Starts the New Year drawing beside the clock on 1 December instead of 18 December. Independence Day (16 and 17 December) and Christmas (25 and 26 December) still show their own.',
+  },
+  {
+    key: 'hideHolidayArt',
+    section: 'misc',
+    title: 'Hide holiday illustrations',
+    desc: 'Shows no drawing beside the clock on the main page, on any holiday.',
+  },
+  {
+    key: 'hideReligiousArt',
+    section: 'misc',
+    title: 'Hide Christmas and Kurban Ait illustrations',
+    desc: 'Hides the Christmas (25 December and 7 January) and Kurban Ait drawings beside the clock on the main page. The other holidays still show theirs.',
+  },
+  {
+    key: 'plainSplashesOnly',
+    section: 'misc',
+    title: 'Only standard splashes',
+    desc: 'Keeps only the short lines after the greeting, like “Good morning. Rise and shine, let’s begin.” All other splashes, holiday lines and Maxwell’s Demon are left out.',
+  },
+  {
+    key: 'hideClockSeconds',
+    section: 'misc',
+    title: 'Hide seconds on the clock',
+    desc: 'Shows only the hours and minutes on the main page.',
+  },
+  {
     key: 'showTopBarTip',
     section: 'extra',
     title: 'Show running line',
@@ -914,6 +955,7 @@ const DISPLAY_SECTIONS = [
   { id: 'appearance', title: 'Appearance' },
   { id: 'anim',  title: 'Animations and figures' },
   { id: 'extra', title: 'Extra' },
+  { id: 'misc', title: 'Misc' },
   { id: 'vision', title: 'Colour vision' },
 ];
 
@@ -1962,6 +2004,12 @@ function applyDisplaySettings() {
   }
   // Framed as "Hide …" (on = hidden), unlike the "Show …" toggles above.
   document.documentElement.classList.toggle('settings-hide-fig-anim-controls', getSetting('display', 'hideFigAnimControls') === true);
+  document.documentElement.classList.toggle('settings-hide-religious-art', getSetting('display', 'hideReligiousArt') === true);
+  // Misc: framed so true changes something.
+  document.documentElement.classList.toggle('settings-new-year-december', getSetting('display', 'newYearAllDecember') === true);
+  document.documentElement.classList.toggle('settings-hide-holiday-art', getSetting('display', 'hideHolidayArt') === true);
+  document.documentElement.classList.toggle('settings-plain-splashes', getSetting('display', 'plainSplashesOnly') === true);
+  document.documentElement.classList.toggle('settings-hide-clock-seconds', getSetting('display', 'hideClockSeconds') === true);
   applyFigureScale();
   applyReduceMotion();
   applyColorCorrection();

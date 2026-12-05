@@ -1,0 +1,69 @@
+/* New Year garland along the top bar (js/garland.js). */
+.top-garland {
+  position: fixed;
+  top: calc(var(--top-bar-h) + env(safe-area-inset-top, 0px) - 1px);
+  left: 0;
+  right: 0;
+  height: 26px;
+  z-index: 1000;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  opacity: 0;
+  transition: opacity .8s ease;
+}
+.top-garland.on { opacity: 1; }
+/* The bulbs' coloured light: behind the top bar (.top-garland-glow, z-index
+   just under the bar's backdrop, css/style.css), reaching 30 px up under it
+   so the frosted glass blurs it, and 26 px down. */
+.top-garland-glow {
+  position: fixed;
+  top: calc(var(--top-bar-h) + env(safe-area-inset-top, 0px) - 1px - 30px);
+  left: 0;
+  right: 0;
+  height: 56px;
+  z-index: 999;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  opacity: 0;
+  transition: opacity .8s ease;
+}
+.top-garland-glow.on { opacity: 1; }
+.top-garland-glow svg { display: block; }
+.top-garland svg { display: block; }
+/* Phones: under the row of links, which scrolls away with the page. */
+@media (max-width: 599px) {
+  .top-garland {
+    position: absolute;
+    top: calc(var(--top-bar-h) + 45px + env(safe-area-inset-top, 0px) - 1px);
+    z-index: 5;
+  }
+  .top-garland-glow {
+    position: absolute;
+    top: calc(var(--top-bar-h) + 45px + env(safe-area-inset-top, 0px) - 1px);
+    height: 26px;
+    z-index: 4;
+  }
+}
+html.lockdown .top-garland,
+html.lockdown .top-garland-glow { display: none; }
+
+/* On dark themes the bulbs light the space under the bar in their own
+   colours (.glow, js/garland.js), over a faint white base, so the black wire
+   shows; light themes get neither. */
+.top-garland { background: linear-gradient(to bottom, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015) 70%, rgba(255, 255, 255, 0)); }
+.top-garland.on-light { background: none; }
+.top-garland-glow.on-light { display: none; }
+.top-garland .wire { fill: none; stroke: #050505; stroke-width: 1.2; stroke-linecap: round; }
+.top-garland .cap { fill: #1c1c1c; }
+.top-garland .glass { opacity: .42; }
+:is(.top-garland, .top-garland-glow) .lit { animation: garland-blink 6s ease-in-out infinite; }
+@keyframes garland-blink {
+  0%, 100% { opacity: .12; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.top-garland, .top-garland-glow) .lit { animation: none; opacity: .85; }
+}
+html.settings-reduce-motion :is(.top-garland, .top-garland-glow) .lit { animation: none; opacity: .85; }

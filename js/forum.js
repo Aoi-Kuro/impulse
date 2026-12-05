@@ -57,6 +57,56 @@ function forumBanRemainingText(untilMs) {
   return `${s}s`;
 }
 
+// ── Composer auto-height ─────────────────────────────────────────────────────
+// The message box grows with its text, smoothly (the height transition in
+// css/forum.css), up to a cap after which it scrolls, and glides back to one
+// line when it is cleared (after Send). Every way the text changes goes
+// through here: typing via 'input', and code that sets .value (send, edit,
+// equation and @mention inserts) via a per-element value setter.
+function forumBodyMaxHeight() {
+  return Math.round(Math.min(200, window.innerHeight * 0.4));
+}
+
+function forumFitBodyInput(el, animate = true) {
+  if (!el || !el.isConnected || el.offsetParent === null) { if (el) el.style.height = ''; return; }
+  const start = el.getBoundingClientRect().height;
+  const borderY = el.offsetHeight - el.clientHeight;
+  el.style.transition = 'none';
+  el.style.height = 'auto';
+  const full = el.scrollHeight + borderY;
+  const max = forumBodyMaxHeight();
+  const target = Math.min(full, max);
+  el.style.overflowY = full > max ? 'auto' : 'hidden';
+  if (animate && Math.abs(target - start) > 0.5) {
+    el.style.height = `${start}px`;
+    void el.offsetHeight; // commit the start height so the change animates
+    el.style.transition = '';
+    el.style.height = `${target}px`;
+  } else {
+    el.style.height = `${target}px`;
+    void el.offsetHeight;
+    el.style.transition = '';
+  }
+}
+
+function forumInitBodyAutoHeight() {
+  const el = document.getElementById('forumBodyInput');
+  if (!el || el._forumAutoHeight) return;
+  el._forumAutoHeight = true;
+  const desc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+  Object.defineProperty(el, 'value', {
+    configurable: true,
+    get() { return desc.get.call(this); },
+    set(v) { desc.set.call(this, v); forumFitBodyInput(this); },
+  });
+  el.addEventListener('input', () => forumFitBodyInput(el));
+  el.addEventListener('focus', () => forumFitBodyInput(el, false));
+  window.addEventListener('resize', () => forumFitBodyInput(el, false));
+  forumFitBodyInput(el, false);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', forumInitBodyAutoHeight);
+else forumInitBodyAutoHeight();
+
 function setForumComposerDisabled(disabled) {
   const sendBtn = document.getElementById('forumSendBtn');
   const eqBtn = document.getElementById('forumEqBtn');
@@ -5364,6 +5414,7 @@ function openForumScreen() {
     landing.classList.remove('fading-out');
     forum.classList.add('visible');
     forumScreenOpen = true;
+    forumFitBodyInput(document.getElementById('forumBodyInput'), false);
     // Opened from the main-page button (as opposed to the side FAB, which
     // keeps whatever filter was last active) — always land on "All" in both
     // the SHOW filter and its problem sub-filter, regardless of what was
@@ -5487,6 +5538,7 @@ function openForumFromFab() {
     forumFabHostId = host.id;
     forum.classList.add('visible');
     forumScreenOpen = true;
+    forumFitBodyInput(document.getElementById('forumBodyInput'), false);
     if (typeof scrollScreenToTop === 'function') scrollScreenToTop();
     else window.scrollTo(0, 0);
     resetForumComposerScope();

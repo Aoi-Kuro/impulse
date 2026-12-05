@@ -188,20 +188,67 @@
   function homeShowing() {
     return !landing.classList.contains('hidden') && landing.dataset.view === 'home' && !document.hidden;
   }
+  // While Home rests (js/home-rest.js) the seconds fold away and the clock
+  // only ticks on the minute; the hours and minutes keep changing as usual.
+  // Settings > Display > Misc > "Hide seconds on the clock" hides them for
+  // good (html.settings-hide-clock-seconds, css/redesign.css): minute ticks.
+  const resting = () => !!(window.homeRest && window.homeRest.resting);
+  const secondsOff = () => document.documentElement.classList.contains('settings-hide-clock-seconds');
+  const minuteTicks = () => resting() || secondsOff();
   let tickTimer = 0;
   function tick() {
     clearTimeout(tickTimer);
     const now = new Date();
     put(dateEl, 'date', `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]}`);
     putDigits(timeEl, 'time', `${pad(now.getHours())}:${pad(now.getMinutes())}`);
-    putDigits(secEl, 'sec', pad(now.getSeconds()));
+    if (!minuteTicks()) putDigits(secEl, 'sec', pad(now.getSeconds()));
     put(greetEl, 'greet', greeting(now.getHours()));
-    // On the next whole second; while Home is hidden, a slower check.
-    tickTimer = setTimeout(tick, homeShowing() ? 1000 - (Date.now() % 1000) + 5 : 5000);
+    // On the next whole second (resting: the next whole minute); while Home
+    // is hidden, a slower check.
+    const ms = Date.now();
+    tickTimer = setTimeout(tick, !homeShowing() ? 5000 : minuteTicks() ? 60000 - (ms % 60000) + 5 : 1000 - (ms % 1000) + 5);
   }
   tick();
+  let secondsWereOff = secondsOff();
+  new MutationObserver(() => {
+    if (secondsOff() !== secondsWereOff) { secondsWereOff = !secondsWereOff; tick(); }
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   new MutationObserver(tick).observe(landing, { attributes: true, attributeFilter: ['class', 'data-view'] });
+
+  // The seconds fold away: their width, the gap before them and their
+  // opacity ease to nothing, so the minutes don't jump. Waking, they are set
+  // to the current second first and unfold the same way. From wherever a
+  // fold or unfold has got to, so a quick wake never jumps either.
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+    || document.documentElement.classList.contains('settings-reduce-motion');
+  function foldSeconds(fold) {
+    if (!secEl || !secEl.animate || secondsOff()) return;
+    const cs = getComputedStyle(secEl);
+    const from = { width: secEl.getBoundingClientRect().width + 'px', marginLeft: cs.marginLeft, opacity: cs.opacity };
+    secEl.getAnimations().forEach((a) => a.cancel());
+    const clear = () => { secEl.style.width = secEl.style.marginLeft = secEl.style.opacity = secEl.style.overflow = secEl.style.whiteSpace = ''; };
+    let to;
+    if (fold) {
+      to = { width: '0px', marginLeft: '0px', opacity: 0 };
+    } else {
+      clear();
+      to = { width: secEl.getBoundingClientRect().width + 'px', marginLeft: getComputedStyle(secEl).marginLeft, opacity: 1 };
+    }
+    secEl.style.overflow = 'hidden';
+    secEl.style.whiteSpace = 'nowrap';
+    if (fold) { secEl.style.width = '0px'; secEl.style.marginLeft = '0px'; secEl.style.opacity = '0'; }
+    if (reduced()) { if (!fold) clear(); return; }
+    const anim = secEl.animate([from, to], { duration: fold ? 900 : 700, easing: 'cubic-bezier(.4,0,.2,1)' });
+    if (!fold) anim.finished.then(clear, () => {});
+  }
+  if (window.homeRest) {
+    window.homeRest.on((isResting) => {
+      if (!isResting) tick();          // the current second, before it unfolds
+      foldSeconds(isResting);
+      tick();
+    });
+  }
 
   // ── The line after the greeting: a new splash every 12 seconds ──
   // Longer lines stay longer, so they can be read to the end: 4 s plus
@@ -213,8 +260,10 @@
   if (prompt) {
     new MutationObserver(() => { shownAt = Date.now(); }).observe(prompt, { childList: true, characterData: true, subtree: true });
   }
+  // Not while Home rests (js/home-rest.js); waking, an overdue line changes
+  // within a second.
   setInterval(() => {
-    if (!homeShowing() || typeof showNewSplash !== 'function') return;
+    if (!homeShowing() || resting() || typeof showNewSplash !== 'function') return;
     if (typeof isSplashHeld === 'function' && isSplashHeld()) return;
     if (Date.now() - shownAt < dwell() - 200) return;
     showNewSplash();
@@ -247,29 +296,50 @@
     return w;
   }
 
+  // The resting state: the current name, fully shown, natural width. Run
+  // after every swap and whenever the tab is hidden, so a swap that a
+  // sleeping or throttled tab stopped halfway (name faded out, link stuck at
+  // the old width) can never stay on screen.
+  function settle() {
+    label.getAnimations().forEach((a) => a.cancel());
+    link.getAnimations().forEach((a) => a.cancel());
+    label.style.opacity = '';
+    link.style.width = link.style.display = link.style.whiteSpace = link.style.verticalAlign = link.style.overflow = '';
+    label.textContent = NAMES[i];
+  }
+  // An animation's end, or at most `ms` later, whichever comes first.
+  const step = (anim, ms) => Promise.race([anim.finished, new Promise((r) => setTimeout(r, ms))]);
+
   async function swap() {
     const next = NAMES[(i + 1) % NAMES.length];
     if (still.matches || !link.animate) { i = (i + 1) % NAMES.length; label.textContent = next; return; }
-    const from = link.getBoundingClientRect().width;
-    const to = widthOf(next);
-    link.style.display = 'inline-block';
-    link.style.whiteSpace = 'nowrap';
-    link.style.verticalAlign = 'top';
-    link.style.overflow = 'hidden';
-    link.style.width = from + 'px';
-    await label.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, easing: 'ease-in', fill: 'forwards' }).finished;
-    i = (i + 1) % NAMES.length;
-    label.textContent = next;
-    await link.animate([{ width: from + 'px' }, { width: to + 'px' }], { duration: 260, easing: 'ease-in-out' }).finished;
-    link.style.width = '';
-    link.style.display = link.style.whiteSpace = link.style.verticalAlign = link.style.overflow = '';
-    await label.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE, easing: 'ease-out' }).finished;
-    label.getAnimations().forEach((a) => a.cancel());
+    try {
+      const from = link.getBoundingClientRect().width;
+      const to = widthOf(next);
+      link.style.display = 'inline-block';
+      link.style.whiteSpace = 'nowrap';
+      link.style.verticalAlign = 'top';
+      link.style.overflow = 'hidden';
+      link.style.width = from + 'px';
+      await step(label.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, easing: 'ease-in' }), FADE + 300);
+      label.style.opacity = '0';
+      i = (i + 1) % NAMES.length;
+      label.textContent = next;
+      await step(link.animate([{ width: from + 'px' }, { width: to + 'px' }], { duration: 260, easing: 'ease-in-out' }), 560);
+      link.style.width = '';
+      link.style.display = link.style.whiteSpace = link.style.verticalAlign = link.style.overflow = '';
+      await step(label.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE, easing: 'ease-out' }), FADE + 300);
+    } finally {
+      settle();
+    }
   }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) settle(); });
 
   function schedule() {
     setTimeout(async () => {
-      if (showing()) { try { await swap(); } catch (e) { /* cancelled */ } }
+      // Not while Home rests (js/home-rest.js).
+      const resting = window.homeRest && window.homeRest.resting;
+      if (showing() && !resting) { try { await swap(); } catch (e) { /* cancelled */ } }
       schedule();
     }, 5000 + Math.random() * 2000);
   }

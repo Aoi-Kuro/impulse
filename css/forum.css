@@ -1949,6 +1949,11 @@ html:has(#forumScreen.visible) { overflow: hidden; }
 #forumScreen .forum-reply-btn:hover,
 #forumScreen .forum-edit-btn:hover,
 #forumScreen .forum-flag-btn:hover:not(:disabled) { background: var(--rd-chip); color: var(--text); }
+/* Flag status colours: the grey above outranks the plain .forum-flag-btn-*
+   rules, so they are repeated here at #forumScreen strength. */
+#forumScreen .forum-flag-btn-kept { color: var(--correct); opacity: 0.8; }
+#forumScreen .forum-flag-btn-reviewing { color: var(--partial); opacity: 0.85; }
+#forumScreen .forum-flag-btn-deleted { color: var(--wrong); opacity: 0.85; }
 #forumScreen .forum-edit-btn-spacer { visibility: hidden; }
 #forumScreen .forum-reply-quote {
   align-self: stretch;
@@ -2163,7 +2168,8 @@ html:has(#forumScreen.visible) { overflow: hidden; }
   font-size: 17px;
   line-height: 22px;
 }
-#forumScreen .forum-body-input { width: 100%; background: var(--surface); color: var(--text); resize: none; outline: none; }
+#forumScreen .forum-body-input { width: 100%; background: var(--surface); color: var(--text); resize: none; outline: none; overflow-y: hidden; transition: height 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.15s; }
+@media (prefers-reduced-motion: reduce) { #forumScreen .forum-body-input { transition: box-shadow 0.15s; } }
 #forumScreen .forum-body-input:focus-visible { box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.45); }
 #forumScreen .forum-composer-actions { margin: 0; display: flex; gap: 8px; align-items: flex-end; }
 #forumScreen .forum-send-btn {

@@ -36,16 +36,20 @@ function _adaptiveGoalKey(quizNum) { return STORAGE_PREFIX + '_adaptivegoal_q' +
 // The bar a course's model must pass before any of Adaptive ML shows: it
 // must be trained on this course's own answers, enough of them from enough
 // students, and predict well on attempts it did not see (held-out AUC,
-// written by the study's export_model.py). Below it the model file still
-// ships, and the mode appears by itself once a retrained model passes.
+// written by the study's export_model.py). A course below that bar can ship
+// a starting model instead (export_empty.py, "startingModel"): another
+// course's learning weights with each problem's difficulty taken from agent
+// ratings and corrected by the answers it has. That one shows too, and is
+// replaced by a trained model once the course passes the bar.
 const ADAPTIVE_MIN_ANSWERS = 5000;
 const ADAPTIVE_MIN_STUDENTS = 100;
 const ADAPTIVE_MIN_AUC = 0.68;
 
 function _adaptiveModelReady(m) {
-  return !!(m && m.problems && !m.prior
-    && m.answers >= ADAPTIVE_MIN_ANSWERS && m.students >= ADAPTIVE_MIN_STUDENTS
-    && typeof m.auc === 'number' && m.auc >= ADAPTIVE_MIN_AUC);
+  if (!m || !m.problems || m.prior) return false;
+  if (m.startingModel && m.difficulty) return true;
+  return m.answers >= ADAPTIVE_MIN_ANSWERS && m.students >= ADAPTIVE_MIN_STUDENTS
+    && typeof m.auc === 'number' && m.auc >= ADAPTIVE_MIN_AUC;
 }
 
 function _adaptiveModel() {

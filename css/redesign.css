@@ -437,6 +437,8 @@ html.settings-reduce-motion .home-clock .cd { transition: none; }
   letter-spacing: 0;
   color: var(--muted);
 }
+/* Settings > Display > Misc > "Hide seconds on the clock" */
+html.settings-hide-clock-seconds .home-sec { display: none; }
 .home-greeting {
   margin: 18px 0 0;
   font-family: var(--font-display);
@@ -3766,6 +3768,23 @@ body.light #statsScreen .am-b2.am-missed::after { border-color: var(--text); }
    column above would otherwise stay as empty space. */
 @container am (max-width: 640px) {
   #statsScreen .am-main { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Top-bar tip (js/top-bar-tips.js): the course code's type next to it
+   (.site-logo-course), not the old serif, so it reads as part of the bar.
+   A long tip scrolls as a ticker; the edges fade so it slides in and out
+   instead of being cut mid-letter. */
+.top-bar-tip {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+}
+.top-bar-tip-text {
+  padding-left: 14px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
 }
 
 /* Top bar on tablets: the running line has no room between the logo and

@@ -126,6 +126,13 @@
       }
       // "Hide animation control buttons" — framed as hide, so true hides.
       if (d.hideFigAnimControls === true) toAdd.push('settings-hide-fig-anim-controls');
+      // "Hide Christmas and Kurban Ait illustrations" (js/holiday-art.js), also framed as hide.
+      if (d.hideReligiousArt === true) toAdd.push('settings-hide-religious-art');
+      // Misc (js/settings.js): no holiday drawing, plain splashes only, no clock seconds, New Year from 1 December.
+      if (d.hideHolidayArt === true) toAdd.push('settings-hide-holiday-art');
+      if (d.plainSplashesOnly === true) toAdd.push('settings-plain-splashes');
+      if (d.hideClockSeconds === true) toAdd.push('settings-hide-clock-seconds');
+      if (d.newYearAllDecember !== false) toAdd.push('settings-new-year-december'); // on by default
       if (toAdd.length) document.documentElement.classList.add.apply(document.documentElement.classList, toAdd);
       // Colour correction (display.colorCorrection): the filters live in
       // the hidden <svg> at the top of <body>; setting this now means the
@@ -377,6 +384,8 @@
      Last, so it wins over every stylesheet above. -->
 <link rel="stylesheet" href="css/redesign.css">
 <link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/holiday-art.css">
+<link rel="stylesheet" href="css/garland.css">
 <!-- TeX fonts: dvisvgm writes figure glyphs as private-use codepoints in
      Computer Modern, so without this every label inside a figure is blank. -->
 <link rel="stylesheet" href="vendor/tikzjax/fonts.css">
@@ -2225,7 +2234,10 @@
 <script src="js/banner-manager.js"></script>
 <script src="js/theme-colors.js"></script>
 <script src="js/themes.js"></script>
+<script src="js/home-rest.js"></script>
 <script src="js/demon-scene.js"></script>
+<script src="js/holiday-art.js"></script>
+<script src="js/garland.js"></script>
 <script src="js/splash.js"></script>
 <script src="js/easter.js"></script>
 
