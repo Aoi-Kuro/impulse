@@ -75,7 +75,7 @@ const COURSES = {
       // are "<appName> Practice App".
       appName: 'Lumen',
       // The course's repository on GitHub (the site footer's GitHub link).
-      githubRepo: 'Aoi-Kuro/flux',
+      githubRepo: 'Aoi-Kuro/lumen',
       ogDescription: "Interactive physics practice exams: electric fields, Gauss's law, circuits & more. Instant feedback with scoring.",
       twitterDescription: 'Interactive physics practice exams for PHYS 162 course at Nazarbayev University.',
       // The live address (og:url, canonical, robots.txt and sitemap.xml;
