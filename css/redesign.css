@@ -417,11 +417,19 @@ html.lockdown .rd-account-btn { display: none !important; }
   font-size: 124px;
   line-height: 1;
   letter-spacing: 0;
-  font-variant-numeric: tabular-nums;
   color: var(--text);
 }
-/* One cell per digit, as wide as the widest (js/home.js measures --cd-w). */
-.home-clock .cd { display: inline-block; width: var(--cd-w, 0.62em); text-align: center; }
+/* One cell per character, as wide as its own glyph (js/home.js). A changed
+   digit swaps at once; its cell eases to the new width, so the digits after
+   it glide sideways. */
+.home-clock .cd {
+  display: inline-flex;
+  justify-content: center;
+  white-space: nowrap;
+  transition: width 0.4s cubic-bezier(.3,.7,.2,1);
+}
+@media (prefers-reduced-motion: reduce) { .home-clock .cd { transition: none; } }
+html.settings-reduce-motion .home-clock .cd { transition: none; }
 .home-sec {
   margin-left: 0.14em;
   font-size: 0.3em;
@@ -3622,16 +3630,40 @@ body.light { --rd-pop: #ffffff; --rd-none: #ececf0; --rd-on-mark: #ffffff; }
 #statsScreen .am-title-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #statsScreen .am-title-icon svg circle { fill: currentColor; stroke: none; }
 #statsScreen .am { gap: 18px; font-family: var(--sans); }
-#statsScreen .am-b4 { background: #5aa9ff; }
-#statsScreen .am-b3 { background: rgba(41, 151, 255, 0.55); }
-#statsScreen .am-b2 { background: #2a2a2e; }
-#statsScreen .am-b1 { background: rgba(255, 105, 97, 0.5); }
-#statsScreen .am-b0 { background: #ff6961; }
-body.light #statsScreen .am-b4 { background: #0071e3; }
-body.light #statsScreen .am-b3 { background: rgba(0, 113, 227, 0.45); }
-body.light #statsScreen .am-b2 { background: #e3e3e8; }
-body.light #statsScreen .am-b1 { background: rgba(215, 0, 21, 0.4); }
-body.light #statsScreen .am-b0 { background: #d70015; }
+:is(#statsScreen, .am-tip) .am-b4 { background: #5aa9ff; }
+:is(#statsScreen, .am-tip) .am-b3 { background: rgba(41, 151, 255, 0.55); }
+:is(#statsScreen, .am-tip) .am-b2 { background: #2a2a2e; }
+:is(#statsScreen, .am-tip) .am-b1 { background: rgba(255, 105, 97, 0.5); }
+:is(#statsScreen, .am-tip) .am-b0 { background: #ff6961; }
+body.light :is(#statsScreen, .am-tip) .am-b4 { background: #0071e3; }
+body.light :is(#statsScreen, .am-tip) .am-b3 { background: rgba(0, 113, 227, 0.45); }
+body.light :is(#statsScreen, .am-tip) .am-b2 { background: #e3e3e8; }
+body.light :is(#statsScreen, .am-tip) .am-b1 { background: rgba(215, 0, 21, 0.4); }
+body.light :is(#statsScreen, .am-tip) .am-b0 { background: #d70015; }
+/* The chance map's hover box (on body, js/adaptive.js): the site's floating
+   card, as the figure credits (.fig-attr-tip). */
+.am-tip {
+  min-width: 200px;
+  padding: 12px 14px;
+  border: 1px solid var(--rd-line);
+  border-radius: 14px;
+  background: var(--rd-float);
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.35);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.45;
+  transform: translateY(-3px) scale(.98);
+  transition: opacity .16s ease, transform .16s cubic-bezier(.2,.7,.3,1);
+}
+body.light .am-tip { box-shadow: 0 14px 44px rgba(0, 0, 0, 0.12); }
+.am-tip.visible { transform: none; }
+.am-tip .am-tip-head { font-size: 14px; color: var(--text); }
+.am-tip .am-tip-head b { font-weight: 600; }
+.am-tip .am-tip-group { margin: 4px 0 8px; gap: 7px; font-size: 12px; }
+.am-tip .am-key { width: 10px; height: 10px; border-radius: 3px; }
+.am-tip .am-tip-row { padding: 3px 0; font-size: 12px; }
+.am-tip .am-tip-row b { font-weight: 600; color: var(--text); }
+.am-tip .am-tip-status { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rd-line); font-size: 12px; }
 #statsScreen .am-main { grid-template-columns: minmax(0, 1fr) 190px; gap: 24px; }
 #statsScreen .am-rows { gap: 4px; }
 #statsScreen .am-row { grid-template-columns: 180px minmax(0, 1fr); gap: 14px; align-items: start; padding: 4px 0; }

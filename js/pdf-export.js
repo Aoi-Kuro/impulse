@@ -475,12 +475,14 @@ function _pdfxDrawPreview(picked, o, pages) {
       .replace(/[{}]/g, '')
       .replace(/\s+/g, ' ').trim();
   };
-  const shown = o.space === 'page' ? picked.slice(0, 1) : picked.slice(0, 3);
+  // As many as start on the first page of problems (was always 3).
+  const shown = picked.slice(0, o.space === 'page' ? 1 : pdfxFirstPageCount(picked, o));
+  const maxChars = shown.length > 3 ? 120 : 190;
   const course = typeof COURSE_CODE_DISPLAY === 'string' ? COURSE_CODE_DISPLAY : '';
   const blocks = shown.map(p => {
     const num = typeof problemNumber === 'function' ? problemNumber(quizNum, p.id) : '';
     let text = plain(p.text);
-    if (text.length > 190) text = text.slice(0, 190).replace(/\s+\S*$/, '') + '…';
+    if (text.length > maxChars) text = text.slice(0, maxChars).replace(/\s+\S*$/, '') + '…';
     const unit = Array.isArray(p.units) && p.units[0] ? ' ' + p.units[0] : '';
     const ans = pdfxEscape(String(p.answer ?? '') + unit);
     const fig = pdfxFigureSources(p.text).length ? '<span class="pdfx-pv-fig" aria-hidden="true"></span>' : '';
@@ -611,6 +613,23 @@ function _pdfxProblemHeight(p, redrawn) {
   h += Math.ceil(width / PDFX_EST.textW * 1.06 + 0.001) * PDFX_EST.line;
   _pdfxHeightCache.set(key, h);
   return h;
+}
+
+// How many problems start on page 2, the first page of problems (the same
+// layout pdfxEstimatePages walks).
+function pdfxFirstPageCount(problems, o) {
+  const E = PDFX_EST;
+  const extras = (o.space === 'cm' ? o.spaceCm * 28.3465 : 0) + (o.answerLine ? 23 : 0) + (o.answers !== 'none' ? 23 : 0);
+  let y = E.setHead, n = 0;
+  for (let i = 0; i < problems.length; i++) {
+    const body = _pdfxProblemHeight(problems[i], o.figures === 'redrawn');
+    if (i > 0) y += E.sep;
+    if (i > 0 && y + Math.min(body, E.pageH * 0.85) > E.pageH) break;
+    n++;
+    y += body + extras;
+    if (y >= E.pageH) break;
+  }
+  return Math.max(1, n);
 }
 
 function pdfxEstimatePages(problems, o) {

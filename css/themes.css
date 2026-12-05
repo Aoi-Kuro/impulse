@@ -43,14 +43,21 @@ html[data-rd-theme]:not(.rd-plain-bg) :is(body, #forumScreen, #licenseScreen, #m
   background-size: var(--rd-pattern-size);
   background-attachment: fixed;
 }
+/* Touch screens: a fixed background is repainted on every scrolled frame
+   (scroll lag, user 2026-12-05), so there the dots scroll with the page. */
+@media (pointer: coarse) {
+  /* Not the one-screen gradients (Twilight, Chalk), drawn to the viewport. */
+  html[data-rd-theme]:not(.rd-plain-bg):not([data-rd-theme="twilight"]):not([data-rd-theme="chalk"]) :is(body, #forumScreen, #licenseScreen, #manualScreen, #settingsScreen,
+      #solutionScreen, #reviewScreen, #statsScreen, #choicePage, .loading-screen) { background-attachment: scroll; }
+}
 /* The Stats ML chance map: likely right in the theme's blue, likely wrong
    in its red (the figures' pair, always far apart; the accent can be a red
    itself, as in Paper, and both ends looked the same). */
-html[data-rd-theme] body #statsScreen .am-b4 { background: var(--svg-blue); }
-html[data-rd-theme] body #statsScreen .am-b3 { background: color-mix(in srgb, var(--svg-blue) 50%, transparent); }
-html[data-rd-theme] body #statsScreen .am-b2 { background: var(--rd-none); }
-html[data-rd-theme] body #statsScreen .am-b1 { background: color-mix(in srgb, var(--svg-red) 45%, transparent); }
-html[data-rd-theme] body #statsScreen .am-b0 { background: var(--svg-red); }
+html[data-rd-theme] body :is(#statsScreen, .am-tip) .am-b4 { background: var(--svg-blue); }
+html[data-rd-theme] body :is(#statsScreen, .am-tip) .am-b3 { background: color-mix(in srgb, var(--svg-blue) 50%, transparent); }
+html[data-rd-theme] body :is(#statsScreen, .am-tip) .am-b2 { background: var(--rd-none); }
+html[data-rd-theme] body :is(#statsScreen, .am-tip) .am-b1 { background: color-mix(in srgb, var(--svg-red) 45%, transparent); }
+html[data-rd-theme] body :is(#statsScreen, .am-tip) .am-b0 { background: var(--svg-red); }
 html[data-rd-theme] body #statsScreen .am-solved::after { background: var(--rd-on-btn); }
 html[data-rd-theme] body #statsScreen .am-missed::after { border-color: var(--rd-on-btn); }
 

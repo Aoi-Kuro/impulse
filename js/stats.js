@@ -376,6 +376,7 @@ function getFiltered() {
 }
 
 // ── Screen open / close ───────────────────────────────────────────────────────
+let _statsLandingScrollY = 0;
 function openStatsScreen() {
   const landing = document.getElementById('landingScreen');
   const stats   = document.getElementById('statsScreen');
@@ -386,11 +387,14 @@ function openStatsScreen() {
   _attemptLogExpanded = false;
   // Hide field lines so they don't bleed through
   if (typeof setFieldLinesVisible === 'function') setFieldLinesVisible(false);
+  // Stats opens at its top; Home gets its own place back on close.
+  _statsLandingScrollY = typeof captureScreenScroll === 'function' ? captureScreenScroll() : 0;
   landing.classList.add('fading-out');
   setTimeout(() => {
     landing.classList.add('hidden');
     landing.classList.remove('fading-out');
     stats.classList.add('visible');
+    if (typeof scrollScreenToTop === 'function') scrollScreenToTop();
     renderStats();
     loadStatsPanel();
     startStatsPanelPolling();
@@ -414,6 +418,7 @@ function closeStatsScreen() {
   setTimeout(() => {
     stats.classList.remove('visible', 'fading-out');
     landing.classList.remove('hidden');
+    if (typeof restoreScreenScroll === 'function') restoreScreenScroll(_statsLandingScrollY);
     if (typeof showNewSplash === 'function') showNewSplash();
     // Restore field lines
     if (typeof setFieldLinesVisible === 'function') setFieldLinesVisible(true);

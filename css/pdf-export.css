@@ -412,8 +412,26 @@ body.light { --pdfx-stage: #f0f0f3; }
 .pdfx-box .pdfx-choice:has(input:checked) { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.16); color: var(--accent); }
 .pdfx-box .pdfx-choice:has(input:focus-visible),
 .pdfx-box .pdfx-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.pdfx-box .pdfx-page-swatch { width: 14px; height: 18px; border-radius: 2px; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); margin: 0; }
-.pdfx-box .pdfx-page-swatch.dark { background: #1c1c1e; }
+/* A tiny page with three lines of text, so either colour reads against the
+   button (the dark one vanished on the dark button, user 2026-12-05). */
+.pdfx-box .pdfx-page-swatch {
+  flex: none;
+  width: 14px; height: 18px; margin: 0 7px 0 0; vertical-align: -4px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--text) 45%, transparent);
+  background-repeat: no-repeat;
+  background-size: 8px 1.5px, 8px 1.5px, 5px 1.5px;
+  background-position: 2px 4px, 2px 8px, 2px 12px;
+}
+.pdfx-box .pdfx-page-swatch.light {
+  background-color: #fff;
+  background-image: linear-gradient(#8e8e93, #8e8e93), linear-gradient(#8e8e93, #8e8e93), linear-gradient(#8e8e93, #8e8e93);
+}
+.pdfx-box .pdfx-page-swatch.dark {
+  background-color: #000;
+  border-color: color-mix(in srgb, var(--text) 60%, transparent);
+  background-image: linear-gradient(#d1d1d6, #d1d1d6), linear-gradient(#d1d1d6, #d1d1d6), linear-gradient(#d1d1d6, #d1d1d6);
+}
 
 /* Under Problems: the numbers field, or the types, or the topics */
 .pdfx-sub-numbers { display: none; }

@@ -139,28 +139,51 @@
   function put(el, key, text) {
     if (el && last[key] !== text) { el.textContent = text; last[key] = text; }
   }
-  // The clock's font (Abril Fatface) has no fixed-width digits, so a narrow
-  // 1 pulled everything after it along each time a digit changed. Each digit
-  // sits in its own cell as wide as the font's widest digit (.cd, its width
-  // measured once the font is in: --cd-w).
+  // The clock's font (Abril Fatface) has proportional digits. Each character
+  // is a cell as wide as its own glyph. A changed digit swaps at once; only
+  // its cell eases to the new width, so the digits after it glide sideways
+  // instead of jumping (user 2026-12-05).
+  const clockEl = timeEl && timeEl.parentElement;
+  const measureCtx = document.createElement('canvas').getContext('2d');
+  const widthCache = {};
+  function glyphEm(ch) {
+    if (!clockEl) return 0.6;
+    const font = getComputedStyle(clockEl).fontFamily;
+    const k = font + '|' + ch;
+    if (widthCache[k] == null) {
+      measureCtx.font = `100px ${font}`;
+      widthCache[k] = measureCtx.measureText(ch).width / 100;
+    }
+    return widthCache[k];
+  }
+  // The seconds change every second, so their cells stay as wide as the
+  // widest digit: they never move, and never move what's beside them.
+  const widestDigit = () => Math.max(...'0123456789'.split('').map(glyphEm));
+  const cellW = (el, ch) => (el === secEl && /\d/.test(ch) ? widestDigit() : glyphEm(ch)).toFixed(3) + 'em';
+  const cellHtml = (el, ch) => `<span class="cd" style="width:${cellW(el, ch)}"><span class="cd-in">${ch}</span></span>`;
   function putDigits(el, key, text) {
     if (!el || last[key] === text) return;
+    const prev = last[key];
     last[key] = text;
-    el.innerHTML = [...text].map((ch) => (/\d/.test(ch) ? `<span class="cd">${ch}</span>` : ch)).join('');
+    if (!prev || prev.length !== text.length || el.children.length !== text.length) {
+      el.innerHTML = [...text].map((ch) => cellHtml(el, ch)).join('');
+      return;
+    }
+    [...text].forEach((ch, i) => {
+      if (prev[i] === ch) return;
+      const cell = el.children[i];
+      cell.style.width = cellW(el, ch);
+      cell.firstElementChild.textContent = ch;
+    });
   }
-  const clockEl = timeEl && timeEl.parentElement;
-  function measureDigits() {
-    if (!clockEl) return;
-    const ctx = document.createElement('canvas').getContext('2d');
-    ctx.font = `100px ${getComputedStyle(clockEl).fontFamily}`;
-    let w = 0;
-    for (let d = 0; d <= 9; d++) w = Math.max(w, ctx.measureText(String(d)).width);
-    if (w > 0) clockEl.style.setProperty('--cd-w', (w / 100).toFixed(3) + 'em');
+  // Once the font is in, the widths are measured again (no motion for it).
+  function remeasure() {
+    Object.keys(widthCache).forEach((k) => delete widthCache[k]);
+    ['time', 'sec'].forEach((k) => { const t = last[k]; last[k] = null; putDigits(k === 'time' ? timeEl : secEl, k, t); });
   }
-  measureDigits();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureDigits);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (last.time) remeasure(); });
   function greeting(h) {
-    return h < 5 ? 'Still up?' : h < 12 ? 'Good morning.' : h < 18 ? 'Good afternoon.' : 'Good evening.';
+    return h >= 22 || h < 5 ? 'Still up?' : h < 12 ? 'Good morning.' : h < 18 ? 'Good afternoon.' : 'Good evening.';
   }
   function homeShowing() {
     return !landing.classList.contains('hidden') && landing.dataset.view === 'home' && !document.hidden;

@@ -1,290 +1,203 @@
 /* ═══════════════════════════════════════════════════════════════════
-   easter.js  ·  Pi Day & Pi Hour Easter Egg
+   easter.js  ·  Pi Hour & Pi Day
    ───────────────────────────────────────────────────────────────────
-   Triggers:
-     • Pi Hour  → clock reads 3:14 AM or 3:14 PM  (any day)
-     • Pi Day   → June 20 (TEST MODE — production: March 14)
+   Pi Hour: the clock reads 3:14 (AM or PM), any day. Pi Day: March 14.
+   Checked every few seconds, so it also fires while Home's clock ticks
+   over to 3:14, not only on a page load. Each one shows once: a Pi Hour
+   once per 3:14, Pi Day once that day. Never during a running practice
+   exam or in lockdown, and only while the page is visible.
+
+   The look (user 2026-12-05, the redesign): the page's own colours and
+   light or dark (CSS variables, so it follows the theme and Follow
+   device), a large π in the maths font with digits of π drifting behind,
+   and the site's floating card under it. A tap or Esc closes it; it goes
+   by itself after about 7 s. Console preview: playPiEasterEgg('hour' |
+   'day').
    ─────────────────────────────────────────────────────────────────── */
 
 (function () {
   'use strict';
 
-  /* ── Condition check ─────────────────────────────────────────────── */
-  function shouldShowEasterEgg () {
-    const now    = new Date();
-    const month  = now.getMonth() + 1; // 1-based
-    const day    = now.getDate();
-    const hour   = now.getHours();
-    const minute = now.getMinutes();
+  const SEEN_KEY = (typeof STORAGE_PREFIX === 'string' ? STORAGE_PREFIX : 'flux') + '_pi_seen';
+  const PI = '31415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679';
 
-    const isPiHour = (hour === 3 || hour === 15) && minute === 14;
-    // ↓ Change to (month === 3 && day === 14) for production Pi Day
-    const isPiDay  = (month === 3 && day === 14); 
-
-    return { trigger: isPiHour || isPiDay, isPiHour, isPiDay };
+  function due () {
+    const now = new Date();
+    const date = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+    if ((now.getHours() === 3 || now.getHours() === 15) && now.getMinutes() === 14) {
+      return { kind: 'hour', id: `${date} ${now.getHours()}:14` };
+    }
+    if (now.getMonth() === 2 && now.getDate() === 14) return { kind: 'day', id: date };
+    return null;
   }
 
-  /* ── Detect light theme ─────────────────────────────────────────────
-     easter.js loads BEFORE quiz-engine.js applies the saved theme to
-     document.body. We read localStorage directly to decide light/dark,
-     then apply the 'light' class to <body> right now (quiz-engine's
-     later init is idempotent) so getComputedStyle already resolves the
-     correct theme's CSS variables when we read colors below.          */
-  function isLight () {
-    let light = false;
-    try { light = localStorage.getItem(STORAGE_PREFIX + '-theme') === 'light'; }
-    catch (e) { light = false; }
-    if (light) document.body.classList.add('light');
-    return light;
+  function busy () {
+    const root = document.documentElement;
+    if (root.classList.contains('lockdown')) return true;
+    // A running practice exam (js/quiz-engine.js).
+    try { if (typeof _quizTimerActive !== 'undefined' && _quizTimerActive) return true; } catch (e) { /* not loaded */ }
+    return document.hidden;
   }
 
-  /* ── Inject overlay HTML + CSS ───────────────────────────────────── */
-  function buildOverlay (isPiHour) {
-    const message = isPiHour ? 'Happy π Hour!' : 'Happy π Day!';
-    const light   = isLight();
+  function seen (id) {
+    try { return localStorage.getItem(SEEN_KEY) === id; } catch (e) { return false; }
+  }
+  function markSeen (id) {
+    try { localStorage.setItem(SEEN_KEY, id); } catch (e) { /* shows again next load */ }
+  }
 
-    /* ── Colours read live from CSS variables (theme-agnostic) ── */
-    const bgColor      = cssVar('--bg');
-    const surfaceColor = cssVar('--surface');
-    const borderColor  = cssVar('--accent');
-    const textColor    = cssVar('--text');
-    const mutedColor   = cssVar('--muted');
-    const accentColor  = cssVar('--accent');
-    const digitColor   = cssVarRgba('--accent', light ? 0.12 : 0.18);
-    const heroGlow1    = cssVarRgba('--accent', light ? 0.35 : 0.6);
-    const heroGlow2    = cssVarRgba('--accent', light ? 0.15 : 0.3);
-    const bubbleShadow = cssVarRgba('--accent', light ? 0.18 : 0.25);
-    const boxShadow2   = cssVarRgba('--shadow', light ? 0.12 : 0.5);
+  function reducedMotion () {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.classList.contains('settings-reduce-motion');
+  }
 
+  let styled = false;
+  function addStyle () {
+    if (styled) return;
+    styled = true;
     const style = document.createElement('style');
     style.textContent = `
-      /* Import a classic serif for π */
-      @import url('https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap');
-
       #pi-easter-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 99999;
-        background: ${bgColor};
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        overflow: hidden;
-        font-family: 'Courier New', monospace;
+        position: fixed; inset: 0; z-index: 99999;
+        display: flex; align-items: center; justify-content: center;
+        overflow: hidden; cursor: pointer;
+        background: var(--bg, #0b0b0c);
+        color: var(--text, #f5f5f7);
+        font-family: var(--sans, 'Inter', system-ui, sans-serif);
+        animation: pi-in .45s ease both;
       }
+      #pi-easter-overlay.pi-hide { animation: pi-out .5s ease forwards; pointer-events: none; }
+      @keyframes pi-in { from { opacity: 0; } }
+      @keyframes pi-out { to { opacity: 0; } }
 
-      /* ── Floating π digits in background ── */
+      /* Digits of π drifting up behind, faint */
       .pi-digit {
-        position: absolute;
-        color: ${digitColor};
-        font-size: clamp(0.7rem, 2vw, 1.1rem);
-        pointer-events: none;
-        user-select: none;
-        animation: pi-digit-fall linear infinite;
+        position: absolute; bottom: -40px;
+        font-family: var(--font-math, 'STIX Two Text', serif);
+        color: color-mix(in srgb, var(--accent, #2997ff) 22%, transparent);
+        pointer-events: none; user-select: none;
+        animation: pi-rise linear infinite;
       }
-      @keyframes pi-digit-fall {
-        0%   { transform: translateY(-60px); opacity: 0; }
-        10%  { opacity: 1; }
-        90%  { opacity: 1; }
-        100% { transform: translateY(110vh);  opacity: 0; }
+      @keyframes pi-rise {
+        0% { transform: translateY(0); opacity: 0; }
+        12% { opacity: 1; }
+        88% { opacity: 1; }
+        100% { transform: translateY(-115vh); opacity: 0; }
       }
 
-      /* ── The big π character that flies in ── */
+      #pi-stage { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 20px; }
       #pi-hero {
-        font-family: 'IM Fell English', 'Georgia', 'Times New Roman', serif;
+        font-family: var(--font-math, 'STIX Two Text', serif);
         font-style: italic;
-        font-size: clamp(5rem, 18vw, 11rem);
-        font-weight: 400;
-        color: ${accentColor};
-        text-shadow:
-          0 0 40px ${heroGlow1},
-          0 0 80px ${heroGlow2};
-        line-height: 1;
-        pointer-events: none;
-        /* Start off-screen left, travel to center, then settle */
-        animation: pi-fly 2.4s cubic-bezier(0.22,1,0.36,1) forwards;
-        /* Ensure it sits below the bubble with clear separation */
-        margin-top: 0.5rem;
+        font-size: clamp(140px, 34vw, 240px);
+        line-height: .9;
+        color: var(--accent, #2997ff);
+        animation: pi-hero 1.3s cubic-bezier(.2,.8,.2,1) both;
       }
-      @keyframes pi-fly {
-        0%   { transform: translate(-120vw, 0) rotate(-30deg) scale(0.5); opacity: 0; }
-        55%  { transform: translate(10px, 0)   rotate(4deg)  scale(1.08); opacity: 1; }
-        70%  { transform: translate(-6px, 0)   rotate(-2deg) scale(0.97); opacity: 1; }
-        85%  { transform: translate(3px, 0)    rotate(1deg)  scale(1.01); opacity: 1; }
-        100% { transform: translate(0, 0)      rotate(0deg)  scale(1);    opacity: 1; }
+      @keyframes pi-hero {
+        0% { opacity: 0; transform: translateY(40px) scale(.85) rotate(-8deg); filter: blur(8px); }
+        60% { opacity: 1; filter: blur(0); }
+        100% { opacity: 1; transform: none; }
       }
 
-      /* ── Stage: column layout, bubble on top, π below ── */
-      #pi-stage {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.6rem;
-        position: relative;
-        z-index: 2;
-      }
-
-      /* ── Speech-bubble wrapper ── */
-      #pi-bubble-wrap {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        opacity: 0;
-        transform: translateY(10px) scale(0.9);
-        /* Appear after π settles */
-        animation: pi-bubble-in 0.5s ease forwards 2.5s;
-      }
-      @keyframes pi-bubble-in {
-        to { opacity: 1; transform: translateY(0) scale(1); }
-      }
-
-      /* ── Speech bubble itself ── */
-      #pi-bubble {
-        background: ${surfaceColor};
-        border: 1.5px solid ${borderColor};
-        border-radius: 16px;
-        padding: 1rem 1.6rem;
-        position: relative;
-        box-shadow:
-          0 0 24px ${bubbleShadow},
-          0 8px 32px ${boxShadow2};
+      #pi-card {
+        min-width: 260px; max-width: 360px; box-sizing: border-box;
+        padding: 18px 22px;
+        border: 1px solid var(--rd-line, rgba(255,255,255,.09));
+        border-radius: 18px;
+        background: var(--rd-float, #1c1c1e);
+        box-shadow: 0 14px 44px rgba(0, 0, 0, .35);
         text-align: center;
+        animation: pi-card .5s cubic-bezier(.2,.7,.3,1) .9s both;
       }
-      /* Bubble tail pointing DOWN toward the π below */
-      #pi-bubble::after {
-        content: '';
-        position: absolute;
-        bottom: -13px;
-        left: 50%;
-        transform: translateX(-50%);
-        border-left: 10px solid transparent;
-        border-right: 10px solid transparent;
-        border-top: 13px solid ${borderColor};
+      body.light #pi-card { box-shadow: 0 14px 44px rgba(0, 0, 0, .12); }
+      @keyframes pi-card { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+      #pi-title {
+        font-family: var(--font-display, 'Inter Tight', 'Inter', sans-serif);
+        font-size: 26px; font-weight: 600; letter-spacing: -.01em;
+        color: var(--text, #f5f5f7);
       }
-      #pi-bubble::before {
-        content: '';
-        position: absolute;
-        bottom: -10px;
-        left: 50%;
-        transform: translateX(-50%);
-        border-left: 9px solid transparent;
-        border-right: 9px solid transparent;
-        border-top: 12px solid ${surfaceColor};
-        z-index: 1;
-      }
+      #pi-title i { font-family: var(--font-math, 'STIX Two Text', serif); font-weight: 400; }
+      #pi-sub { margin-top: 6px; font-size: 14px; color: var(--muted, #8e8e93); }
+      #pi-sub b { font-family: var(--font-math, 'STIX Two Text', serif); font-weight: 400; color: var(--text, #f5f5f7); }
 
-      #pi-bubble-text {
-        font-size: clamp(1.3rem, 4vw, 2rem);
-        font-weight: 700;
-        color: ${textColor};
-        letter-spacing: 0.03em;
-        white-space: nowrap;
+      @media (prefers-reduced-motion: reduce) {
+        #pi-easter-overlay, #pi-hero, #pi-card { animation-duration: .01s; animation-delay: 0s; }
+        .pi-digit { display: none; }
       }
-      #pi-bubble-sub {
-        font-size: clamp(0.65rem, 2vw, 0.8rem);
-        color: ${mutedColor};
-        margin-top: 0.3rem;
-        letter-spacing: 0.08em;
-        font-family: 'Courier New', monospace;
-      }
-
-      /* ── Fade-out the whole overlay ── */
-      #pi-easter-overlay.pi-hide {
-        animation: pi-overlay-out 0.6s ease forwards;
-      }
-      @keyframes pi-overlay-out {
-        to { opacity: 0; pointer-events: none; }
-      }
+      html.settings-reduce-motion #pi-hero,
+      html.settings-reduce-motion #pi-card { animation-duration: .01s; animation-delay: 0s; }
+      html.settings-reduce-motion .pi-digit { display: none; }
     `;
     document.head.appendChild(style);
-
-    /* ── Overlay container ── */
-    const overlay = document.createElement('div');
-    overlay.id = 'pi-easter-overlay';
-
-    /* ── Falling digit rain ── */
-    const digits = '3.141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067982148086513282306647093844609550582231725359408128481117450284102701938521105559644622948954930381964428810975665933446128475648233786783165271201909145648566923460348610454326648213393607260249141273724587006606315588174881520920962829254091715364367892590360011330530548820466521384146951941511609433057270365759591953092186117381932611793105118548074462379962749567351885752724891227938183011949129833673362440656643086021394946395224737190702179860943702770539217176293176752384674818467669405132000568127145263560827785771342757789609173637178721468440901224953430146549585371050792279689258923542019956112129021960864034418159813629774771309960518707211349999998372978049951059731732816096318595024459455346908302642522308253344685035261931188171010003137838752886587533208381420617177669147303598253490428755468731159562863882353787593751957781857780532171226806613001927876611195909216420198938095257201065485863278865936153381827968230301952035301852968995773622599413891249721775283479131515574857242454150695950829533116861727855889075098381754637464939319255060400927701671139009848824012858361603563707660104710181942955596198946767837449448255379774726847104047534646208046684259069491293313677028989152104752162056966024058038150193511253382430035587640247496473263914199272604269922796782354781636009341721641219924586315030286182974555706749838505494588586926995690927210797509302955321165344987202755960236480665499119881834797753566369807426542527862551818417';
-    const cols   = Math.ceil(window.innerWidth / 40) + 2;
-    for (let i = 0; i < cols * 2; i++) {
-      const d = document.createElement('span');
-      d.className = 'pi-digit';
-      d.textContent = digits[Math.floor(Math.random() * digits.length)];
-      const left     = Math.random() * 100;
-      const duration = 4 + Math.random() * 8;
-      const delay    = -Math.random() * 10;
-      d.style.cssText = `
-        left: ${left}%;
-        animation-duration: ${duration}s;
-        animation-delay: ${delay}s;
-        font-size: ${0.6 + Math.random() * 0.9}rem;
-      `;
-      overlay.appendChild(d);
-    }
-
-    /* ── Centre stage: bubble on top, π hero below ── */
-    const stage = document.createElement('div');
-    stage.id = 'pi-stage';
-
-    /* Bubble sits ABOVE the π */
-    const bubbleWrap = document.createElement('div');
-    bubbleWrap.id = 'pi-bubble-wrap';
-
-    const bubble = document.createElement('div');
-    bubble.id = 'pi-bubble';
-
-    const bubbleText = document.createElement('div');
-    bubbleText.id    = 'pi-bubble-text';
-    bubbleText.textContent = message;
-
-    const bubbleSub = document.createElement('div');
-    bubbleSub.id    = 'pi-bubble-sub';
-    bubbleSub.textContent = isPiHour
-      ? 'π ≈ 3.14159…  ·  it\'s 3:14!'
-      : 'π ≈ 3.14159…  ·  March 14';
-
-    bubble.appendChild(bubbleText);
-    bubble.appendChild(bubbleSub);
-    bubbleWrap.appendChild(bubble);
-
-    /* The big π — below the bubble */
-    const hero = document.createElement('div');
-    hero.id          = 'pi-hero';
-    hero.textContent = 'π';
-
-    stage.appendChild(bubbleWrap);
-    stage.appendChild(hero);
-    overlay.appendChild(stage);
-    return overlay;
   }
 
-  /* ── Dismiss / remove overlay ────────────────────────────────────── */
-  function dismissOverlay () {
+  let timer = 0;
+  function close () {
     const overlay = document.getElementById('pi-easter-overlay');
+    clearTimeout(timer);
+    document.removeEventListener('keydown', onKey);
     if (!overlay) return;
     overlay.classList.add('pi-hide');
-    setTimeout(() => overlay.remove(), 650);
+    setTimeout(() => overlay.remove(), 520);
   }
+  function onKey (e) { if (e.key === 'Escape') close(); }
 
-  /* ── Auto-dismiss after ~6.5 s total (bubble appears at 2.5 s) ──── */
-  function scheduleAutoDismiss () {
-    setTimeout(dismissOverlay, 6500);
-  }
+  function show (kind) {
+    if (document.getElementById('pi-easter-overlay')) return;
+    addStyle();
+    const overlay = document.createElement('div');
+    overlay.id = 'pi-easter-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-label', kind === 'hour' ? 'Happy π Hour' : 'Happy π Day');
 
-  /* ── Main entry point ────────────────────────────────────────────── */
-  function init () {
-    const { trigger, isPiHour } = shouldShowEasterEgg();
-    if (!trigger) return;
+    if (!reducedMotion()) {
+      const count = Math.min(46, Math.round(window.innerWidth / 30));
+      for (let i = 0; i < count; i++) {
+        const d = document.createElement('span');
+        d.className = 'pi-digit';
+        d.textContent = PI[(Math.random() * PI.length) | 0];
+        d.style.left = (Math.random() * 100) + '%';
+        d.style.fontSize = (14 + Math.random() * 22).toFixed(0) + 'px';
+        d.style.animationDuration = (7 + Math.random() * 9).toFixed(1) + 's';
+        d.style.animationDelay = (-Math.random() * 12).toFixed(1) + 's';
+        overlay.appendChild(d);
+      }
+    }
 
-    const overlay = buildOverlay(isPiHour);
+    const sub = kind === 'hour'
+      ? '<b>π</b> ≈ 3.14159… | It’s 3:14.'
+      : '<b>π</b> ≈ 3.14159… | March 14.';
+    overlay.insertAdjacentHTML('beforeend', `
+      <div id="pi-stage">
+        <div id="pi-hero" aria-hidden="true">π</div>
+        <div id="pi-card">
+          <div id="pi-title">Happy <i>π</i> ${kind === 'hour' ? 'Hour' : 'Day'}!</div>
+          <div id="pi-sub">${sub}</div>
+        </div>
+      </div>`);
+    overlay.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
     document.body.appendChild(overlay);
-    scheduleAutoDismiss();
+    timer = setTimeout(close, 7000);
   }
 
-  /* Run as early as possible — before DOMContentLoaded if body exists,
-     otherwise wait for it.                                              */
-  if (document.body) {
-    init();
-  } else {
-    document.addEventListener('DOMContentLoaded', init);
+  function check () {
+    const d = due();
+    if (!d || seen(d.id) || busy()) return;
+    markSeen(d.id);
+    show(d.kind);
   }
+
+  // Console preview (and screenshots): playPiEasterEgg('hour') or ('day').
+  window.playPiEasterEgg = (kind) => show(kind === 'day' ? 'day' : 'hour');
+
+  function start () {
+    // After the page's light or dark is applied (js/quiz-engine.js).
+    setTimeout(check, 1500);
+    setInterval(check, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();

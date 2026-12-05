@@ -41,7 +41,7 @@ const SETTINGS_DEFAULTS = {
     showManualBtn:   true,
     showThemeBtn:    true,
     showDaylightBtn: true,
-    followDeviceTheme: false,
+    followDeviceTheme: true,
     plainThemeBg:    false,   // Theme > Plain background: no pattern behind the page
 
     showForumFab:    true,
@@ -193,6 +193,18 @@ function loadSettings() {
         localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settingsCache));
       }
       localStorage.setItem('flux_font_inter', '1');
+    }
+  } catch (e) { /* storage unavailable: the default applies this load */ }
+  // Light or dark follows the device by default (user 2026-12-05). Saves
+  // hold the old default (off), so everyone moves to Follow device once;
+  // the mark keeps a later pick of Dark or Light.
+  try {
+    if (!localStorage.getItem('flux_follow_device')) {
+      if (raw && settingsCache.display.followDeviceTheme !== true) {
+        settingsCache.display.followDeviceTheme = true;
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settingsCache));
+      }
+      localStorage.setItem('flux_follow_device', '1');
     }
   } catch (e) { /* storage unavailable: the default applies this load */ }
   return settingsCache;

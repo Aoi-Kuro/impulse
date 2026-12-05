@@ -2212,7 +2212,9 @@ html:has(#forumScreen.visible) { overflow: hidden; }
 #forumScreen .forum-composer-body-row { flex-direction: row; align-items: flex-end; }
 #forumScreen .forum-composer-actions { flex-direction: row; justify-content: flex-start; }
 @media (max-width: 599px) {
-  #forumScreen .fm-meta-row { gap: 6px 8px; }
+  /* One line on a phone (user 2026-12-05): the avatar stays, the name goes. */
+  #forumScreen .fm-meta-row { gap: 6px 8px; flex-wrap: nowrap; }
+  #forumScreen .forum-identity-label strong { display: none; }
   #forumScreen .forum-name-input { width: 120px; }
 }
 /* Light: the bar is white, so its fields and round buttons take the page grey. */

@@ -1321,3 +1321,161 @@ body.light .manual-github-demo {
 #manualScreen .manual-content-body li,
 #manualScreen .manual-content-body td,
 #manualScreen .manual-content-body th { font-family: var(--sans); }
+
+/* ═══ Live demos in the new look (user 2026-12-05) ═══
+   The answer box, the figure player and the LaTeX playground: a surface
+   card like the rest of the manual, the answer field of the problem cards,
+   results in the Review colours, captions in the UI font. */
+#manualScreen :is(.manual-answer-demo, .manual-fig-demo, .manual-latex-demo) {
+  margin: 16px 0 22px;
+  padding: 18px 20px;
+  border: none;
+  border-radius: 18px;
+  background: var(--surface);
+  overflow: visible;
+  font-family: var(--sans);
+}
+#manualScreen .manual-answer-demo-task { padding: 0; font-size: 15px; color: var(--text); }
+#manualScreen .manual-answer-demo .answer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0 0;
+}
+#manualScreen .manual-answer-demo .answer-label {
+  flex: none;
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--muted);
+}
+#manualScreen .manual-answer-demo .answer-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 320px;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--rd-dash);
+  background: var(--rd-input);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  box-shadow: none;
+  transition: border-color .15s;
+}
+#manualScreen .manual-answer-demo .answer-input:focus { border-color: var(--accent); outline: none; }
+#manualScreen .manual-answer-demo .answer-input.correct-input { border-color: var(--rd-good); }
+#manualScreen .manual-answer-demo .answer-input.partial-input { border-color: var(--rd-part); }
+#manualScreen .manual-answer-demo .answer-input.wrong-input { border-color: var(--rd-bad); }
+/* How the answer is read: the card's floating preview, here in the flow. */
+#manualScreen .manual-answer-demo .answer-preview {
+  position: static;
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 10px 0 0;
+  padding: 5px 12px;
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  border-radius: 10px;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--text);
+  font-size: 1.05rem;
+}
+#manualScreen .manual-answer-demo .answer-preview.error {
+  padding: 7px 12px;
+  border-color: color-mix(in srgb, var(--rd-bad) 40%, transparent);
+  background: color-mix(in srgb, var(--rd-bad) 14%, var(--surface));
+  color: var(--rd-bad);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: normal;
+}
+#manualScreen .manual-answer-demo .answer-preview[hidden] { display: none; }
+/* What Check answers would say, in the Review colours. */
+#manualScreen .manual-answer-demo .feedback {
+  display: none;
+  margin: 12px 0 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+}
+#manualScreen .manual-answer-demo .feedback.show { display: block; }
+#manualScreen .manual-answer-demo .feedback.correct-fb { color: var(--rd-good); }
+#manualScreen .manual-answer-demo .feedback.partial-fb { color: var(--rd-part); }
+#manualScreen .manual-answer-demo .feedback.wrong-fb { color: var(--rd-bad); }
+#manualScreen .manual-answer-demo .feedback strong { color: var(--text); font-weight: 600; }
+#manualScreen .manual-answer-demo .pts-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  margin-left: 6px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 980px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+#manualScreen .manual-answer-demo .pts-full { background: var(--rd-good-bg); color: var(--rd-good); }
+#manualScreen .manual-answer-demo .pts-partial { background: var(--rd-part-bg); color: var(--rd-part); }
+#manualScreen .manual-answer-demo .pts-zero { background: var(--rd-bad-bg); color: var(--rd-bad); }
+
+/* Captions under every demo */
+#manualScreen :is(.manual-answer-demo-caption, .manual-fig-demo-caption, .manual-latex-demo-caption) {
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--rd-line);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* Figures: on the figure background, as on the problem cards. */
+#manualScreen .manual-fig-demo-row { padding: 0; gap: 14px; justify-content: stretch; align-items: stretch; }
+#manualScreen .manual-fig-demo-item {
+  flex: 1 1 220px;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 14px 12px;
+  border-radius: 14px;
+  background: var(--rd-fig);
+}
+#manualScreen .manual-fig-demo-item figcaption { font-family: var(--sans); font-size: 13px; line-height: 1.4; color: var(--muted); }
+#manualScreen .manual-fig-demo-item figcaption strong { color: var(--text); font-weight: 600; }
+
+/* LaTeX playground: the field, then the render on the figure background. */
+#manualScreen .manual-latex-demo-controls { padding: 0; background: none; }
+#manualScreen .manual-latex-demo-input {
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--rd-dash);
+  background: var(--rd-input);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 14px;
+}
+#manualScreen .manual-latex-demo-input:focus { border-color: var(--accent); }
+#manualScreen .manual-latex-demo-preview {
+  margin: 12px 0 0;
+  min-height: 76px;
+  padding: 16px;
+  border: none;
+  border-radius: 14px;
+  background: var(--rd-fig);
+}
+#manualScreen .manual-latex-demo-empty { font-family: var(--sans); font-size: 13px; }
+
+@media (max-width: 599px) {
+  #manualScreen :is(.manual-answer-demo, .manual-fig-demo, .manual-latex-demo) { padding: 16px; border-radius: 16px; }
+  #manualScreen .manual-answer-demo .answer-input { max-width: none; }
+}

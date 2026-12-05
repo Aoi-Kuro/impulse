@@ -2242,6 +2242,10 @@ function renderSolveAll() {
   // soon as math-cache.js runs, so this is usually a no-op wait.
   // Its sets' maths built at deploy (js/math-cache.js) too.
   const sets = solveAllProblems.map(p => p._quizNum || selectedQuizNum);
+  // The loading screen goes up now, not after the cache and the prebuilt
+  // maths load: until then the page showed empty (user 2026-12-05).
+  if (container) container.style.opacity = '0';
+  if (screen) { screen.classList.remove('colliding', 'leaving'); screen.classList.add('active'); }
   initMathCache()
     .then(() => (typeof loadPrebuiltMath === 'function' ? loadPrebuiltMath(sets) : null))
     .then(() => {
@@ -2876,9 +2880,21 @@ function setThemeMode(light) {
   if (_currentLightMode() !== light) toggleTheme();
 }
 
-// Restore saved preference
+// Restore saved preference. Follow device (display.followDeviceTheme, on by
+// default, js/settings.js) or nothing saved yet: the device's mode from the
+// first paint, so a light phone never flashes dark first.
+function _deviceModeAtStart() {
+  let follow = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem('flux_settings') || 'null');
+    if (saved && saved.display && saved.display.followDeviceTheme === false && localStorage.getItem('flux_follow_device')) follow = false;
+  } catch (e) { /* default: follow */ }
+  const stored = localStorage.getItem(STORAGE_PREFIX + '-theme');
+  if ((follow || !stored) && window.matchMedia) return matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  return stored === 'light' ? 'light' : 'dark';
+}
 (function () {
-  if (localStorage.getItem(STORAGE_PREFIX + '-theme') === 'light') {
+  if (_deviceModeAtStart() === 'light') {
     document.body.classList.add('light');
     document.getElementById('themeTrack').classList.add('on');
   }
@@ -3424,7 +3440,7 @@ function exitAppOrChoiceToLanding() {
 
 // ─── Version checker ──────────────────────────────────────────────────────────
 // This page's current version. Bump this string whenever you publish an update.
-const CURRENT_VERSION = '9.0.1';
+const CURRENT_VERSION = '9.1.0';
 
 // The manifest is polled every "poll.update" of site-version.json
 // (js/site-config.js), 5 minutes by default, while the tab is visible.
