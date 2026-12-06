@@ -130,8 +130,14 @@ function renderChangelog() {
     hiddenRun = null;
   }
 
+  // The other course's note for a version this course shows its own note
+  // for (one per course, js/data/changelog.js) is left out, not hidden:
+  // revealed, it read as the same version twice.
+  const ownVersions = new Set(CHANGELOG.filter(isVisible).map((e) => e.version));
+
   for (let i = 0; i < CHANGELOG.length; i++) {
     const entry = CHANGELOG[i];
+    if (!isVisible(entry) && ownVersions.has(entry.version)) continue;
     // A major release is two entries: what changed, then its headline.
     const next = CHANGELOG[i + 1];
     const pair = next && next.version === entry.version && changelogLevel(entry.version) === 0

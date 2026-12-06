@@ -417,7 +417,7 @@ function closeStatsScreen() {
   stats.classList.remove('stats-idle');
   setTimeout(() => {
     stats.classList.remove('visible', 'fading-out');
-    landing.classList.remove('hidden');
+    revealLandingScreen(landing);
     if (typeof restoreScreenScroll === 'function') restoreScreenScroll(_statsLandingScrollY);
     if (typeof showNewSplash === 'function') showNewSplash();
     // Restore field lines

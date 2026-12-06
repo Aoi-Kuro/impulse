@@ -24,7 +24,11 @@ const OFFLINE_MODE_CACHE_NAME = 'flux-offline-mode-v1';
 const OFFLINE_MODE_DB_NAME = 'flux-offline-mode';
 const OFFLINE_MODE_STORE = 'flags';
 
-function writeOfflineModeUntilFlag(until) {
+function writeOfflineModeUntilFlag(until) { writeOfflineFlag('until', until || null); }
+
+// One value in the flags store sw.js reads: 'until' above, or 'app' (the
+// desktop app's offline copy, below).
+function writeOfflineFlag(key, value) {
   if (typeof indexedDB === 'undefined') return;
   try {
     const req = indexedDB.open(OFFLINE_MODE_DB_NAME, 1);
@@ -33,7 +37,7 @@ function writeOfflineModeUntilFlag(until) {
       const db = req.result;
       try {
         const tx = db.transaction(OFFLINE_MODE_STORE, 'readwrite');
-        tx.objectStore(OFFLINE_MODE_STORE).put(until || null, 'until');
+        tx.objectStore(OFFLINE_MODE_STORE).put(value, key);
         tx.oncomplete = () => db.close();
         tx.onerror = () => db.close();
       } catch (e) { db.close(); }
@@ -865,4 +869,91 @@ function _renderSettingsOfflineSections() {
       </button>
     </div>
   ` + cacheSection + backupSection;
+}
+
+// ── Desktop app: an offline copy, always ─────────────────────────────────
+// Inside the Impulse / Lumen desktop app (window.__impulseApp, set by the app
+// before this page's own scripts run), Go offline's download keeps itself
+// current in the background: after every new site version, and at least
+// once a day. It fills the same cache, without the 24 h block: sw.js answers
+// from it only when the network can't (respondApp). Once a full copy is in,
+// the app is told (offlineReady), and from then on it opens straight into
+// the site, connection or not. Browsers never run any of this.
+const APP_COPY_KEY = STORAGE_PREFIX + '-app-offline-copy';   // { version, at }
+const APP_COPY_MAX_AGE = 24 * 60 * 60 * 1000;
+const APP_COPY_DELAY = 15 * 1000;                             // after the page has settled
+let _appCopyRunning = false;
+
+function inDesktopApp() {
+  return !!(window.__impulseApp && typeof window.__impulseApp === 'object');
+}
+
+function _appCopyTellApp() {
+  try { if (typeof window.__impulseApp.offlineReady === 'function') window.__impulseApp.offlineReady(); } catch (e) { /* older app */ }
+}
+
+async function refreshAppOfflineCopy() {
+  if (!inDesktopApp() || _appCopyRunning || typeof caches === 'undefined') return;
+  if (!navigator.onLine || isOfflineModeActive() || offlineDownloadState.status === 'downloading') return;
+  let rec = {};
+  try { rec = JSON.parse(localStorage.getItem(APP_COPY_KEY) || '{}') || {}; } catch (e) { /* none yet */ }
+  const version = typeof CURRENT_VERSION === 'string' ? CURRENT_VERSION : '';
+  const have = await caches.match('index.html', { cacheName: OFFLINE_MODE_CACHE_NAME }).catch(() => null);
+  if (have && rec.version === version && Date.now() - (rec.at || 0) < APP_COPY_MAX_AGE) {
+    writeOfflineFlag('app', true);
+    _appCopyTellApp();
+    return;
+  }
+
+  _appCopyRunning = true;
+  try {
+    let rows = null, fonts = [];
+    try {
+      rows = await fetchPublishedSolutionsForOffline();
+      fonts = await discoverSolutionFontUrls(rows);
+    } catch (e) { rows = null; }
+    const { files, optional } = await buildOfflineManifest(fonts);
+    const cache = await caches.open(OFFLINE_MODE_CACHE_NAME);
+    const store = async (url, res) => cache.put(url, res.redirected
+      ? new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: res.headers })
+      : res);
+    // index.html last, and only once everything it loads is in: a copy is
+    // either the old build whole or the new one whole.
+    const rest = files.filter((f) => f !== 'index.html');
+    let failed = 0;
+    await runWithConcurrency(rest, 3, async (url) => {
+      try {
+        const res = await fetch(url, { cache: 'no-cache' });
+        if (res && res.ok) await store(url, res);
+        else if (!(res && res.status === 404 && optional.has(url))) failed++;
+      } catch (e) { failed++; }
+    });
+    if (failed) return;   // tried again on the next load, or when the connection is back
+    const shell = await fetch('index.html', { cache: 'no-cache' });
+    if (!shell || !shell.ok) return;
+    await store('index.html', shell);
+    if (rows) {
+      await cache.put(OFFLINE_SOLUTIONS_URL, new Response(JSON.stringify(rows), {
+        headers: { 'Content-Type': 'application/json' },
+      })).catch(() => {});
+    }
+    // Files of builds gone by.
+    const keep = new Set([...files, OFFLINE_SOLUTIONS_URL].map((f) => new URL(f, document.baseURI).href));
+    for (const req of await cache.keys()) {
+      if (!keep.has(new URL(req.url).href.split('?')[0]) && !keep.has(req.url)) await cache.delete(req);
+    }
+    localStorage.setItem(APP_COPY_KEY, JSON.stringify({ version, at: Date.now() }));
+    writeOfflineFlag('app', true);
+    _appCopyTellApp();
+  } catch (e) {
+    console.warn('App offline copy:', e);
+  } finally {
+    _appCopyRunning = false;
+  }
+}
+
+if (inDesktopApp()) {
+  setTimeout(refreshAppOfflineCopy, APP_COPY_DELAY);
+  window.addEventListener('online', () => setTimeout(refreshAppOfflineCopy, 3000));
+  setInterval(refreshAppOfflineCopy, 6 * 60 * 60 * 1000);
 }

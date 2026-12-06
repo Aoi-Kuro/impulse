@@ -7,11 +7,16 @@
 //
 // When: once per page load at most, on Home, with at least one empty slot
 // showing, at least 24 h after this device first opened the site, at most
-// once a week and twice in all. Never inside Safe Exam Browser.
+// once a week and twice in all. Only for signed-in users, and only once the
+// account's own theme is known (Settings sync has just checked in): a theme
+// picked on another device, not yet here, rules it out. Never inside Safe
+// Exam Browser.
 (function () {
   if (typeof STORAGE_PREFIX === 'undefined') return;
   const FIRST_KEY = STORAGE_PREFIX + '-first-seen';
   const OFFER_KEY = STORAGE_PREFIX + '-theme-offer';
+  const THEME_STORE = STORAGE_PREFIX + '-color-theme';   // js/themes.js THEME_KEY
+  const SYNC_WAIT = 12000;   // the sync's own request gives up after 10 s
   const DAY = 24 * 3600 * 1000;
   const MAX_SHOWS = 2;
 
@@ -38,10 +43,14 @@
   const landing = document.getElementById('landingScreen');
   const onHome = () => landing && !landing.classList.contains('hidden') && landing.dataset.view === 'home';
 
+  const signedIn = () => typeof getForumNickname === 'function' && !!getForumNickname();
+  const savedTheme = () => (typeof getColorTheme === 'function' ? getColorTheme() : 'default');
+
   function due() {
     const r = record();
     const now = Date.now();
-    return !document.documentElement.classList.contains('lockdown') &&
+    return signedIn() &&
+      !document.documentElement.classList.contains('lockdown') &&
       typeof getColorTheme === 'function' && getColorTheme() === 'default' &&
       Array.isArray(window.RD_THEMES) && typeof window.applyRdTheme === 'function' &&
       now - firstSeen >= DAY &&
@@ -67,10 +76,31 @@
     return rest;
   }
 
+  // Resolves true once this browser's theme is the account's: sync off by
+  // choice (this browser's theme is then the one), a check-in within the
+  // last 30 s, or the next one succeeding. Paused, offline, failed or slow:
+  // false, and no offer this time (nothing is counted).
+  function accountThemeKnown() {
+    if (typeof settingsSyncEnabled !== 'function' || typeof _ssCanSync !== 'function') return Promise.resolve(false);
+    if (!settingsSyncEnabled()) return Promise.resolve(true);
+    if (!_ssCanSync()) return Promise.resolve(false);
+    const fresh = () => {
+      const m = typeof _ssReadMeta === 'function' ? _ssReadMeta() : null;
+      return !!(m && m.idn && m.idn.nick === getForumNickname() && Date.now() - m.at < 30 * 1000);
+    };
+    if (fresh() && !_ssInFlight) return Promise.resolve(true);
+    return new Promise((res) => {
+      const done = (e) => { clearTimeout(t); document.removeEventListener('settings-sync-done', done); res(!!(e && e.detail && e.detail.ok)); };
+      const t = setTimeout(done, SYNC_WAIT);
+      document.addEventListener('settings-sync-done', done);
+      if (!_ssInFlight) syncSettingsNow();   // none on its way: ask now
+    });
+  }
+
   const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
   const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>';
 
-  let offer = null;   // { id, card, uiFont, stop }
+  let offer = null;   // { id, card, saved, stop }
 
   function setTheme(id, uiFont) {
     const change = () => {
@@ -83,9 +113,13 @@
     if (typeof runThemeChange === 'function') runThemeChange(change); else change();
   }
 
-  function show() {
+  async function show() {
+    if (!forced) {
+      if (!due()) return;
+      if (!(await accountThemeKnown())) return;
+    }
     const box = document.getElementById('homeSlots');
-    if (!box || !(forced ? onHome() : due())) return;
+    if (!box || offer || !(forced ? onHome() : due())) return;   // again: sync may have brought a theme
     const free = slotsToTake(box);
     if (!free.length) return;
     const pool = window.RD_THEMES.filter((t) => t.id !== 'default');
@@ -95,8 +129,7 @@
       try { localStorage.setItem(OFFER_KEY, JSON.stringify({ count: (r.count || 0) + 1, last: Date.now() })); } catch (e) { return; }
     }
 
-    const uiFont = typeof getSetting === 'function' ? getSetting('display', 'uiFont') : undefined;
-    const before = typeof getColorTheme === 'function' ? getColorTheme() : 'default';
+    const saved = savedTheme();
     const card = document.createElement('div');
     card.className = 'home-slot home-scenario theme-offer';
     card.style.gridColumn = `span ${free.length}`;
@@ -117,10 +150,23 @@
     if (typeof rdFadeIn === 'function') rdFadeIn(card);
     setTheme(theme.id, 'theme');
 
-    // Leaving Home (another view or screen) ends it.
+    // Leaving Home (another view or screen) ends it. So does a theme saved
+    // meanwhile (Settings sync from another device, another tab) or the card
+    // being drawn over (the slots redrawn after a sync): the saved theme shows.
     const watch = new MutationObserver(() => { if (!onHome()) end(false); });
     watch.observe(landing, { attributes: true, attributeFilter: ['class', 'data-view'] });
-    offer = { id: theme.id, card, uiFont, before, stop: () => watch.disconnect() };
+    const check = () => { if (offer && (savedTheme() !== offer.saved || !offer.card.isConnected)) end(false); };
+    const onStorage = (e) => { if (e.key === THEME_STORE) check(); };
+    document.addEventListener('settings-sync-done', check);
+    window.addEventListener('storage', onStorage);
+    offer = {
+      id: theme.id, card, saved,
+      stop: () => {
+        watch.disconnect();
+        document.removeEventListener('settings-sync-done', check);
+        window.removeEventListener('storage', onStorage);
+      },
+    };
 
     card.querySelector('.to-yes').addEventListener('click', () => end(true));
     card.querySelector('.to-no').addEventListener('click', () => end(false));
@@ -132,7 +178,9 @@
     offer = null;
     o.stop();
     if (keep && typeof pickDesignTheme === 'function') pickDesignTheme(o.id);   // saves it, font included
-    else setTheme(o.before, o.uiFont);
+    // Not kept: whatever is saved now (it may have changed meanwhile), font too.
+    else setTheme(savedTheme(), typeof getSetting === 'function' ? getSetting('display', 'uiFont') : undefined);
+    if (o.card.isConnected && !(typeof renderScenarioSlots === 'function')) o.card.remove();
     // The slots come back (fading in) whether it was kept or not.
     if (typeof renderScenarioSlots === 'function') {
       renderScenarioSlots();

@@ -271,6 +271,9 @@ body.is-scrolled::-webkit-scrollbar-track {
 }
 .rd-nav-link:hover { opacity: 0.85; }
 .rd-nav-link[aria-current="page"] { font-weight: 600; }
+/* Download: browser tabs only (index.html marks the installed app). */
+html.app-installed .rd-nav-download,
+html.lockdown .rd-nav-download { display: none; }
 /* Each link is as wide as its bold self from the start (a hidden bold copy
    of its label, data-label in index.html), so turning bold on the open
    page no longer nudges the links beside it. */
@@ -352,6 +355,8 @@ body.is-scrolled::-webkit-scrollbar-track {
     z-index: 5;
   }
   .rd-nav-phone .rd-nav-link { padding: 12px 0; font-size: 15px; }
+  /* Five links (App included) still fit a 360px phone. */
+  html:not(.app-installed):not(.lockdown) .rd-nav-phone { gap: max(20px, min(28px, calc((100vw - 272px) / 4))); }
   .rd-nav-dot {
     display: none;
     position: absolute;
@@ -1557,7 +1562,7 @@ body.rd-clock-away #liveQuizTimer { transition: opacity 0.2s ease, visibility 0s
   font-weight: 500;
   letter-spacing: normal;
 }
-#appPage > .actions .btn-primary { background: var(--rd-btn); color: #ffffff; }
+#appPage > .actions .btn-primary { background: var(--rd-btn); color: var(--rd-on-btn); }
 #appPage > .actions .btn-primary:hover { background: var(--rd-btn-hover); opacity: 1; }
 #appPage > .actions .btn-primary:disabled { opacity: 0.45; }
 #appPage > .actions .btn-secondary { background: var(--surface); color: var(--text); border: none; }
@@ -2893,7 +2898,7 @@ body.light { --rd-text2: #3a3a3c; }
 #solutionScreen .solution-navbtn:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--rd-chip) 85%, var(--text)); }
 #solutionScreen .solution-navbtn:disabled { opacity: 1; color: var(--muted); }
 /* Next is the way on: blue until the last step. */
-#solutionScreen #solutionNext:not(:disabled) { background: var(--rd-btn); color: #ffffff; }
+#solutionScreen #solutionNext:not(:disabled) { background: var(--rd-btn); color: var(--rd-on-btn); }
 #solutionScreen #solutionNext:not(:disabled):hover { background: var(--rd-btn-hover); }
 #solutionScreen .solution-dots { gap: 5px; min-height: 5px; }
 #solutionScreen .solution-dots i {
@@ -3937,7 +3942,7 @@ body.light { --rd-warn: #9a5200; --rd-warn-bg: rgba(201, 90, 0, 0.1); }
   letter-spacing: normal;
   text-transform: none;
 }
-#leaveQuizModal .modal-choice-btn:hover { background: var(--rd-btn-hover); border: none; color: #ffffff; }
+#leaveQuizModal .modal-choice-btn:hover { background: var(--rd-btn-hover); border: none; color: var(--rd-on-btn); }
 #leaveQuizModal .modal-choice-btn-danger,
 #leaveQuizModal .modal-choice-btn-danger:hover { background: var(--rd-bad-bg); color: var(--rd-bad); }
 
@@ -4543,8 +4548,8 @@ body.light .editor-access-panel { box-shadow: 0 14px 44px rgba(0, 0, 0, 0.12); }
   transition: background-color .15s ease;
 }
 .editor-access-btn:hover { color: var(--text); background: color-mix(in srgb, var(--rd-chip) 85%, var(--text)); }
-.editor-access-btn.primary { background: var(--rd-btn); color: #ffffff; font-weight: 600; }
-.editor-access-btn.primary:hover { background: var(--rd-btn-hover); color: #ffffff; filter: none; }
+.editor-access-btn.primary { background: var(--rd-btn); color: var(--rd-on-btn); font-weight: 600; }
+.editor-access-btn.primary:hover { background: var(--rd-btn-hover); color: var(--rd-on-btn); filter: none; }
 html.settings-reduce-motion .editor-access-panel { transform: none; }
 
 /* ── Figure credit (the "i" on a figure): the modern popover ── */

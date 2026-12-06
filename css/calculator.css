@@ -140,7 +140,7 @@ body.light #calculator {
 }
 .calc-key-fn { background: var(--calc-key-fn); font-family: var(--font-math); font-size: 15px; }
 .calc-key-op { background: var(--calc-key-op); font-family: var(--font-math); font-size: 15px; }
-.calc-key-eq { grid-column: span 4; background: var(--rd-btn); color: #ffffff; }
+.calc-key-eq { grid-column: span 4; background: var(--rd-btn); color: var(--rd-on-btn); }
 .calc-key:hover { filter: brightness(1.15); }
 body.light .calc-key:hover { filter: brightness(0.96); }
 .calc-key:active { filter: brightness(1.3); }

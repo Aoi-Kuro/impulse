@@ -2188,7 +2188,7 @@ html:has(#forumScreen.visible) { overflow: hidden; }
   cursor: pointer;
   transition: background-color 0.15s, color 0.15s, opacity 0.15s;
 }
-#forumScreen .forum-composer-body-row:has(.forum-body-input:not(:placeholder-shown)) #forumSendBtn { background: var(--rd-btn); color: #ffffff; }
+#forumScreen .forum-composer-body-row:has(.forum-body-input:not(:placeholder-shown)) #forumSendBtn { background: var(--rd-btn); color: var(--rd-on-btn); }
 #forumScreen .forum-send-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 #forumScreen .forum-send-btn.busy,
 #forumScreen .forum-send-btn:disabled { opacity: 0.5; cursor: default; }
@@ -2494,7 +2494,7 @@ body.light #pushPermissionModalBackdrop { background: rgba(0, 0, 0, 0.25); }
   transition: background-color 0.15s;
 }
 .forum-eq-modal-actions .forum-eq-modal-btn.primary,
-#pushPermissionModalBackdrop .stats-modal-btn.primary { background: var(--rd-btn); color: #ffffff; }
+#pushPermissionModalBackdrop .stats-modal-btn.primary { background: var(--rd-btn); color: var(--rd-on-btn); }
 .forum-eq-modal-actions .forum-eq-modal-btn.primary:hover,
 #pushPermissionModalBackdrop .stats-modal-btn.primary:hover { background: var(--rd-btn-hover); }
 
@@ -2705,7 +2705,7 @@ body.light .stats-modal-box.acct-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.1
   transition: background-color 0.15s, opacity 0.15s;
 }
 .acct-btn:hover { background: color-mix(in srgb, var(--rd-chip) 86%, var(--text)); }
-.acct-btn.primary { background: var(--rd-btn); color: #ffffff; font-weight: 600; }
+.acct-btn.primary { background: var(--rd-btn); color: var(--rd-on-btn); font-weight: 600; }
 .acct-btn.primary:hover { background: var(--rd-btn-hover); }
 .acct-btn.danger { background: var(--wrong); color: #ffffff; font-weight: 600; }
 .acct-btn.danger:hover { background: var(--wrong); opacity: 0.9; }
@@ -2788,7 +2788,7 @@ body.light .stats-modal-box.gs-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18)
   cursor: pointer;
   transition: background-color 0.15s, color 0.15s;
 }
-.gs-go-btn { background: var(--rd-btn); color: #ffffff; }
+.gs-go-btn { background: var(--rd-btn); color: var(--rd-on-btn); }
 .gs-go-btn:hover { background: var(--rd-btn-hover); }
 .gs-alt-btn { background: var(--rd-chip); color: var(--text); }
 .gs-alt-btn:hover { background: color-mix(in srgb, var(--rd-chip) 86%, var(--text)); }

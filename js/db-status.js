@@ -107,8 +107,8 @@ function checkDbStatus({ force = false } = {}) {
 // One line for a spot too small for the box, or null when the database isn't
 // the reason.
 function dbProblemText() {
-  if (dbOffline()) return 'The project\'s database is offline right now.';
-  if (_dbState === 'down') return 'The project\'s database isn\'t responding right now. Try again in a bit.';
+  if (dbOffline()) return 'The database is offline: maintenance, or the course is paused.';
+  if (_dbState === 'down') return 'The database isn\'t responding. Try again in a bit.';
   return null;
 }
 
@@ -125,9 +125,8 @@ function _fillDbOfflineBox(box) {
     ? 'the admin'
     : `<a href="${DB_ADMIN_LINK}" target="_blank" rel="noopener">the admin</a>`;
   box.setAttribute('role', 'status');
-  box.innerHTML = 'The project\'s database is currently offline. This is most likely because the '
-    + 'course isn\'t active this semester, or, less likely, because of a Supabase outage. '
-    + `Please contact ${admin} if you need the project now.`;
+  box.innerHTML = 'The database is offline: maintenance, or the course is paused this semester. '
+    + `Contact ${admin} if you need it now.`;
 }
 
 // A box for a spot that only exists after a failure.

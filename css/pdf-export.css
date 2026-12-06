@@ -552,7 +552,7 @@ body.light { --pdfx-stage: #f0f0f3; }
   cursor: pointer;
   transition: background-color 0.15s, opacity 0.15s;
 }
-.pdfx-btn.primary { background: var(--rd-btn); color: #ffffff; font-weight: 600; }
+.pdfx-btn.primary { background: var(--rd-btn); color: var(--rd-on-btn); font-weight: 600; }
 .pdfx-btn.primary:hover { background: var(--rd-btn-hover); }
 .pdfx-btn:disabled { opacity: 0.45; cursor: default; }
 

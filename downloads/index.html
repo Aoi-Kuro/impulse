@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head data-course="phys161">
+<!-- /downloads (a folder, so any server finds it): how to install
+     the site as an app, one tab per platform, the visitor's own picked at
+     the start (#windows, #macos, #linux, #android or #ios picks one too).
+     The top bar's Download link (App on phones) leads here, shown only in
+     a browser tab (index.html). Self-contained like 404.html: the site's
+     top bar and theme, nothing of the app's scripts but the course names
+     (js/course-config.js). data-course must match index.html's. -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Download</title>
+<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png?v=1.0.6">
+<!-- The same manifest as the site: Chrome and Edge can install from here,
+     and the app still opens at the main page (its start_url). -->
+<link rel="manifest" href="/favicon/site.webmanifest?v=1.0.6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@200;600&family=Kanit:ital,wght@1,900&display=swap" rel="stylesheet">
+<script src="/js/course-config.js"></script>
+<script>
+  // Light or dark and the colour theme the site was last left in, as in
+  // 404.html.
+  (function () {
+    var root = document.documentElement, light = false, id = null, st = null;
+    try {
+      st = JSON.parse(localStorage.getItem('flux_settings') || 'null');
+      var follow = !(st && st.display && st.display.followDeviceTheme === false && localStorage.getItem('flux_follow_device'));
+      var saved = localStorage.getItem(STORAGE_PREFIX + '-theme');
+      light = (follow || !saved) && window.matchMedia ? matchMedia('(prefers-color-scheme: light)').matches : saved === 'light';
+      id = localStorage.getItem('flux_rd_theme');
+    } catch (e) { /* no storage: dark */ }
+    if (light) root.classList.add('light');
+    // The fonts, as on the site: the colour theme's (css/themes.css), or
+    // the one picked in Settings > Display > Font over it (index.html's
+    // applyUiFont): [text font, title font, what to fetch].
+    var TF = {
+      paper: ['Literata', 'Fraunces', 'family=Literata:wght@400;500;600&family=Fraunces:wght@600'],
+      blueprint: ['IBM Plex Sans', 'IBM Plex Mono', 'family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@600'],
+      chalk: ['Nunito', 'Patrick Hand', 'family=Nunito:wght@400;600;700&family=Patrick+Hand'],
+      phosphor: ['Space Mono', 'VT323', 'family=Space+Mono:wght@400;700&family=VT323'],
+      twilight: ['Quicksand', 'Fredoka', 'family=Quicksand:wght@400;500;600;700&family=Fredoka:wght@600']
+    };
+    var UF = { atkinson: 'Atkinson Hyperlegible Next', golos: 'Golos Text', hanken: 'Hanken Grotesk', mona: 'Mona Sans', inter: 'Inter', outfit: 'Outfit', source: 'Source Sans 3' };
+    var ui = null;
+    try {
+      var fid = st && st.display && st.display.uiFont;
+      if (fid === 'outfit' && !localStorage.getItem('flux_font_inter')) fid = 'inter';
+      ui = UF[fid] || null;
+    } catch (e) { /* the theme's font */ }
+    var tf = TF[id] || null, fetchFonts = tf ? tf[2] : '';
+    if (ui && ui !== 'Inter') fetchFonts += (fetchFonts ? '&' : '') + 'family=' + ui.replace(/ /g, '+') + ':wght@400;500;600;700';
+    if (fetchFonts) {
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?' + fetchFonts + '&display=swap';
+      document.head.appendChild(link);
+    }
+    var sans = ui || (tf && tf[0]), title = tf ? (ui || tf[1]) : null;
+    if (sans) root.style.setProperty('--sans', "'" + sans + "', system-ui, sans-serif");
+    if (title) root.style.setProperty('--display', "'" + title + "', system-ui, sans-serif");
+    // [bg, surface, text, muted, accent, button, text on button], dark then light
+    var P = {"paper":[["#1b1712","#25201a","#ece3d3","#9a8c78","#e3a76f","#e3a76f","#1b1712"],["#ebe3d2","#fbf7ee","#2b2520","#857766","#8c2f1b","#8c2f1b","#ffffff"]],"blueprint":[["#0b2342","#0f2f58","#e6f1ff","#86a3c8","#5fd0ff","#5fd0ff","#04203d"],["#dfe8f4","#f6faff","#0d2a4d","#5d7699","#0b5cad","#0b5cad","#ffffff"]],"chalk":[["#1f2b26","#27362f","#f1f0e8","#93a199","#f6d860","#f6d860","#1f2b26"],["#dfe7df","#f8faf6","#1e2b25","#66786e","#2f6f4f","#2f6f4f","#ffffff"]],"phosphor":[["#090b07","#10150d","#b6f39a","#62904f","#ffb000","#ffb000","#090b07"],["#e4ecdb","#f6f9f1","#1a2a14","#5e7255","#0f7a2f","#0f7a2f","#ffffff"]],"twilight":[["#1d1730","#282042","#f3edff","#9d92c0","#c4a5ff","#c4a5ff","#1d1730"],["#efe4f4","#fffaff","#2d2340","#83779a","#7c4dff","#7c4dff","#ffffff"]]};
+    var p = P[id];
+    if (!p) return;
+    p = p[light ? 1 : 0];
+    var v = '--bg:' + p[0] + ';--surface:' + p[1] + ';--tb-surface:' + p[1] + ';--chip:color-mix(in srgb,' + p[2] + ' 9%,' + p[1] + ');' +
+      '--pill:color-mix(in srgb,' + p[1] + ' 88%,transparent);--bar:color-mix(in srgb,' + p[1] + ' 85%,transparent);' +
+      '--text:' + p[2] + ';--sec:' + p[3] + ';--accent:' + p[4] + ';--btn:' + p[5] + ';--on-btn:' + p[6] + ';';
+    var s = document.createElement('style');
+    s.textContent = ':root:root{' + v.replace(/;/g, ' !important;') + '}';
+    document.head.appendChild(s);
+  })();
+</script>
+<style>
+  :root {
+    --bg: #0b0b0c; --surface: #161618; --chip: #232326; --line: rgba(255, 255, 255, 0.08);
+    --text: #f5f5f7; --sec: #8e8e93; --accent: #2997ff;
+    --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --display: 'Inter Tight', 'Inter', system-ui, sans-serif;
+  }
+  html.light {
+    --bg: #e9e9ee; --surface: #ffffff; --chip: #e8e8ed; --line: rgba(0, 0, 0, 0.08);
+    --text: #1d1d1f; --sec: #6e6e73; --accent: #0066cc;
+  }
+  * { box-sizing: border-box; }
+  html { scrollbar-gutter: stable; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── The site's top bar, as in 404.html, with its links and Log in ── */
+  @font-face { font-family: 'Kanit'; font-style: italic; font-weight: 900; font-display: swap; src: local('Kanit Black Italic'), local('Kanit-BlackItalic'), url('/vendor/fonts/kanit/Kanit-BlackItalic.ttf') format('truetype'); }
+  :root { --tb-line: rgba(255, 255, 255, 0.09); --tb-surface: #161618; }
+  html.light { --tb-line: rgba(0, 0, 0, 0.08); --tb-surface: #ffffff; }
+  .tb {
+    font-family: var(--sans);
+    position: sticky; top: 0; z-index: 1000; height: 56px;
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--tb-line);
+  }
+  ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+  .tb-in { position: absolute; top: 0; height: 56px; left: max(48px, calc((100% - 1120px) / 2)); right: max(48px, calc((100% - 1120px) / 2)); display: flex; align-items: center; justify-content: space-between; font-feature-settings: 'cv11', 'ss01'; }
+  @media (max-width: 599px) { .tb-in { left: 20px; right: 20px; } }
+  .tb-logo { display: flex; align-items: center; height: 56px; color: var(--text); text-decoration: none; }
+  .tb-logo:hover { opacity: 0.85; }
+  .tb-logo img { width: 22px; height: auto; display: block; }
+  .tb-word { margin-left: 10px; font-family: 'Kanit', 'Inter', sans-serif; font-size: 17px; font-weight: 900; font-style: italic; letter-spacing: 0.03em; line-height: 17px; }
+  .tb-course { margin-left: 16px; padding-left: 12px; border-left: 1px solid var(--tb-line); font-size: 13px; font-weight: 500; line-height: 16px; color: var(--sec); white-space: nowrap; }
+  .tb-right { display: flex; align-items: center; gap: 32px; font-size: 14px; }
+  .tb-nav { display: flex; gap: 32px; }
+  .tb-nav a, .tb-row a { position: relative; padding: 8px 0; color: var(--text); text-decoration: none; font-size: 14px; line-height: normal; display: inline-flex; flex-direction: column; align-items: center; }
+  /* As wide as their bold selves, like the site's links. */
+  .tb-nav a::before, .tb-row a::before { content: attr(data-label) / ""; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; white-space: nowrap; }
+  .tb-nav a:hover, .tb-row a:hover { opacity: 0.75; }
+  .tb-nav a[aria-current="page"], .tb-row a[aria-current="page"] { font-weight: 600; }
+  .tb-login { padding: 7px 16px; border-radius: 980px; background: var(--btn, #0071e3); color: var(--on-btn, #ffffff); text-decoration: none; font-size: 14px; font-weight: 500; line-height: 18.2px; }
+  .tb-login:hover { filter: brightness(1.08); }
+  .tb-account { width: 34px; height: 34px; border: 1px solid var(--tb-line); border-radius: 10px; background: var(--tb-surface); display: flex; align-items: center; justify-content: center; color: var(--text); text-decoration: none; font-size: 14px; font-weight: 600; }
+  .tb-account[hidden], .tb-login[hidden] { display: none; }
+  .tb-account { overflow: hidden; }
+  .tb-avatar { width: 62%; height: 62%; display: flex; animation: dlFade 0.25s ease both; }
+  .tb-avatar svg { width: 100%; height: 100%; display: block; border-radius: 3px; }
+  .tb-row { display: none; }
+  @media (max-width: 1023px) {
+    .tb-right, .tb-nav { gap: 28px; }
+    .tb-nav a { padding: 12px 0; }
+    .tb-login { padding: 8px 16px; }
+    .tb-account { width: 40px; height: 40px; }
+  }
+  @media (min-width: 600px) and (max-width: 719px) { .tb-course { display: none; } }
+  @media (max-width: 599px) {
+    .tb-logo img { width: 20px; }
+    .tb-word { margin-left: 9px; font-size: 16px; line-height: 16px; }
+    .tb-course { margin-left: 13px; padding-left: 10px; font-size: 12px; }
+    .tb-nav { display: none; }
+    .tb-account { width: 44px; height: 44px; }
+    .tb-login { padding: 9px 16px; }
+    .tb-row { display: flex; gap: max(20px, min(28px, calc((100vw - 272px) / 4))); height: 44px; padding: 0 20px; border-bottom: 1px solid var(--tb-line); }
+    .tb-row a { padding: 12px 0; font-size: 15px; }
+  }
+
+  /* ── The page: the site's 760px column and page title ── */
+  .page { max-width: 760px; margin: 0 auto; padding: 18px 20px 72px; }
+  .title-row { display: flex; align-items: center; gap: 14px; }
+  .back { width: 34px; height: 34px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text); background: var(--chip); }
+  .back:hover { filter: brightness(1.1); }
+  .back svg, .step-ic svg, .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  h1 { margin: 0; font-family: var(--display); font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  .lead { margin: 14px 0 0; font-size: 16px; line-height: 1.55; color: var(--sec); max-width: 600px; }
+  .note { margin: 18px 0 0; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); font-size: 14px; line-height: 1.5; }
+  .note[hidden] { display: none; }
+
+  /* The platform switcher: a pill of tabs, the open one raised. */
+  .seg-wrap { margin-top: 26px; overflow-x: auto; scrollbar-width: none; }
+  .seg-wrap::-webkit-scrollbar { display: none; }
+  .seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 980px; background: var(--chip); }
+  .seg button {
+    position: relative; height: 38px; padding: 0 20px; border: 0; border-radius: 980px;
+    background: transparent; color: var(--sec); font: 500 14px var(--sans); white-space: nowrap; cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-selected="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+  .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* Your own device: a dot above its name. */
+  .seg button.mine::after { content: ''; position: absolute; top: 6px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+  .mine-caption { margin: 10px 0 0 4px; font-size: 13px; color: var(--sec); min-height: 18px; }
+
+  .panel { margin-top: 18px; display: grid; gap: 14px; }
+  .card { padding: 22px 24px 24px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
+  .card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .card h2 { margin: 0; font-size: 18px; font-weight: 600; }
+  .tag { padding: 3px 10px; border-radius: 980px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-size: 12px; font-weight: 600; }
+  .card p { margin: 8px 0 0; font-size: 15px; line-height: 1.55; color: var(--sec); }
+  ol.steps { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; counter-reset: step; }
+  ol.steps li { counter-increment: step; position: relative; padding-left: 38px; font-size: 15px; line-height: 1.55; min-height: 26px; }
+  ol.steps li::before {
+    content: counter(step); position: absolute; left: 0; top: -1px; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--chip); color: var(--text); font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center;
+  }
+  kbd { padding: 1px 7px; border-radius: 6px; background: var(--chip); font: 500 13px var(--sans); white-space: nowrap; }
+  .actions { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn { height: 44px; padding: 0 22px; border: 0; border-radius: 980px; display: inline-flex; align-items: center; gap: 8px; font: 500 15px var(--sans); text-decoration: none; cursor: pointer; }
+  .btn.primary { background: var(--btn, #0071e3); color: var(--on-btn, #ffffff); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn[hidden], .actions[hidden], .card[hidden] { display: none; }
+  .actions { align-items: center; }
+  .btn-meta { font-size: 13px; color: var(--sec); }
+  /* Between Install now and the steps. */
+  .or { margin: 18px 0 2px; display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--sec); }
+  .or::before, .or::after { content: ''; height: 1px; flex: 1; background: var(--line); }
+  .or::before { display: none; }
+  .or[hidden] { display: none; }
+
+  /* The Store's own bag icon in the button. */
+  .btn-logo { width: 22px; height: 22px; margin-left: -4px; display: block; }
+
+  /* The installer's warning, with a small copy of SmartScreen's screen
+     and the two places to click marked. */
+  .warn { margin-top: 18px; padding: 16px 18px 18px; border-radius: 16px; border: 1px solid color-mix(in srgb, #f5a623 45%, transparent); background: color-mix(in srgb, #f5a623 9%, var(--surface)); }
+  .warn-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+  .warn-head svg { width: 18px; height: 18px; flex: none; fill: none; stroke: #f5a623; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .card .warn p { margin-top: 6px; font-size: 14px; }
+  .warn ol.steps { margin-top: 12px; }
+  .warn ol.steps li { font-size: 14px; }
+  .ss { margin: 16px auto 0; max-width: 420px; padding: 16px 18px 14px; border-radius: 4px; background: #0b62b3; color: #fff; font-family: 'Segoe UI', system-ui, sans-serif; }
+  .ss-title { font-size: 19px; font-weight: 300; }
+  .ss-text { margin-top: 8px; font-size: 12px; line-height: 1.45; opacity: 0.92; }
+  .ss-more { margin-top: 8px; font-size: 12px; }
+  .ss-more .ss-hit { text-decoration: underline; }
+  .ss-btns { margin-top: 14px; display: flex; justify-content: flex-end; gap: 8px; }
+  .ss-btn { min-width: 92px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.85); font-size: 12px; text-align: center; }
+  .card .warn-alt { margin-top: 14px; font-size: 14px; color: var(--text); }
+  .warn-alt a { color: var(--accent); font-weight: 600; }
+  .ss-hit { outline: 2px solid #ffd54a; outline-offset: 3px; border-radius: 2px; }
+
+  /* Arriving: the page's parts rise in one after another. */
+  @keyframes dlFade { from { opacity: 0; } }
+  @keyframes dlRise { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes dlFromRight { from { opacity: 0; transform: translateX(18px); } }
+  @keyframes dlFromLeft { from { opacity: 0; transform: translateX(-18px); } }
+  .page > * { animation: dlRise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .page > :nth-child(2) { animation-delay: 0.05s; }
+  .page > :nth-child(3) { animation-delay: 0.1s; }
+  .page > :nth-child(4) { animation-delay: 0.14s; }
+  .page > :nth-child(5) { animation-delay: 0.18s; }
+  .page > :nth-child(6) { animation-delay: 0.22s; }
+  .panel > .card { animation: dlRise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .panel > .card:nth-child(1) { animation-delay: 0.24s; }
+  .panel > .card:nth-child(2) { animation-delay: 0.3s; }
+  .panel > .card:nth-child(3) { animation-delay: 0.36s; }
+  /* Switching: the raised pill slides to the new tab, and the new cards
+     come in from the side it moved towards. */
+  .seg { position: relative; }
+  .seg button { z-index: 1; }
+  .seg button[aria-selected="true"] { background: transparent; box-shadow: none; }
+  .seg-ind { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 980px; background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); pointer-events: none; }
+  .seg.ready .seg-ind { transition: transform 0.38s cubic-bezier(0.3, 0.8, 0.25, 1), width 0.38s cubic-bezier(0.3, 0.8, 0.25, 1); }
+  .panel.from-right > .card, .panel.from-left > .card { animation-duration: 0.38s; animation-delay: 0s; }
+  .panel.from-right > .card { animation-name: dlFromRight; }
+  .panel.from-left > .card { animation-name: dlFromLeft; }
+  .panel.from-right > .card:nth-child(2), .panel.from-left > .card:nth-child(2) { animation-delay: 0.05s; }
+  .panel.from-right > .card:nth-child(3), .panel.from-left > .card:nth-child(3) { animation-delay: 0.1s; }
+  @media (prefers-reduced-motion: reduce) {
+    .page > *, .panel > .card, .tb-avatar { animation: none !important; }
+    .seg.ready .seg-ind { transition: none; }
+  }
+
+  @media (max-width: 599px) {
+    .page { padding-top: 18px; }
+    h1 { font-size: 24px; }
+    .lead { font-size: 15px; }
+    .seg button { padding: 0 14px; }
+    .card { padding: 18px 18px 20px; border-radius: 18px; }
+  }
+</style>
+</head>
+<body>
+<header class="tb">
+  <div class="tb-in">
+    <a class="tb-logo" href="/" title="Main menu">
+      <img src="/favicon/favicon.svg" alt="Logo">
+      <span class="tb-word" id="tbWord"></span>
+      <span class="tb-course" id="tbCourse"></span>
+    </a>
+    <div class="tb-right">
+      <nav class="tb-nav" aria-label="Main">
+        <a href="/#forum" data-label="Forum">Forum</a>
+        <a href="/#stats" data-label="Stats">Stats</a>
+        <a href="/#manual" data-label="Manual">Manual</a>
+        <a href="/#settings" data-label="Settings">Settings</a>
+        <a href="/downloads" data-label="Download" aria-current="page">Download</a>
+      </nav>
+      <a class="tb-login" id="tbLogin" href="/#login">Log in</a>
+      <a class="tb-account" id="tbAccount" href="/#account" aria-label="Your account" hidden></a>
+    </div>
+  </div>
+</header>
+<nav class="tb-row" aria-label="Main">
+  <a href="/#forum" data-label="Forum">Forum</a>
+  <a href="/#stats" data-label="Stats">Stats</a>
+  <a href="/#manual" data-label="Manual">Manual</a>
+  <a href="/#settings" data-label="Settings">Settings</a>
+  <a href="/downloads" data-label="App" aria-current="page">App</a>
+</nav>
+<script>
+  // The course's names, and Log in or your initial, as on the site.
+  (function () {
+    if (typeof BRAND_NAME === 'string') document.getElementById('tbWord').textContent = BRAND_NAME;
+    if (typeof COURSE_CODE_DISPLAY === 'string') document.getElementById('tbCourse').textContent = COURSE_CODE_DISPLAY;
+    var name = '';
+    try {
+      name = localStorage.getItem(STORAGE_PREFIX + '_forum_nickname') || '';
+      if (!name) {
+        var pending = JSON.parse(localStorage.getItem(STORAGE_PREFIX + '_pending_account') || 'null');
+        name = (pending && pending.nickname) || '';
+      }
+    } catch (e) { /* no storage: Log in */ }
+    if (name) {
+      var acc = document.getElementById('tbAccount');
+      // Your identicon from the site's own cache (js/forum.js
+      // setCachedAvatarSvg), as the main page shows it; else the letter.
+      var svg = null;
+      try {
+        var cache = JSON.parse(localStorage.getItem(STORAGE_PREFIX + '_forum_avatar_cache') || 'null');
+        var entry = cache && cache[name.toLowerCase()];
+        svg = entry && typeof entry.svg === 'string' && /^\s*<svg[\s>]/i.test(entry.svg) ? entry.svg : null;
+      } catch (e) { /* the letter */ }
+      if (svg) acc.innerHTML = '<span class="tb-avatar">' + svg + '</span>';
+      else acc.textContent = name.charAt(0).toUpperCase();
+      acc.title = name + ' | Your stats';
+      acc.hidden = false;
+      document.getElementById('tbLogin').hidden = true;
+    }
+  })();
+</script>
+
+<main class="page">
+  <div class="title-row">
+    <a class="back" href="/" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></a>
+    <h1>Download</h1>
+  </div>
+  <p class="lead" id="lead"></p>
+  <p class="note" id="installedNote" hidden></p>
+
+  <div class="seg-wrap">
+    <div class="seg" role="tablist" aria-label="Your device" id="seg"></div>
+  </div>
+  <p class="mine-caption" id="mineCaption"></p>
+  <section class="panel" id="panel" role="tabpanel" aria-live="polite"></section>
+</main>
+
+<script>
+(function () {
+  const app = typeof APP_NAME === 'string' ? APP_NAME : 'the app';
+  const storeId = typeof MS_STORE_ID === 'string' ? MS_STORE_ID : '';
+  document.title = app + ' | Download';
+  document.getElementById('lead').textContent =
+    `Install ${app} as an app: it opens in its own window, starts from your desktop or home screen and works offline.`;
+
+  // Already the app: the installed web app, or the Windows app.
+  let installed = false;
+  try {
+    installed = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches ||
+      matchMedia('(display-mode: minimal-ui)').matches || navigator.standalone === true || !!window.__impulseApp;
+  } catch (e) { /* treated as a browser tab */ }
+  if (installed) {
+    const note = document.getElementById('installedNote');
+    note.textContent = `You are already in the ${app} app. These steps are for your other devices.`;
+    note.hidden = false;
+  }
+
+  // Chrome and Edge offer their own install prompt; kept for the
+  // Install now buttons below.
+  let prompt = null;
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    prompt = e;
+    document.querySelectorAll('[data-install]').forEach((b) => { b.hidden = false; });
+  });
+  addEventListener('appinstalled', () => {
+    prompt = null;
+    document.querySelectorAll('[data-install]').forEach((b) => { b.hidden = true; });
+  });
+
+  const icon = {
+    store: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 12H5L4 8Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>',
+    shield: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6l-8-3Z"></path><path d="M12 8v5"></path><path d="M12 16.5h.01"></path></svg>',
+    install: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>',
+  };
+  // Chrome and Edge on a Mac or Linux (Windows has the Store and the installer).
+  const chromium = {
+    title: 'Chrome or Edge',
+    steps: [
+      'Open this site in Google Chrome or Microsoft Edge.',
+      'Click the install icon at the right end of the address bar.',
+      'No icon? In Chrome, open <kbd>⋮</kbd> → <kbd>Cast, save and share</kbd> → <kbd>Install page as app</kbd>. In Edge, open <kbd>⋯</kbd> → <kbd>Apps</kbd> → <kbd>Install ' + app + '</kbd>.',
+      `Click <kbd>Install</kbd>. ${app} now opens from the Dock or your app launcher.`,
+    ],
+    install: true,
+  };
+
+  const exeUrl = `/downloads/${app}-setup.exe`;
+  const storeUrl = storeId ? `https://apps.microsoft.com/detail/${storeId}` : '';
+  const PLATFORMS = [
+    {
+      id: 'windows', label: 'Windows', name: 'Windows',
+      cards: [
+        storeId && {
+          title: 'Microsoft Store', tag: 'Recommended',
+          text: `The Windows app. It keeps its own copy of ${app}, so it always works offline, and Windows tells you when someone replies to you or mentions you in the forum. The Store keeps it up to date.`,
+          html: `<div class="actions"><a class="btn primary" href="${storeUrl}" target="_blank" rel="noopener"><img class="btn-logo" src="/downloads/ms-store-icon.svg" alt="" width="22" height="22">Get it from Microsoft Store</a></div>`,
+        },
+        {
+          // The same app as an installer, served next to this page
+          // (downloads/<App>-setup.exe, from impulse-desktop's NSIS build).
+          // Hidden if the file isn't there.
+          id: 'exe', title: 'Installer',
+          text: `The same app without the Store. It installs just for you, with no admin rights needed.`,
+          html: `<div class="actions"><a class="btn primary" href="${exeUrl}" download>${icon.install}Download for Windows</a><span class="btn-meta" id="exeMeta">.exe</span></div>
+            <div class="warn">
+              <div class="warn-head">${icon.shield}Windows will warn you. That's expected.</div>
+              <p>The installer isn't signed with a paid certificate, so Windows doesn't know it yet and asks you to confirm. It's the same app as in the Store.</p>
+              <ol class="steps">
+                <li>If your browser says the file <i>isn't commonly downloaded</i>, open the download's <kbd>⋯</kbd> menu and choose <kbd>Keep</kbd>, then <kbd>Keep anyway</kbd>.</li>
+                <li>Run the file. On the blue <i>Windows protected your PC</i> screen, click <kbd>More info</kbd>, then <kbd>Run anyway</kbd>:</li>
+              </ol>
+              <div class="ss" aria-hidden="true">
+                <div class="ss-title">Windows protected your PC</div>
+                <div class="ss-text">Microsoft Defender SmartScreen prevented an unrecognized app from starting. Running this app might put your PC at risk.</div>
+                <div class="ss-more"><span class="ss-hit">More info</span></div>
+                <div class="ss-btns"><span class="ss-btn ss-hit">Run anyway</span><span class="ss-btn">Don't run</span></div>
+              </div>
+              ${storeUrl ? `<p class="warn-alt">Rather not click Run anyway? <a href="${storeUrl}" target="_blank" rel="noopener">Get the official version from Microsoft Store</a>: it's signed by Microsoft, so Windows doesn't ask.</p>` : ''}
+            </div>`,
+        },
+      ],
+    },
+    {
+      id: 'macos', label: 'macOS', name: 'macOS',
+      cards: [
+        {
+          title: 'Safari',
+          steps: [
+            'Open this site in Safari (macOS Sonoma or later).',
+            'In the menu bar, choose <kbd>File</kbd> → <kbd>Add to Dock</kbd>.',
+            `Click <kbd>Add</kbd>. ${app} now opens from the Dock and Launchpad.`,
+          ],
+        },
+        chromium,
+      ],
+    },
+    {
+      id: 'linux', label: 'Linux', name: 'Linux and ChromeOS',
+      cards: [
+        Object.assign({}, chromium, { text: 'Chromium works the same way. Firefox can’t install sites as apps.' }),
+      ],
+    },
+    {
+      id: 'android', label: 'Android', name: 'Android',
+      cards: [
+        {
+          title: 'Chrome',
+          steps: [
+            'Open this site in Chrome.',
+            'Tap <kbd>⋮</kbd> at the top right.',
+            'Tap <kbd>Add to Home screen</kbd>, then <kbd>Install</kbd>.',
+            `${app} now sits on your home screen and in your app list.`,
+          ],
+          install: true,
+        },
+        {
+          title: 'Samsung Internet',
+          steps: [
+            'Tap <kbd>☰</kbd> at the bottom right.',
+            'Tap <kbd>Add page to</kbd> → <kbd>Home screen</kbd>.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'ios', label: 'iOS', name: 'iPhone and iPad',
+      cards: [
+        {
+          title: 'Safari',
+          steps: [
+            'Open this site in Safari.',
+            'Tap <kbd>Share</kbd>, the square with an arrow: at the bottom on iPhone, at the top on iPad.',
+            'Scroll down and tap <kbd>Add to Home Screen</kbd>.',
+            `If you see <kbd>Open as Web App</kbd>, leave it on. Tap <kbd>Add</kbd>: ${app} is now on your home screen.`,
+          ],
+        },
+        {
+          title: 'Chrome or Edge',
+          steps: [
+            'Tap <kbd>Share</kbd> in the address bar.',
+            'Tap <kbd>Add to Home Screen</kbd>, then <kbd>Add</kbd>.',
+          ],
+        },
+      ],
+    },
+  ];
+
+  // Your device, from the browser: iPads ask for the Mac site, so a Mac
+  // with a touch screen is an iPad.
+  function detect() {
+    const ua = navigator.userAgent || '';
+    const plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+    if (/iPhone|iPad|iPod/.test(ua) || (/Mac/i.test(plat) && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/Android/i.test(ua)) return 'android';
+    if (/Win/i.test(plat) || /Windows/.test(ua)) return 'windows';
+    if (/Mac/i.test(plat)) return 'macos';
+    if (/Linux|X11|CrOS|Chrome OS/i.test(plat + ' ' + ua)) return 'linux';
+    return '';
+  }
+  const mine = detect();
+
+  // The installer's size, once (null: not on this server).
+  const exeInfo = fetch(exeUrl, { method: 'HEAD', cache: 'no-store' })
+    .then((r) => (r.ok ? Number(r.headers.get('content-length')) || 0 : null))
+    .catch(() => 0);
+
+  const seg = document.getElementById('seg');
+  const panel = document.getElementById('panel');
+  const caption = document.getElementById('mineCaption');
+  const ind = document.createElement('span');
+  ind.className = 'seg-ind';
+  ind.setAttribute('aria-hidden', 'true');
+  seg.appendChild(ind);
+  // The raised pill under the open tab.
+  function placeInd() {
+    const on = seg.querySelector('[aria-selected="true"]');
+    if (!on) return;
+    ind.style.width = on.offsetWidth + 'px';
+    ind.style.transform = `translateX(${on.offsetLeft}px)`;
+  }
+  addEventListener('resize', placeInd);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeInd);
+  let shownIndex = -1;
+  PLATFORMS.forEach((p) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.id = 'tab-' + p.id;
+    b.textContent = p.label;
+    b.setAttribute('aria-controls', 'panel');
+    if (p.id === mine) { b.classList.add('mine'); b.title = 'Your device'; }
+    b.addEventListener('click', () => show(p.id, true));
+    seg.appendChild(b);
+  });
+  // Arrow keys move between the tabs.
+  seg.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const tabs = [...seg.querySelectorAll('[role="tab"]')];
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    next.focus();
+    next.click();
+  });
+
+  function card(c) {
+    const steps = c.steps ? `<ol class="steps">${c.steps.map((s) => `<li>${s}</li>`).join('')}</ol>` : '';
+    // Install now comes first, as the quick way; the steps after "or by
+    // hand" do the same. Both stay hidden unless the browser offers it.
+    const quick = c.install
+      ? `<div class="actions" data-install hidden><button type="button" class="btn primary">${icon.install}Install now</button><span class="btn-meta">One click, your browser asks to confirm</span></div>
+         <div class="or" data-install hidden><span>or by hand</span></div>`
+      : '';
+    return `<article class="card"${c.id ? ` data-card="${c.id}"` : ''}>
+      <div class="card-head"><h2>${c.title}</h2>${c.tag ? `<span class="tag">${c.tag}</span>` : ''}</div>
+      ${c.text ? `<p>${c.text}</p>` : ''}${quick}${steps}${c.html || ''}
+    </article>`;
+  }
+
+  function show(id, byHand) {
+    const p = PLATFORMS.find((x) => x.id === id) || PLATFORMS[0];
+    const index = PLATFORMS.indexOf(p);
+    if (byHand && index === shownIndex) return;
+    panel.classList.remove('from-right', 'from-left');
+    if (byHand && shownIndex >= 0) {
+      void panel.offsetWidth; // restart the cards' animation
+      panel.classList.add(index > shownIndex ? 'from-right' : 'from-left');
+    }
+    shownIndex = index;
+    [...seg.querySelectorAll('[role="tab"]')].forEach((b) => {
+      const on = b.id === 'tab-' + p.id;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+      if (on && byHand) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    placeInd();
+    panel.setAttribute('aria-labelledby', 'tab-' + p.id);
+    panel.innerHTML = p.cards.filter(Boolean).map(card).join('');
+    panel.querySelectorAll('[data-install]').forEach((el) => { el.hidden = !prompt; });
+    panel.querySelectorAll('[data-install] button').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!prompt) return;
+        prompt.prompt();
+        try { await prompt.userChoice; } catch (e) { /* closed */ }
+      });
+    });
+    const own = PLATFORMS.find((x) => x.id === mine);
+    const exeCard = panel.querySelector('[data-card="exe"]');
+    if (exeCard) exeInfo.then((size) => {
+      if (size === null) { exeCard.hidden = true; return; }
+      const meta = exeCard.querySelector('#exeMeta');
+      if (meta && size) meta.textContent = `.exe | ${(size / 1048576).toFixed(1)} MB`;
+    });
+    caption.textContent = !own ? '' : p.id === mine ? 'Your device' : `Your device: ${own.name}`;
+    if (byHand) {
+      try { history.replaceState(null, '', '#' + p.id); } catch (e) { /* ignore */ }
+    }
+  }
+
+  const asked = location.hash.slice(1).toLowerCase();
+  show(PLATFORMS.some((p) => p.id === asked) ? asked : (mine || 'windows'), false);
+  // Slides only from now on, not into its first place.
+  requestAnimationFrame(() => requestAnimationFrame(() => seg.classList.add('ready')));
+})();
+</script>
+</body>
+</html>

@@ -1,9 +1,10 @@
 {
-  "version": "9.2.0",
+  "version": "9.3.0",
   "editor": "1.1.2",
   "min_version": "",
   "poll": {},
   "off": [],
   "sync_paused": false,
-  "purge_id": ""
+  "purge_id": "",
+  "app": { "exe": "1.0.0", "store": "1.0.0" }
 }

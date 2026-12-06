@@ -41,3 +41,43 @@ function cssVarRgba(name, alpha, el) {
 function quizSeriesColor(n) {
   return cssVar(`--q${n}`);
 }
+
+/* ── Browser bars follow the theme ────────────────────────────────────
+   <meta name="theme-color"> (index.html) colours the phone's status bar,
+   and on most Android phones the navigation bar, around the installed app
+   and Chrome's address bar: kept to the page's own background, so the bars
+   blend into every theme, light or dark. Without it Android used the
+   manifest's colour (favicon/site.webmanifest). Again after any theme or
+   light/dark change, once its colour transition has finished. */
+(function () {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) return;
+  const toHex = (rgb) => {
+    const m = (rgb || '').match(/[\d.]+/g);
+    if (!m || m.length < 3 || (m.length > 3 && +m[3] === 0)) return null;
+    return '#' + m.slice(0, 3).map((v) => Math.round(+v).toString(16).padStart(2, '0')).join('');
+  };
+  function sync() {
+    if (!document.body) return;
+    const hex = toHex(getComputedStyle(document.body).backgroundColor) || cssVar('--bg');
+    if (hex && meta.content !== hex) meta.content = hex;
+  }
+  let t1 = 0, t2 = 0;
+  function soon() {
+    clearTimeout(t1); clearTimeout(t2);
+    t1 = setTimeout(sync, 30);
+    t2 = setTimeout(sync, 450);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sync);
+  else sync();
+  window.addEventListener('load', sync);
+  const watch = { attributes: true, attributeFilter: ['class', 'data-theme', 'data-rd-theme', 'style'] };
+  const mo = new MutationObserver(soon);
+  mo.observe(document.documentElement, watch);
+  if (document.body) mo.observe(document.body, watch);
+  else document.addEventListener('DOMContentLoaded', () => mo.observe(document.body, watch));
+  if (window.matchMedia) {
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', soon);
+  }
+})();

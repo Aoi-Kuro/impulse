@@ -5157,7 +5157,7 @@ async function pollForumUnread() {
   // than an exact unbounded count like the old head-count-only query.
   const { data, error } = await client
     .from('forum_messages_public')
-    .select('id, body, reply_to_author_name')
+    .select('id, body, reply_to_author_name, author_name')
     .gt('id', lastSeenId)
     .order('id', { ascending: false })
     .limit(FORUM_UNREAD_MENTION_SCAN_LIMIT);
@@ -5169,6 +5169,36 @@ async function pollForumUnread() {
     ? data.some(msg => forumBodyMentionsName(msg.body, ownNameLower) || (msg.reply_to_author_name || '').toLowerCase() === ownNameLower)
     : false;
   setForumUnreadBadge(count, mentioned);
+  if (data && ownNameLower) notifyForumMentionsInApp(data, ownNameLower);
+}
+
+// ── Desktop app: Windows notifications ──
+// WebView2 has no web push, so inside the desktop app a mention or a reply
+// to you is shown as a Windows notification by the app itself, while it is
+// open and not in front (the badge already says it when it is). Same
+// messages the push would be sent for; Go silent keeps it quiet. The first
+// check only notes where things stand: nothing older is announced.
+const FORUM_APP_NOTIFIED_KEY = STORAGE_PREFIX + '-app-notified-id';
+function notifyForumMentionsInApp(rows, ownNameLower) {
+  const app = window.__impulseApp;
+  if (!app || typeof app.notify !== 'function') return;
+  const top = rows.reduce((m, r) => Math.max(m, r.id || 0), 0);
+  const seen = +localStorage.getItem(FORUM_APP_NOTIFIED_KEY) || 0;
+  if (top > seen) localStorage.setItem(FORUM_APP_NOTIFIED_KEY, String(top));
+  if (!seen) return;
+  const silent = typeof getSetting === 'function' && getSetting('notifications', 'goSilent') === true;
+  if (silent || (!document.hidden && document.hasFocus())) return;
+  rows
+    .filter((r) => r.id > seen && (r.author_name || '').toLowerCase() !== ownNameLower)
+    .sort((a, b) => a.id - b.id)
+    .slice(-3)
+    .forEach((r) => {
+      const mention = forumBodyMentionsName(r.body, ownNameLower);
+      const reply = (r.reply_to_author_name || '').toLowerCase() === ownNameLower;
+      if (!mention && !reply) return;
+      const who = r.author_name || 'Someone';
+      app.notify(reply && !mention ? `${who} replied to you` : `${who} mentioned you`, String(r.body || '').replace(/\s+/g, ' ').trim());
+    });
 }
 
 function startForumPolling() {
@@ -5607,7 +5637,7 @@ function closeForumScreen(forceLanding) {
     }
 
     // Original behavior: opened from the landing screen's own Forum button.
-    landing.classList.remove('hidden');
+    revealLandingScreen(landing);
     if (typeof showNewSplash === 'function') showNewSplash();
   }, 280);
 }

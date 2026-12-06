@@ -7,3 +7,7 @@
 # address bar keeps /check. The target is "/", not /index.html: Pages
 # redirects that to "/", which would lose /check and the code after it.
 /check  /  200
+
+# The Download page is downloads/index.html (/downloads); the
+# singular address leads there too.
+/download  /downloads  301

@@ -424,6 +424,7 @@ async function syncSettingsNow(opts) {
   _ssPushTimer = null;
   const sentAt = Date.now();
   const nickAtStart = getForumNickname();
+  let ok = false;
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/sync-settings`, {
       method: 'POST',
@@ -474,6 +475,7 @@ async function syncSettingsNow(opts) {
     _ssLastFailed = false;
     _ssApplyToPage(changed);
     if (json.identity_id) _ensureSettingsRealtime(json.identity_id);
+    ok = true;
   } catch (e) {
     console.error('Settings sync error:', e);
     _ssLastFailed = true;
@@ -482,6 +484,9 @@ async function syncSettingsNow(opts) {
   } finally {
     _ssInFlight = false;
     _ssRenderStatus();
+    // js/theme-offer.js waits for this: the account's theme, not just this
+    // browser's copy, decides whether a new theme is offered.
+    document.dispatchEvent(new CustomEvent('settings-sync-done', { detail: { ok } }));
   }
   if (_ssAgain) { _ssAgain = false; syncSettingsNow(); }
 }

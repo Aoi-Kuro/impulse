@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- Public privacy policy (linked from the Microsoft Store listing). The text
+     is the manual's "What is stored" section (course/manual.json,
+     id stats-tracking) plus the desktop app; keep the two in step. -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy | Impulse</title>
+<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg">
+<style>
+  :root { --bg:#0b0b0c; --surface:#161618; --text:#ececee; --muted:#9a9aa2; --line:#2a2a2e; --accent:#8ab4ff;
+          font-family:"Inter","Segoe UI",system-ui,sans-serif; color-scheme:dark; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f6f7; --surface:#fff; --text:#1b1b1f; --muted:#62626a; --line:#dedee2; --accent:#1f5fd1; color-scheme:light; } }
+  body { margin:0; background:var(--bg); color:var(--text); line-height:1.6; font-size:15px; }
+  main { max-width:760px; margin:0 auto; padding:40px 20px 64px; }
+  h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:19px; margin:32px 0 8px; } h3 { font-size:16px; margin:24px 0 6px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  a { color:var(--accent); } code { font-size:13px; }
+  table { width:100%; border-collapse:collapse; margin:12px 0; background:var(--surface); border-radius:10px; overflow:hidden; }
+  th, td { text-align:left; vertical-align:top; padding:9px 12px; border-bottom:1px solid var(--line); }
+  th { font-weight:600; } tr:last-child td { border-bottom:0; }
+  ul { padding-left:20px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Privacy</h1>
+<p class="sub">Impulse | <a href="https://impulsus.pages.dev/">impulsus.pages.dev</a> | the website and the Impulse desktop app</p>
+<h2>What is stored</h2>
+<p>What the database keeps, and who can see it. No email, real name or browser details are stored.</p><table><thead><tr><th>Data</th><th>Who sees it</th></tr></thead><tbody><tr><td>Nickname, avatar, join date</td><td>everyone, next to your posts</td></tr><tr><td>A salted hash of your PIN (the PIN itself stays on your devices)</td><td>nobody</td></tr><tr><td>Practice exam attempts (set, date, duration, score, what you typed) and Entire set progress</td><td>only your devices; others see site-wide totals</td></tr><tr><td>Settings, theme and problem flags, while settings sync is on</td><td>only your devices</td></tr><tr><td>Forum messages, with edits and replies</td><td>everyone</td></tr><tr><td>A random ID for this browser, with its first and last visit</td><td>it's saved with every forum message you post, so anyone reading the forum's public data can see it, and with it look up your join date and your message and attempt counts</td></tr><tr><td>A salted hash of a secret kept in this browser, which proves requests come from it</td><td>nobody</td></tr><tr><td>Flags you send and posting-ban counters</td><td>nobody; used for moderation</td></tr><tr><td>A push address, if tag notifications are on</td><td>nobody</td></tr></tbody></table><p>Filters, and settings while sync is off, never leave your browser.</p><h3>Services</h3><ul><li>Supabase keeps the database, in Frankfurt, Germany: <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> | <a href="https://supabase.com/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a> | <a href="https://supabase.com/features/logs-analytics" target="_blank" rel="noopener noreferrer">Logs &amp; Analytics</a>.</li><li>Cloudflare hosts the site and processes each request (IP address, user agent, request details): <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</li><li>OpenAI checks messages and nicknames for abuse. Google Gemini answers <code>@gemini</code>, converts <code>&amp;…&amp;</code> math and reviews flagged messages; its raw answers are kept 30 days for debugging. DiceBear draws avatars from nicknames.</li><li>OpenAI: <a href="https://openai.com/policies/privacy-policy/" target="_blank" rel="noopener noreferrer">Privacy Policy</a>. Google Gemini: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> | <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Gemini API Terms</a>.</li></ul><h3>How long</h3><p>Everything stays while your account exists. You can download a copy or delete the account at any time, from the site’s manual (Account).</p>
+<h2>The desktop app</h2>
+<p>The Impulse app for Windows opens this same website in its own window, so everything above applies to it too. On top of that it keeps, on your computer only:</p>
+<ul>
+<li>an offline copy of the site’s files and solutions, so the app works without internet;</li>
+<li>the window’s size and position, and whether the offline copy is ready.</li>
+</ul>
+<p>Forum notifications are shown by Windows from the app itself; no push address is created for them. Files you export (like PDFs) are saved to your Downloads folder. The app collects nothing else and sends nothing beyond what the website does. Uninstalling it removes all of the above from your computer.</p>
+<h2>Contact</h2>
+<p>Questions or requests: open an issue at <a href="https://github.com/Aoi-Kuro/impulse/issues" target="_blank" rel="noopener noreferrer">github.com/Aoi-Kuro/impulse</a>, or post in the site’s forum.</p>
+</main>
+</body>
+</html>

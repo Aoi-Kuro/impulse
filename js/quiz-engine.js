@@ -3038,14 +3038,24 @@ function scrollScreenToTop() {
 
 function restoreScreenScroll(y) {
   const top = Number.isFinite(y) ? y : 0;
-  // Wait until the restored screen is back in flow so the browser has a real
-  // document height to scroll against. Two frames also covers browsers that
-  // defer layout after a display/class change.
+  // At once, in the frame the screen comes back (scrolling makes the browser
+  // lay the page out first, so the height is real): waiting showed the screen
+  // at the old place for a frame or two and then jumped. Checked again two
+  // frames on, for a page that grew in between.
+  window.scrollTo({ top, left: 0, behavior: 'auto' });
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      window.scrollTo({ top, left: 0, behavior: 'auto' });
+      if (Math.abs((window.scrollY || 0) - top) > 1) window.scrollTo({ top, left: 0, behavior: 'auto' });
     });
   });
+}
+
+// The main screen coming back from Stats, Settings, Manual, the Forum or the
+// license page: it fades in, as the other screen faded out, instead of
+// appearing all at once.
+function revealLandingScreen(landing) {
+  if (typeof fadeInScreen === 'function') fadeInScreen(landing, 240);
+  else landing.classList.remove('hidden');
 }
 
 // ─── Screen transition helpers ────────────────────────────────────────────────
@@ -3440,7 +3450,7 @@ function exitAppOrChoiceToLanding() {
 
 // ─── Version checker ──────────────────────────────────────────────────────────
 // This page's current version. Bump this string whenever you publish an update.
-const CURRENT_VERSION = '9.2.0';
+const CURRENT_VERSION = '9.3.0';
 
 // The manifest is polled every "poll.update" of site-version.json
 // (js/site-config.js), 5 minutes by default, while the tab is visible.

@@ -273,6 +273,8 @@
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- The phone's status and navigation bars: set to the theme's background by js/theme-colors.js. -->
+<meta name="theme-color" content="#0b0b0c">
 
 <!-- ── Open Graph / Telegram / Social preview ─────────────────────────────── -->
 <meta property="og:type"        content="website" />
@@ -319,12 +321,12 @@
 <script>document.title = APP_NAME;</script>
 
 
-<link rel="icon" type="image/png" href="/favicon/favicon-96x96.png?v=1.0.5" sizes="96x96" />
-<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg?v=1.0.5" />
-<link rel="shortcut icon" href="/favicon/favicon.ico?v=1.0.5" />
-<link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png?v=1.0.5" />
+<link rel="icon" type="image/png" href="/favicon/favicon-96x96.png?v=1.0.6" sizes="96x96" />
+<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg?v=1.0.6" />
+<link rel="shortcut icon" href="/favicon/favicon.ico?v=1.0.6" />
+<link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png?v=1.0.6" />
 <meta name="apple-mobile-web-app-title" content="Impulse" />
-<link rel="manifest" href="/favicon/site.webmanifest?v=1.0.5" />
+<link rel="manifest" href="/favicon/site.webmanifest?v=1.0.6" />
 
 <!-- ── Google Sans Flex (official, free under SIL OFL via Google Fonts) —
      used only for the "Gemini" bot label/messages in the forum, so the
@@ -694,6 +696,7 @@
     <a href="#" class="rd-nav-link" data-label="Stats" data-nav="stats" onclick="topNavGo('stats');return false;">Stats</a>
     <a href="#" class="rd-nav-link" data-label="Manual" data-nav="manual" onclick="topNavGo('manual');return false;">Manual</a>
     <a href="#" class="rd-nav-link" data-label="Settings" data-nav="settings" onclick="topNavGo('settings');return false;">Settings</a>
+    <a href="/downloads" class="rd-nav-link rd-nav-download" data-label="Download" data-nav="download" onclick="topNavGo('download');return false;">Download</a>
   </nav>
   <!-- Your avatar's circle by default (its identicon fades in once
        loaded); Log in instead, decided right here before the first paint,
@@ -729,7 +732,32 @@
   <a href="#" class="rd-nav-link" data-label="Stats" data-nav="stats" onclick="topNavGo('stats');return false;">Stats</a>
   <a href="#" class="rd-nav-link" data-label="Manual" data-nav="manual" onclick="topNavGo('manual');return false;">Manual</a>
   <a href="#" class="rd-nav-link" data-label="Settings" data-nav="settings" onclick="topNavGo('settings');return false;">Settings</a>
+  <a href="/downloads" class="rd-nav-link rd-nav-download" data-label="App" data-nav="download" onclick="topNavGo('download');return false;">App</a>
 </nav>
+<!-- Download (App on phones) leads to downloads/index.html, and only shows when
+     the site runs in a browser tab (and the device hasn't opened the app
+     in 30 days): not in the installed web app (its own
+     window), the Windows app (window.__impulseApp, set by impulse-desktop) or
+     Safe Exam Browser (css/redesign.css). -->
+<script>
+  (function () {
+    var installed = false;
+    try {
+      installed = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches ||
+        matchMedia('(display-mode: minimal-ui)').matches || navigator.standalone === true || !!window.__impulseApp;
+    } catch (e) { /* old browser: show the link */ }
+    // A browser tab of a device that has the app: the app notes each time
+    // it runs, and a tab in the same browser (shared storage: Chrome and
+    // Edge, computer or Android) hides the link for 30 days after. The
+    // Windows app and iPhone home-screen apps keep their own storage.
+    var SEEN = STORAGE_PREFIX + '_app_seen';
+    try {
+      if (installed) localStorage.setItem(SEEN, String(Date.now()));
+      else if (Date.now() - (Number(localStorage.getItem(SEEN)) || 0) < 30 * 864e5) installed = true;
+    } catch (e) { /* no storage: this window's own answer */ }
+    if (installed) document.documentElement.classList.add('app-installed');
+  })();
+</script>
 
 <!-- Theme picker panel -->
 <div class="theme-panel" id="themePanel">
@@ -2392,6 +2420,7 @@
       'js/settings.js',
       'js/settings-search.js',
       'js/offline-mode.js',
+      'js/app-update.js',
       'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
       'js/site-visits.js',
       'js/forum.js',

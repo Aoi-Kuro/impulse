@@ -39,6 +39,7 @@ const DEPLOY_MESSAGE = '';
 // minors; fixes and small touches are patches, merged where they came
 // together. Until then the site counted up to 15.0.0.
 const CHANGELOG = [
+  { version: "9.3.0", note: "A Download page to install the site as an app on any device, a Windows app that works offline and sends notifications, and a privacy policy.", scope: 0 },
   { version: "9.2.0", note: "Holiday drawings beside the clock, a New Year garland on the top bar, a main screen that goes quiet when you step away, new Misc settings, and a more accurate ML model.", scope: 1 },
   { version: "9.2.0", note: "Holiday drawings beside the clock, a New Year garland on the top bar, a main screen that goes quiet when you step away, new Misc settings, and ML-based practice exams for this course too.", scope: 2 },
   { version: "9.1.1", note: "Nicknames use Latin letters only; Gemini replies to English posts only.", scope: 0 },

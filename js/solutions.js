@@ -64,6 +64,9 @@ const SOLUTIONS_OFFLINE_URL = 'offline-data/solutions.json';
 let solutionsOfflineRows = null;    // the downloaded rows, read once per window
 
 function solutionsOfflineActive() {
+  // The desktop app with no connection: the copy it keeps current
+  // (js/offline-mode.js refreshAppOfflineCopy).
+  if (window.__impulseApp && navigator.onLine === false) return true;
   try {
     const raw = JSON.parse(localStorage.getItem('flux_settings') || 'null');
     const until = raw && raw.offline && raw.offline.until;

@@ -345,7 +345,7 @@ def check_html(rel, minified, problems):
 # build checks it and lists what it will do. The poll limits and the "off"
 # names are read from js/site-config.js itself, so the two can't drift apart.
 MANIFEST = 'site-version.json'
-MANIFEST_KEYS = {'version', 'editor', 'min_version', 'poll', 'off', 'sync_paused', 'purge_id'}
+MANIFEST_KEYS = {'version', 'editor', 'min_version', 'poll', 'off', 'sync_paused', 'purge_id', 'app'}
 VERSION_RE = re.compile(r'^\d+(?:\.\d+)*$')
 OFF_EFFECT = {
     'realtime': 'Realtime is OFF: no live connections, every tab relies on its poll intervals.',
@@ -357,6 +357,13 @@ def _vcmp(a, b):
     n = max(len(pa), len(pb))
     pa, pb = pa + [0] * (n - len(pa)), pb + [0] * (n - len(pb))
     return (pa > pb) - (pa < pb)
+
+def _app_name():
+    """The course's appName (js/course-config.js), as in <App>-setup.exe."""
+    head = re.search(r'<head\b[^>]*\bdata-course="([^"]+)"', _read('index.html')).group(1)
+    cfg = _read('js/course-config.js')
+    block = cfg[cfg.index(f'  {head}: {{'):]
+    return re.search(r"appName:\s*'([^']+)'", block).group(1)
 
 def _read(rel):
     return open(os.path.join(SRC, rel), encoding='utf-8').read()
@@ -436,6 +443,23 @@ def check_manifest(problems):
     update_s = poll_table['update'][0]
     if isinstance(data.get('poll'), dict) and isinstance(data['poll'].get('update'), (int, float)):
         update_s = data['poll']['update']
+
+    # "app": the newest Windows app per channel (js/app-update.js); older apps lock until updated.
+    if 'app' in data:
+        av = data['app']
+        if not isinstance(av, dict) or set(av) - {'exe', 'store'}:
+            bad('"app" must look like {"exe": "1.0.1", "store": "1.0.0"} (the Windows app would ignore it)')
+        else:
+            for ch, v in av.items():
+                if not (isinstance(v, str) and re.fullmatch(r'\d+(\.\d+){0,3}', v)):
+                    bad(f'"app.{ch}" must look like "1.0.1", got {v!r}')
+                elif ch == 'exe' and not os.path.exists(os.path.join(SRC, 'downloads', f'{_app_name()}-setup.exe')):
+                    bad(f'"app.exe" is {v} but downloads/{_app_name()}-setup.exe is missing: locked apps could not update')
+                else:
+                    was = (old.get('app') or {}).get(ch) if isinstance(old.get('app'), dict) else None
+                    if was != v:
+                        actions.append(f'Windows app ({ch}): apps older than {v} lock behind the update screen'
+                                       + (' (raise "store" only once the Store has it live).' if ch == 'store' else '.'))
 
     if data.get('min_version', '') != '':               # "" is the placeholder: no minimum
         mv = data['min_version']
@@ -583,6 +607,10 @@ def stage_functions(stage, problems, solutions_copy=None):
 GOOGLE_VERIFY_FILE = 'google99a60ffe12c3bcb8.html'
 # Not for search results: the solutions editor, the Safe Exam Browser files,
 # the offline fallback page and the PDF check (js/pdf-export.js).
+# The pages in sitemap.xml, after the site's address: the main page, the
+# Download page (downloads/index.html) and the privacy policy (privacy.html,
+# which Cloudflare Pages serves at /privacy).
+SITEMAP_PAGES = ('', 'downloads/', 'privacy')
 ROBOTS_DISALLOW = ('/editor/', '/seb/', '/offline.html', '/check')
 
 
@@ -628,8 +656,9 @@ def seo_files(out, problems):
     robots = 'User-agent: *\n' + ''.join(f'Disallow: {p}\n' for p in ROBOTS_DISALLOW) + f'\nSitemap: {url}sitemap.xml\n'
     sitemap = ('<?xml version="1.0" encoding="UTF-8"?>\n'
                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-               f'  <url><loc>{esc(url)}</loc><lastmod>{datetime.date.today().isoformat()}</lastmod></url>\n'
-               '</urlset>\n')
+               + ''.join(f'  <url><loc>{esc(url + path)}</loc><lastmod>{datetime.date.today().isoformat()}</lastmod></url>\n'
+                         for path in SITEMAP_PAGES)
+               + '</urlset>\n')
     for fname, body in (('robots.txt', robots), ('sitemap.xml', sitemap),
                        (GOOGLE_VERIFY_FILE, f'google-site-verification: {GOOGLE_VERIFY_FILE}')):
         with open(os.path.join(out, fname), 'w', encoding='utf-8', newline='\n') as fh:

@@ -45,7 +45,11 @@ const OFFLINE_MODE_CACHE_NAME = 'flux-offline-mode-v1';
 const OFFLINE_MODE_DB_NAME = 'flux-offline-mode';
 const OFFLINE_MODE_STORE = 'flags';
 
-function readOfflineModeUntil() {
+function readOfflineModeUntil() { return readOfflineFlag('until'); }
+
+// One value from the flags store: 'until' (Go offline's 24 h window) or
+// 'app' (the desktop app's offline copy, see respondApp below).
+function readOfflineFlag(key) {
   return new Promise((resolve) => {
     try {
       const req = indexedDB.open(OFFLINE_MODE_DB_NAME, 1);
@@ -54,7 +58,7 @@ function readOfflineModeUntil() {
         const db = req.result;
         try {
           const tx = db.transaction(OFFLINE_MODE_STORE, 'readonly');
-          const getReq = tx.objectStore(OFFLINE_MODE_STORE).get('until');
+          const getReq = tx.objectStore(OFFLINE_MODE_STORE).get(key);
           getReq.onsuccess = () => { resolve(getReq.result || null); db.close(); };
           getReq.onerror = () => { resolve(null); db.close(); };
         } catch (e) { resolve(null); db.close(); }
@@ -371,8 +375,62 @@ async function routeFetch(event) {
     // reload would only bring that same build back, every 5 minutes.
     const stale = await respondStaleTab(event);
     if (stale) return stale;
+    if (await appCopyOn()) {
+      const fromApp = await respondApp(event);
+      if (fromApp) return fromApp;
+    }
   }
   return respondDefault(event);
+}
+
+// ── Desktop app: the offline copy, always ──
+// Inside the Impulse / Lumen desktop app, js/offline-mode.js
+// (refreshAppOfflineCopy) keeps Go offline's cache filled with the current
+// build and sets the 'app' flag (only ever in the app's own profile, never in
+// a browser). Then the site's own files come from that copy whenever the
+// network can't give them: no connection, an error, or a page load with no
+// answer in APP_NAV_TIMEOUT. Online it changes nothing. Other sites (the
+// database, avatars) are left to the page, which handles being offline.
+const APP_NAV_TIMEOUT = 6000;
+let _appFlag = false;
+let _appFlagAt = 0;
+async function appCopyOn() {
+  if (Date.now() - _appFlagAt > 30000) {
+    _appFlag = !!(await readOfflineFlag('app'));
+    _appFlagAt = Date.now();
+  }
+  return _appFlag;
+}
+
+async function respondApp(event) {
+  const req = event.request;
+  const url = new URL(req.url);
+  const scope = new URL(self.registration.scope);
+  if (url.origin !== scope.origin || req.method !== 'GET') return null;
+  const nav = req.mode === 'navigate';
+  // Only the app itself has a copy to load (not /editor/ and the like).
+  if (nav && url.pathname !== scope.pathname && url.pathname !== scope.pathname + 'index.html') return null;
+  const fromCopy = () => (nav
+    ? caches.match('index.html', { cacheName: OFFLINE_MODE_CACHE_NAME })
+    : caches.match(req, { cacheName: OFFLINE_MODE_CACHE_NAME, ignoreSearch: true })).catch(() => null);
+
+  if (self.navigator && self.navigator.onLine === false) {
+    const hit = await fromCopy();
+    if (hit) return hit;
+  }
+  if (nav) {
+    const net = fetch(req).catch(() => null);
+    const res = await Promise.race([net, new Promise((r) => setTimeout(r, APP_NAV_TIMEOUT))]);
+    if (res) return res;
+    return (await fromCopy()) || (await net) || null;
+  }
+  try {
+    const res = await respondDefault(event);
+    if (res && res.status < 500) return res;
+    return (await fromCopy()) || res;
+  } catch (e) {
+    return (await fromCopy()) || Response.error();
+  }
 }
 
 // ── Tabs stuck on 12.4.4 or older ──

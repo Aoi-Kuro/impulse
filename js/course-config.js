@@ -84,6 +84,9 @@ const COURSES = {
       // Where this course's site was before: a check link from a PDF made
       // there still names this course (js/pdf-export.js).
       formerHosts: ['phys162.netlify.app'],
+      // The Windows app's Microsoft Store ID (the Download page's Store
+      // button, downloads/index.html); '' hides the button.
+      msStoreId: '9N7MQNZHW1TQ',
     },
   },
   phys161: {
@@ -129,6 +132,7 @@ const COURSES = {
       twitterDescription: 'Interactive physics practice exams for PHYS 161 course at Nazarbayev University.',
       siteUrl: 'https://impulsus.pages.dev/',
       formerHosts: ['phys161.netlify.app'],
+      msStoreId: '9PJ4LRBBMS6M',
     },
   },
 };
@@ -227,6 +231,8 @@ const COURSE_CODE_DISPLAY = COURSE_CODE.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2');
 const APP_NAME = _display.appName;
 // Owner/name of the course's GitHub repository (js/site-footer.js).
 const GITHUB_REPO = _display.githubRepo || '';
+// The Windows app in the Microsoft Store (downloads/index.html).
+const MS_STORE_ID = _display.msStoreId || '';
 // Every GitHub link marked data-github-path (changelog, Copyright screen)
 // leads to this course's repository: the path is added to its address.
 if (GITHUB_REPO) {

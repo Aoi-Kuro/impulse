@@ -534,7 +534,7 @@ function closeSettingsScreen(forceLanding) {
       }
     }
 
-    landing.classList.remove('hidden');
+    revealLandingScreen(landing);
     if (typeof showNewSplash === 'function') showNewSplash();
     if (typeof setFieldLinesVisible === 'function') setFieldLinesVisible(true);
     if (typeof restoreScreenScroll === 'function') restoreScreenScroll(settingsLandingScrollY);

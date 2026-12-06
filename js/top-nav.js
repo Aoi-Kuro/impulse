@@ -10,6 +10,7 @@
 //   Manual   — over the current screen (openManualScreen, js/manual.js);
 //              its own close returns there.
 //   Settings — opens Settings, or brings it back from under the Manual.
+//   Download — downloads/index.html, how to install the app; browser tabs only.
 // Leaving a started practice exam asks first, like the logo
 // (confirmLeaveRandomQuiz in js/quiz-engine.js).
 //
@@ -130,6 +131,12 @@
     else if (where === 'settings') openSettings();
     else if (where === 'manual') openManual();
     else if (where === 'login') logIn();
+    else if (where === 'download') {
+      // Its own page (downloads/index.html); a started practice exam asks first.
+      const go = () => { location.href = '/downloads'; };
+      if (typeof confirmLeaveRandomQuiz === 'function') confirmLeaveRandomQuiz(go);
+      else go();
+    }
   };
 
   // ── Log in, or your avatar ──

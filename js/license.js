@@ -178,7 +178,7 @@ function closeLicenseScreen(forceLanding) {
   screen.classList.add('fading-out');
   setTimeout(() => {
     screen.classList.remove('visible', 'fading-out');
-    landing.classList.remove('hidden');
+    revealLandingScreen(landing);
     if (typeof showNewSplash === 'function') showNewSplash();
     if (typeof setFieldLinesVisible === 'function') setFieldLinesVisible(true);
     const y = forceLanding === true ? 0 : licenseLandingScrollY;
