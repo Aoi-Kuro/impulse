@@ -15,7 +15,7 @@ from pathlib import Path
 THEMES = {
     'paper': dict(
         sans="'Literata', Georgia, serif", display="'Fraunces', Georgia, serif",
-        mono="'IBM Plex Mono', monospace",
+        mono="'Roboto Mono', 'IBM Plex Mono', monospace",
         dark=dict(bg='#1b1712', surface='#25201a', surface2='#2f2920', text='#ece3d3', text2='#d3c7b3',
                   muted='#9a8c78', accent='#e3a76f', onbtn='#1b1712', accent2='#8fb8de',
                   good='#9cc77f', part='#e8b25a', bad='#f07a6a',
@@ -27,7 +27,7 @@ THEMES = {
     ),
     'blueprint': dict(
         sans="'IBM Plex Sans', system-ui, sans-serif", display="'IBM Plex Mono', monospace",
-        mono="'IBM Plex Mono', monospace",
+        mono="'Roboto Mono', 'IBM Plex Mono', monospace",
         dark=dict(bg='#0b2342', surface='#0f2f58', surface2='#143a6a', text='#e6f1ff', text2='#c3d8f2',
                   muted='#86a3c8', accent='#5fd0ff', onbtn='#04203d', accent2='#ffcf5c',
                   good='#6ee0a0', part='#ffcf5c', bad='#ff7a7a',
@@ -39,7 +39,7 @@ THEMES = {
     ),
     'chalk': dict(
         sans="'Nunito', system-ui, sans-serif", display="'Patrick Hand', 'Nunito', sans-serif",
-        mono="'Space Mono', monospace",
+        mono="'Roboto Mono', 'Space Mono', monospace",
         dark=dict(bg='#1f2b26', surface='#27362f', surface2='#2f4038', text='#f1f0e8', text2='#d9d8cc',
                   muted='#93a199', accent='#f6d860', onbtn='#1f2b26', accent2='#f2a0b8',
                   good='#9fe0a8', part='#f6c060', bad='#ff8c7a',
@@ -63,7 +63,7 @@ THEMES = {
     ),
     'twilight': dict(
         sans="'Quicksand', system-ui, sans-serif", display="'Fredoka', 'Quicksand', sans-serif",
-        mono="'Space Mono', monospace",
+        mono="'Roboto Mono', 'Space Mono', monospace",
         dark=dict(bg='#1d1730', surface='#282042', surface2='#30284f', text='#f3edff', text2='#d8cff0',
                   muted='#9d92c0', accent='#c4a5ff', onbtn='#1d1730', accent2='#ffb38a',
                   good='#8ee3b8', part='#ffc98a', bad='#ff8fa3',

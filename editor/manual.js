@@ -1,8 +1,11 @@
-/* Editor manual — the 📖 screen of /editor.
-   Same docs browser as the practice site's manual (js/manual.js,
-   css/manual.css): sections and pages on the left, the chosen page on the
-   right. Content lives in editor/manual.json, so the copy can be edited
-   without touching code.
+/* Editor manual — the Manual button of /editor.
+   The practice site's manual (js/manual.js, css/manual.css and its
+   #manualScreen redesign rules): ‹ Editor manual, then the chapters (search,
+   a coloured tile each, folding open to their pages), the page (chapter
+   above its title, sections, Previous | Next) and On this page. Content
+   lives in editor/manual.json, so the copy can be edited without touching
+   code. Unlike the site's, this one scrolls inside its own layer
+   (#edManual), so headings and On this page follow that layer.
 
    Pages can embed live examples that run on the editor's own engines, so
    an example always looks exactly like the editor and the site show it:
@@ -12,12 +15,15 @@
      .edm-demo[data-demo="sol"]   solution text → renderSolutionInto
    Each holds a <textarea> with the starting code, optionally a
    <p class="edm-note"> shown underneath, and for TikZ data-caps='[…]'
-   (one caption per step). Links <a data-goto="page-id"> open another page. */
+   (one caption per step). Links <a data-goto="page-id"> open another page.
+   .edm-mock blocks are inert drawings of the editor, built from its own
+   classes where they exist, with .edm-n numbered dots. */
 (function () {
   'use strict';
 
   const $ = (id) => document.getElementById(id);
   const screen = $('edManual'), sidebar = $('edmSidebar'), content = $('edmContent'), btn = $('edManualBtn');
+  const toc = $('edmToc'), search = $('edmSearch');
   if (!screen || !sidebar || !content || !btn) return;
 
   const mk = (tag, cls, text) => {
@@ -26,10 +32,19 @@
     if (text != null) e.textContent = text;
     return e;
   };
+  const svgEl = (cls, paths) => {
+    const NS = 'http://www.w3.org/2000/svg';
+    const s = document.createElementNS(NS, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('aria-hidden', 'true');
+    if (cls) s.setAttribute('class', cls);
+    paths.forEach((d) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.append(p); });
+    return s;
+  };
 
   // Shown if editor/manual.json can't be fetched.
   const FALLBACK = [{
-    id: 'unavailable', icon: '⚠️', title: 'Manual unavailable',
+    id: 'unavailable', title: 'Manual unavailable',
     subsections: [{ id: 'unavailable-notice', title: 'Content could not be loaded',
       html: '<p>The manual could not be loaded. Check the connection and open it again.</p>' }],
   }];
@@ -43,6 +58,7 @@
   // manual and a problem returns to the page you were reading.
   const expanded = new Set();
   let active = null;
+  let query = '';
 
   /* ── open / close ── */
   const isOpen = () => !screen.hidden;
@@ -70,48 +86,144 @@
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !isOpen() || document.querySelector('.ed-lc-back')) return;
     const t = e.target;
+    if (t === search && search.value) { search.value = ''; query = ''; renderSidebar(); return; }
     if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && screen.contains(t)) { t.blur(); return; }
     close();
   });
 
-  /* ── sidebar ── */
+  /* ── chapters ── */
+  // Each chapter's coloured tile, by its id in editor/manual.json, drawn
+  // like the site's chapter tiles; an unknown chapter gets a grey dot.
+  const ICONS = {
+    start: ['#ff9f0a', ['M5 21V4', 'M5 4h11l-2 4 2 4H5']],
+    tikz:  ['#0a84ff', ['M4 4v16h16Z', 'M8 12v4h4Z']],
+    svg:   ['#ff375f', ['M9 3a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z', 'M12 12h9v9h-9Z']],
+    text:  ['#30b158', ['M4 20h4L19 9l-4-4L4 16Z', 'M13 7l4 4']],
+    save:  ['#5e5ce6', ['M12 15V4', 'M7 9l5-5 5 5', 'M4 15v5h16v-5']],
+    tools: ['#8e8e93', ['M4 7h10', 'M18 7h2', 'M16 5v4', 'M4 17h4', 'M12 17h8', 'M10 15v4']],
+  };
+  function tile(s) {
+    const [color, paths] = ICONS[s.id] || ['#8e8e93', ['M12 11a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z']];
+    const t = mk('span', 'man-tile');
+    t.style.background = color;
+    t.setAttribute('aria-hidden', 'true');
+    t.append(svgEl(null, paths));
+    return t;
+  }
+  function subBtn(sub, cls) {
+    const on = sub.id === active;
+    const b = mk('button', cls + (on ? ' active' : ''), sub.title);
+    b.type = 'button';
+    if (on) b.setAttribute('aria-current', 'page');
+    b.addEventListener('click', () => select(sub.id));
+    return b;
+  }
+
+  // Search: pages whose title or text has every word typed.
+  const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').toLowerCase();
+  function hits(q) {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return null;
+    const out = [];
+    sections.forEach((s) => s.subsections.forEach((sub) => {
+      const title = sub.title.toLowerCase();
+      const text = title + ' ' + s.title.toLowerCase() + ' ' + plain(sub.html || '');
+      if (words.every((w) => text.includes(w))) out.push({ s, sub, inTitle: words.every((w) => title.includes(w)) });
+    }));
+    return out.sort((a, b) => b.inTitle - a.inTitle);
+  }
+  search?.addEventListener('input', () => { query = search.value; renderSidebar(); });
+  search?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const first = hits(query);
+    if (first && first.length) { e.preventDefault(); select(first[0].sub.id); }
+  });
+
   function renderSidebar() {
+    if (!sections) return;
     sidebar.textContent = '';
+    const found = hits(query);
+    if (found) {
+      if (!found.length) {
+        sidebar.append(mk('div', 'man-hits-note', `Nothing matches “${query.trim()}”.`));
+        return;
+      }
+      sidebar.append(mk('div', 'man-hits-note', `${found.length} ${found.length === 1 ? 'page' : 'pages'}`));
+      found.forEach((h) => {
+        const b = mk('button', 'man-hit' + (h.sub.id === active ? ' active' : ''));
+        b.type = 'button';
+        const txt = mk('span');
+        txt.append(mk('span', 'man-hit-title', h.sub.title), mk('span', 'man-hit-ch', h.s.title));
+        b.append(tile(h.s), txt);
+        b.addEventListener('click', () => select(h.sub.id));
+        sidebar.append(b);
+      });
+      return;
+    }
     sections.forEach((s) => {
-      const box = mk('div', 'manual-section' + (expanded.has(s.id) ? ' expanded' : ''));
+      const open = expanded.has(s.id);
+      const box = mk('div', 'manual-section' + (open ? ' expanded' : ''));
       const head = mk('button', 'manual-section-header');
       head.type = 'button';
-      head.append(mk('span', 'manual-section-chevron', '▸'), mk('span', 'manual-section-icon', s.icon), mk('span', 'manual-section-title', s.title));
+      head.setAttribute('aria-expanded', String(open));
+      const ch = mk('span', 'man-ch');
+      ch.append(tile(s), mk('span', 'manual-section-title', s.title));
+      head.append(ch, svgEl('man-chev', ['m9 6 6 6-6 6']));
       head.addEventListener('click', () => {
         if (expanded.has(s.id)) expanded.delete(s.id); else expanded.add(s.id);
         renderSidebar();
       });
       const list = mk('div', 'manual-subsection-list');
-      s.subsections.forEach((sub) => {
-        const b = mk('button', 'manual-subsection-btn' + (sub.id === active ? ' active' : ''), sub.title);
-        b.type = 'button';
-        b.addEventListener('click', () => select(sub.id));
-        list.append(b);
-      });
+      s.subsections.forEach((sub) => list.append(subBtn(sub, 'manual-subsection-btn')));
       box.append(head, list);
       sidebar.append(box);
     });
   }
 
-  // Every page in reading order, for the previous / next links.
+  // Every page in reading order, for Previous / Next.
   const flat = () => sections.flatMap((s) => s.subsections.map((sub) => ({ s, sub })));
 
   function select(id) {
     const hit = flat().find((x) => x.sub.id === id);
     if (!hit) return;
+    const changed = active !== id;
     active = id;
     expanded.add(hit.s.id);
     renderSidebar();
     renderContent();
+    if (changed && typeof rdFadeIn === 'function') rdFadeIn(content);
     screen.scrollTop = 0;
   }
 
-  /* ── content ── */
+  /* ── On this page: the page's headings ── */
+  function renderToc() {
+    if (!toc) return;
+    toc.textContent = '';
+    const heads = [...content.querySelectorAll('.manual-content-body h3')];
+    if (!heads.length) return;
+    toc.append(mk('span', 'man-toc-title', 'On this page'));
+    heads.forEach((h, i) => {
+      h.id = 'edm-h-' + i;
+      const a = mk('a', 'man-toc-link', h.textContent);
+      a.href = '#' + h.id;
+      a.addEventListener('click', (e) => { e.preventDefault(); h.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      toc.append(a);
+    });
+    syncToc();
+  }
+  // The heading being read: the last one above a line a third down the layer.
+  function syncToc() {
+    if (!toc || !toc.children.length) return;
+    const heads = [...content.querySelectorAll('.manual-content-body h3')];
+    const box = screen.getBoundingClientRect();
+    let current = null;
+    heads.forEach((h) => { if (h.getBoundingClientRect().top < box.top + box.height / 3) current = h.id; });
+    if (screen.scrollTop + screen.clientHeight >= screen.scrollHeight - 4 && heads.length) current = heads[heads.length - 1].id;
+    toc.querySelectorAll('.man-toc-link').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + current));
+  }
+  screen.addEventListener('scroll', syncToc, { passive: true });
+
+  /* ── the page ── */
   function renderContent() {
     demoGen++;
     const pages = flat();
@@ -119,6 +231,7 @@
     content.textContent = '';
     if (i < 0) {
       active = null;
+      if (toc) toc.textContent = '';
       const ph = mk('div', 'manual-placeholder');
       ph.append(mk('div', 'manual-placeholder-icon', '📖'), mk('div', null, 'Pick a topic on the left to read about it here.'));
       content.append(ph);
@@ -127,19 +240,25 @@
     const { s, sub } = pages[i];
     const body = mk('div', 'manual-content-body');
     body.innerHTML = sub.html;            // our own content from editor/manual.json
-    content.append(mk('div', 'manual-content-eyebrow', `${s.icon} ${s.title}`), mk('h2', 'manual-content-title', sub.title), body);
+    // Pictures of the editor carry this course's own cube, name and code.
+    const cube = document.querySelector('.edx-logo svg');
+    body.querySelectorAll('[data-fill="cube"]').forEach((el) => { if (cube) el.replaceChildren(cube.cloneNode(true)); });
+    body.querySelectorAll('[data-fill="brand"]').forEach((el) => { el.textContent = $('edxBrand')?.textContent || el.textContent; });
+    body.querySelectorAll('[data-fill="course"]').forEach((el) => { el.textContent = $('edxCourse')?.textContent || el.textContent; });
+    content.append(mk('div', 'manual-content-eyebrow', s.title), mk('h2', 'manual-content-title', sub.title), body);
 
-    const pager = mk('div', 'edm-pager');
+    const pager = mk('div', 'manual-pager');
     const link = (x, label, cls) => {
-      const b = mk('button', 'edm-pager-btn ' + cls);
+      if (!x) return mk('span');
+      const b = mk('button', 'manual-pager-btn ' + cls);
       b.type = 'button';
       b.append(mk('small', null, label), mk('span', null, x.sub.title));
       b.addEventListener('click', () => select(x.sub.id));
       return b;
     };
-    if (pages[i - 1]) pager.append(link(pages[i - 1], '← Previous', 'prev'));
-    if (pages[i + 1]) pager.append(link(pages[i + 1], 'Next →', 'next'));
+    pager.append(link(pages[i - 1], '‹ Previous', 'prev'), link(pages[i + 1], 'Next ›', 'next'));
     content.append(pager);
+    renderToc();
 
     // Examples start once the page is typeset, so MathJax never works on
     // nodes they move or re-render themselves.
@@ -198,7 +317,7 @@
     nav.hidden = n <= 1;
     const [prev, no, next] = nav.children;
     prev.disabled = k <= 1; next.disabled = k >= n;
-    no.textContent = `Step ${k} / ${n}` + (demo._labels && demo._labels[k - 1] ? ` · ${demo._labels[k - 1]}` : '');
+    no.textContent = `Step ${k} / ${n}` + (demo._labels && demo._labels[k - 1] ? ` | ${demo._labels[k - 1]}` : '');
     const cap = demo.querySelector('.edm-cap');
     const t = (demo._caps || [])[k - 1] || '';
     if (t && typeof renderSolutionInto === 'function') renderSolutionInto(cap, t); else cap.textContent = '';
@@ -219,7 +338,7 @@
 
     const bar = mk('div', 'edm-bar');
     const label = { tikz: 'TikZ', svg: 'SVG', sol: 'Solution' }[kind] || kind;
-    bar.append(mk('span', 'edm-bar-label', label + (kind === 'tikz' ? ' · Ctrl+Enter compiles' : ' · live')));
+    bar.append(mk('span', 'edm-bar-label', label + (kind === 'tikz' ? ' | Ctrl+Enter compiles' : ' | live')));
     const status = mk('span', 'edm-status');
     bar.append(status);
     const reset = mk('button', 'edm-btn', 'Reset'); reset.type = 'button';
@@ -269,7 +388,7 @@
         if (res.error) { setStatus('error', 'err'); empty(stage, 'This SVG could not be read: ' + res.error, true); return; }
         if (res.empty) { demo._n = 0; showStep(demo); empty(stage, 'Nothing is drawn yet'); setStatus('nothing drawn', 'err'); return; }
         mountFig(demo, res.svgs, res.n > 1 ? res.labels : null);
-        setStatus(`ok · ${res.svgs.length} step${res.svgs.length > 1 ? 's' : ''}`, 'ok');
+        setStatus(`ok | ${res.svgs.length} step${res.svgs.length > 1 ? 's' : ''}`, 'ok');
         const fixed = typeof svgfFixedColors === 'function' ? svgfFixedColors(ta.value) : [];
         if (fixed.length) {
           warn.append(mk('b', null, `${fixed.length} colour${fixed.length > 1 ? 's don’t' : ' doesn’t'} follow the theme: `));
@@ -316,13 +435,13 @@
         return;
       }
       mountFig(demo, res.svgs);
-      setStatus(`ok · ${res.svgs.length} step${res.svgs.length > 1 ? 's' : ''} · ${((performance.now() - t0) / 1000).toFixed(1)} s`, 'ok');
+      setStatus(`ok | ${res.svgs.length} step${res.svgs.length > 1 ? 's' : ''} | ${((performance.now() - t0) / 1000).toFixed(1)} s`, 'ok');
     };
     run.addEventListener('click', compile);
     ta.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); compile(); }
     });
-    ta.addEventListener('input', () => setStatus('edited · Compile to update'));
+    ta.addEventListener('input', () => setStatus('edited | Compile to update'));
     reset.addEventListener('click', () => { ta.value = start; demo._k = 1; compile(); });
     empty(stage, 'Compiling…');
     compile();

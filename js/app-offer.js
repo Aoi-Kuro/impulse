@@ -95,8 +95,10 @@
     card.dataset.kind = k;
     const store = k === 'store';
     const title = store ? `${app} for Windows` : `${app} as an app`;
-    // Phones are short of room beside Install: the line there is shorter.
-    const sub = store ? 'Microsoft Store | works offline'
+    // Narrow screens are short of room beside the buttons: shorter words
+    // there (a narrow Windows window has two buttons to fit).
+    const name = store ? `<span class="ao-wide">${title}</span><span class="ao-narrow">Windows app</span>` : title;
+    const sub = store ? '<span class="ao-wide">Microsoft Store | works offline</span><span class="ao-narrow">Microsoft Store</span>'
       : '<span class="ao-wide">Its own window | works offline</span><span class="ao-narrow">Works offline</span>';
     const yes = store ? 'Get it from Microsoft Store' : `Install ${app}`;
     // Store: the Store's own icon, and the button is a link straight into
@@ -115,7 +117,7 @@
     card.innerHTML = `
       <div class="hs-run to-text">
         <img class="ao-icon" src="${icon}" alt="" width="30" height="30">
-        <span class="hs-text"><span class="hs-name">${title}</span><span class="hs-sub">${sub}</span></span>
+        <span class="hs-text"><span class="hs-name">${name}</span><span class="hs-sub">${sub}</span></span>
       </div>
       ${yesTag}
       <button type="button" class="to-btn to-no" aria-label="No, thanks" title="No, thanks">${H.icons.cross}</button>`;

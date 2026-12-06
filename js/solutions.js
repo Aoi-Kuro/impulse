@@ -599,15 +599,18 @@ function drawSolutionStep() {
   document.querySelectorAll('#solutionFigure .fig-step').forEach((el, k) => el.classList.toggle('on', k === i));
   const dots = document.getElementById('solutionDots');
   if (dots) {
-    dots.textContent = '';
-    for (let k = 0; k < n; k++) {
-      const d = document.createElement('i');
-      if (k === i) d.className = 'on';
-      else if (k < i) d.className = 'done';
-      d.title = `Step ${k + 1}`;
-      d.addEventListener('click', () => solutionGoToStep(k));
-      dots.appendChild(d);
+    // Built once per figure and then only re-classed, so the active dot
+    // slides wide instead of the row being redrawn (no animation then).
+    if (dots.children.length !== n) {
+      dots.textContent = '';
+      for (let k = 0; k < n; k++) {
+        const d = document.createElement('i');
+        d.title = `Step ${k + 1}`;
+        d.addEventListener('click', () => solutionGoToStep(k));
+        dots.appendChild(d);
+      }
     }
+    [...dots.children].forEach((d, k) => { d.className = k === i ? 'on' : k < i ? 'done' : ''; });
   }
   document.getElementById('solutionPrev').disabled = i <= 0;
   document.getElementById('solutionNext').disabled = i >= n - 1;

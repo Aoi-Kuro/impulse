@@ -1072,7 +1072,7 @@
     </div>
 
     <footer class="home-footer">
-      <span>Made by <a href="https://t.me/Aoi_Kuro" target="_blank" rel="noopener" class="home-footer-strong home-footer-author" aria-label="Ansar Seitkali (@Aoi_Kuro)"><span class="hf-name">Ansar Seitkali</span></a> | Summer–Fall 2026</span>
+      <span>Made by <a href="https://t.me/Aoi_Kuro" target="_blank" rel="noopener" class="home-footer-strong home-footer-author" aria-label="Ansar Seitkali (@Aoi_Kuro)"><span class="hf-name">Ansar Seitkali</span></a> | Since 2026</span>
       <!-- Changelog opens its page (js/changelog.js, data-view="changelog"). -->
       <span class="changelog-trigger-wrap"><button type="button" class="home-footer-link changelog-ver" onclick="if (typeof openChangelogPage === 'function') openChangelogPage()" title="Changelog">v<span id="changelogBtnVersion">—</span></button> | <button type="button" class="home-footer-link changelog-btn" id="changelogBtn" onclick="if (typeof openChangelogPage === 'function') openChangelogPage()">Changelog</button> | <a class="home-footer-link changelog-license-link" href="https://github.com/Aoi-Kuro/impulse/blob/HEAD/LICENSE" data-github-path="/blob/HEAD/LICENSE" target="_blank" rel="noopener license" onclick="if (typeof openLicenseScreen === 'function') { openLicenseScreen(); return false; }">Copyright</a></span>
     </footer>
@@ -1089,7 +1089,7 @@
           <a class="cl-chip" href="https://github.com/Aoi-Kuro/impulse" data-github-path="" target="_blank" rel="noopener" title="View source on GitHub">GitHub<svg class="cl-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7"></path><path d="M8 7h9v9"></path></svg></a>
         </div>
       </div>
-      <p class="rd-lead">You’re on <strong id="changelogCurrent">—</strong>. Newest first.</p>
+      <p class="rd-lead">You’re on <strong id="changelogCurrent">—</strong><span id="changelogDate" data-built="" hidden></span>. Newest first.</p>
       <div class="cl-timeline" id="changelogList">
         <!-- Rendered by renderChangelog() -->
       </div>

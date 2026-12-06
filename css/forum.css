@@ -2919,3 +2919,18 @@ body.light .stats-modal-box.gs-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18)
   cursor: pointer;
 }
 #forumScreen .forum-identity-btn.forum-gs-btn:hover { filter: brightness(1.08); }
+
+/* New look: the labels the old look set in the code font (Pinned, times,
+   "edited", status lines, badges, mention list, Send) take the interface
+   font. Digits stay tabular so the times still line up (formatForumTimeAligned
+   pads with a figure space). The PIN and LaTeX boxes keep the code font. */
+body :is(.forum-pinned-label, .forum-message-time, .forum-message-edited, .forum-status,
+  .forum-mention-item, .forum-badge, .forum-at-badge, .forum-send-btn, .forum-filter-subselect,
+  .forum-identity-label, .forum-message-author, .forum-profile-modal-name, .forum-launch-btn,
+  .forum-message-avatar-initials, .forum-title, .forum-subtitle, .forum-close-btn, .acct-label) {
+  font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+body .forum-pinned-label { font-size: 0.7rem; letter-spacing: 0.06em; font-weight: 600; }
+body .forum-message-time, body .forum-message-edited { font-size: 0.72rem; }
+body .forum-status { font-size: 0.85rem; line-height: 1.5; }

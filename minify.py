@@ -614,6 +614,21 @@ SITEMAP_PAGES = ('', 'downloads/', 'privacy')
 ROBOTS_DISALLOW = ('/editor/', '/seb/', '/offline.html', '/check')
 
 
+def stamp_build_date(out, problems):
+    """The changelog's "You're on X.Y.Z (date)": the day this build was
+    made, into index.html's #changelogDate data-built (js/changelog.js
+    shows it; empty = no brackets, as when the page runs unbuilt)."""
+    page = os.path.join(out, 'index.html')
+    text = open(page, encoding='utf-8').read()
+    day = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+    text, n = re.subn(r'(<span id="changelogDate" data-built=")[^"]*(")', lambda m: m.group(1) + day + m.group(2), text)
+    if n != 1:
+        problems.append(f'build date: index.html should have exactly one #changelogDate (found {n})')
+        return
+    with open(page, 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write(text)
+
+
 def seo_files(out, problems):
     head = re.search(r'<head\b[^>]*\bdata-course="([^"]+)"', _read('index.html'))
     course = head.group(1).lower() if head else None
@@ -1026,6 +1041,8 @@ def main():
                     bundles += bundle_page(out, page_rel, name, problems)
         if not problems:
             seo_note = seo_files(out, problems)
+        if not problems:
+            stamp_build_date(out, problems)
         if deploying and not problems:
             solutions_copy, copy_note = build_solutions_copy(problems)
             stage_functions(stage, problems, solutions_copy)

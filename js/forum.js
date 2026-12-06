@@ -3443,7 +3443,7 @@ function formatForumTime(iso) {
 // everywhere else (tooltips, the mention-profile table) uses the
 // unpadded formatForumTime.
 function formatForumTimeAligned(iso) {
-  return formatForumTime(iso).replace(/, (\d):/, ',  $1:');
+  return formatForumTime(iso).replace(/, (\d):/, ',  $1:');   // figure space: one digit wide in the tabular sans
 }
 
 // ── Mention profile popup ────────────────────────────────────────────────────

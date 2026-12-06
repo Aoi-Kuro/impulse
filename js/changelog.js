@@ -172,6 +172,14 @@ function renderChangelog() {
     if (foot) foot.textContent = latest;
     const cur = document.getElementById('changelogCurrent');
     if (cur) cur.textContent = latest;
+    // " (6 Dec 2026)": the day of the last deploy, stamped into index.html
+    // by minify.py (stamp_build_date); nothing when the page runs unbuilt.
+    const day = document.getElementById('changelogDate');
+    const built = day && /^\d{4}-\d{2}-\d{2}$/.test(day.dataset.built || '') ? day.dataset.built : '';
+    if (built) {
+      day.textContent = ' (' + new Date(built + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) + ')';
+      day.hidden = false;
+    }
   }
 }
 

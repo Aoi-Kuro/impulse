@@ -42,11 +42,11 @@
     // A real link, so ctrl/middle-click and long-press "open in new tab" work.
     a = document.createElement('a');
     a.id = 'editorQuickLink';
-    a.className = 'editor-quick-link';
+    a.className = 'editor-quick-link editor-quick-word';
     a.href = EDITOR_URL;
     a.title = 'Editorial';
     a.setAttribute('aria-label', 'Open Editorial');
-    a.textContent = '📘';
+    a.textContent = 'Editorial';                 // a word, in the course code's type (css/redesign.css)
     // After the personal cabinet button (js/cabinet-link.js) when it exists.
     (document.getElementById('cabinetLink') || logo).insertAdjacentElement('afterend', a);
     placeQuickLink();
@@ -103,7 +103,10 @@
       hidePrompt();
     });
 
-    row.append(open, newTab);
+    // The Windows app has one window: a second one would open without its
+    // buttons, so there the editor only opens in place.
+    if (window.__impulseApp) { row.append(open); panel.classList.add('single'); }   // sized to its one button
+    else row.append(open, newTab);
     panel.append(title, sub, row);
     document.body.appendChild(panel);
     // Under the logo it came from, not at the screen's edge.

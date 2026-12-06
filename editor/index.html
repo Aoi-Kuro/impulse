@@ -13,13 +13,29 @@
 <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@300;400;600&family=STIX+Two+Text:ital,wght@0,400;1,400&family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&family=Quicksand:wght@400;500;700&family=Kanit:ital,wght@1,900&family=Fraunces:wght@600&family=Literata:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Inter+Tight:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,400;1,400&family=Kanit:ital,wght@1,900&display=swap" rel="stylesheet">
+<!-- Calm start: nothing shows until the fonts, the top bar and the first
+     problem (or the key window) are built; then it fades in once
+     (editor/editor-rd.js, edxReady). 4 s from the CSS alone at most. -->
+<style>
+  html.edx-boot body { opacity: 0; }
+  html.edx-boot.edx-boot-in body { opacity: 1; transition: opacity .5s ease; }
+  @keyframes edxBootFailsafe { to { opacity: 1; } }
+  html.edx-boot:not(.edx-boot-in) body { animation: edxBootFailsafe .4s ease 4s forwards; }
+</style>
+<script>document.documentElement.classList.add('edx-boot'); window.edxReady = function () { window.__edxReadyAsked = true; };</script>
+<!-- Phones get the "open on a computer" screen instead of the editor
+     (editor-rd.js keeps the class in step when the screen turns). -->
+<script>try { if (matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse)').matches) document.documentElement.classList.add('edx-phone'); } catch (e) {}</script>
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/css/figure.css">
 <link rel="stylesheet" href="/vendor/tikzjax/fonts.css">
 <link rel="stylesheet" href="/css/manual.css">
 <link rel="stylesheet" href="/editor/editor.css">
 <link rel="stylesheet" href="/editor/share-card.css">
+<link rel="stylesheet" href="/css/themes.css">
+<link rel="stylesheet" href="/css/holiday-art.css">
+<link rel="stylesheet" href="/editor/editor-rd.css">
 <!-- MathJax, same config as the main site (STIX Two) -->
 <script>
   try { localStorage.removeItem('MathJax-Menu-Settings'); } catch (e) {}
@@ -58,6 +74,90 @@
     };
   });
 </script>
+<script>
+  // Same as the site's <head> (index.html): design theme, UI font, colour
+  // correction and reduce motion before the first paint. Keep in step.
+  (function () {
+    var THEMES = [
+      { id: 'default',   name: 'Impulse',    fonts: '' },
+      { id: 'paper',     name: 'Paper',      fonts: 'family=Literata:wght@400;500;600;700&family=Fraunces:wght@500;600;700' },
+      { id: 'blueprint', name: 'Blueprint',  fonts: '' },
+      { id: 'chalk',     name: 'Chalkboard', fonts: 'family=Nunito:wght@400;600;700;800&family=Patrick+Hand' },
+      { id: 'phosphor',  name: 'Phosphor',   fonts: 'family=VT323' },
+      { id: 'twilight',  name: 'Twilight',   fonts: 'family=Fredoka:wght@400;500;600;700' }
+    ];
+    window.RD_THEMES = THEMES;
+    var loaded = {};
+    function loadFonts(t) {
+      if (!t.fonts || loaded[t.id]) return;
+      loaded[t.id] = true;
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?' + t.fonts + '&display=swap';
+      document.head.appendChild(link);
+    }
+    window.loadRdThemeFonts = function () { for (var i = 0; i < THEMES.length; i++) loadFonts(THEMES[i]); };
+    window.applyRdTheme = function (id) {
+      var t = null;
+      for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) t = THEMES[i];
+      var root = document.documentElement;
+      if (!t || t.id === 'default') { root.removeAttribute('data-rd-theme'); return 'default'; }
+      loadFonts(t);
+      root.setAttribute('data-rd-theme', t.id);
+      return t.id;
+    };
+    try { window.applyRdTheme(localStorage.getItem('flux_rd_theme')); } catch (e) {}
+
+    var FONTS = [
+      { id: 'theme',    name: "Theme's font" },
+      { id: 'atkinson', name: 'Atkinson Hyperlegible', family: 'Atkinson Hyperlegible Next', weights: '300;400;600;700' },
+      { id: 'golos',    name: 'Golos Text',            family: 'Golos Text',                 weights: '400;600;700' },
+      { id: 'hanken',   name: 'Hanken Grotesk',        family: 'Hanken Grotesk',             weights: '300;400;600;700' },
+      { id: 'mona',     name: 'Mona Sans',             family: 'Mona Sans',                  weights: '300;400;600;700' },
+      { id: 'inter',    name: 'Inter',                 family: 'Inter',                      weights: '300;400;500;600;700' },
+      { id: 'outfit',   name: 'Outfit',                family: 'Outfit',                     weights: '300;400;600;700' },
+      { id: 'source',   name: 'Source Sans 3',         family: 'Source Sans 3',              weights: '300;400;600;700' }
+    ];
+    window.UI_FONT_OPTIONS = FONTS;
+    var style = null, sheets = {};
+    function loadFont(f) {
+      var href = 'https://fonts.googleapis.com/css2?family=' + f.family.replace(/ /g, '+') + ':wght@' + f.weights + '&display=swap';
+      if (sheets[href]) return;
+      sheets[href] = true;
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      document.head.appendChild(link);
+    }
+    // Code boxes keep their monospace whatever the UI font.
+    window.applyUiFont = function (id) {
+      var f = null;
+      for (var i = 0; i < FONTS.length; i++) if (FONTS[i].id === id && FONTS[i].family) f = FONTS[i];
+      var root = document.documentElement;
+      if (!f) { root.removeAttribute('data-ui-font'); return; }
+      if (!style) {
+        style = document.createElement('style');
+        style.textContent = 'html[data-ui-font] body{--sans:var(--ui-font)!important}';
+        document.head.appendChild(style);
+      }
+      loadFont(f);
+      root.style.setProperty('--ui-font', "'" + f.family + "', sans-serif");
+      root.setAttribute('data-ui-font', f.id);
+    };
+    try {
+      var raw = JSON.parse(localStorage.getItem('flux_settings') || 'null');
+      var d = (raw && raw.display) || {};
+      window.applyUiFont(d.uiFont);
+      if (d.colorCorrection === 'protan' || d.colorCorrection === 'deutan' || d.colorCorrection === 'tritan') {
+        document.documentElement.setAttribute('data-color-correction', d.colorCorrection);
+      }
+      if (d.reduceMotion === true) document.documentElement.classList.add('settings-reduce-motion');
+      if (d.hideHolidayArt === true) document.documentElement.classList.add('settings-hide-holiday-art');
+      if (d.hideReligiousArt === true) document.documentElement.classList.add('settings-hide-religious-art');
+      if (d.newYearAllDecember !== false) document.documentElement.classList.add('settings-new-year-december');
+    } catch (e) {}
+  })();
+</script>
 <script defer id="MathJax-script" src="/vendor/mathjax/mathjax-stix2.js"></script>
 </head>
 <body class="ed">
@@ -66,87 +166,106 @@
      <body> so it wraps every emoji before anything paints. -->
 <script src="/js/icons.js"></script>
 
-<!-- ── Top bar: sidebar toggle (left), themes + day/night (right). Nothing else. ── -->
-<div class="top-bar-backdrop" aria-hidden="true"></div>
+<!-- Colour correction filters (Settings > Colour correction), same as the site. -->
+<svg class="color-correction-filters" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+  <filter id="cc-protan" color-interpolation-filters="linearRGB">
+    <feColorMatrix type="matrix" values="1 0 0 0 0  0.4789 0.4769 0.0442 0 0  0.5973 -0.6887 1.0914 0 0  0 0 0 1 0"/>
+  </filter>
+  <filter id="cc-deutan" color-interpolation-filters="linearRGB">
+    <feColorMatrix type="matrix" values="1 0 0 0 0  0.1628 0.725 0.1122 0 0  0.4547 -0.6454 1.1907 0 0  0 0 0 1 0"/>
+  </filter>
+  <filter id="cc-tritan" color-interpolation-filters="linearRGB">
+    <feColorMatrix type="matrix" values="0.7412 -0.4072 0.666 0 0  0.0751 0.5852 0.3397 0 0  0 0 1 0 0  0 0 0 1 0"/>
+  </filter>
+</svg>
 
-<div class="ed-topleft">
-  <!-- Back to the practice site. Absolute path so it works at /editor/ and
-       /editor alike; the toggle, title and name sit to its right. -->
-  <a class="ed-logo" href="/" title="Back to the main site" aria-label="Back to the main site">
-    <img src="/favicon/favicon.svg" alt="" class="ed-logo-img">
-  </a>
-  <button class="ed-iconbtn" id="sbToggle" title="Toggle problem list" aria-label="Toggle problem list">☰</button>
-  <span class="ed-title" id="edTitle">Editorial</span>
-  <span class="ed-who" id="edWho"></span>
-  <button class="ed-ver" id="edVer" hidden></button>
-</div>
-
-<div class="theme-toggle-wrap">
-  <button class="palette-icon-btn" id="edManualBtn" title="Editor Manual" aria-label="Editor Manual" aria-expanded="false">📖</button>
-  <button class="palette-icon-btn" id="paletteBtn" onclick="toggleThemePanel(event)" title="Color themes">🎨</button>
-  <button type="button" class="theme-icon" onclick="setThemeMode(false)" title="Night mode">🌙</button>
-  <div class="toggle-track" id="themeTrack" onclick="toggleTheme()"><div class="toggle-knob"></div></div>
-  <button type="button" class="theme-icon" onclick="setThemeMode(true)" title="Day mode">☀️</button>
-</div>
-
-<div class="theme-panel" id="themePanel">
-  <div class="theme-panel-title">Color theme</div>
-  <div class="theme-grid" id="themeGrid"></div>
-  <button class="theme-custom-btn" id="customThemeBtn" onclick="openCustomThemeModal()">🎛 Edit custom…</button>
-</div>
-
-<!-- Custom theme modal (same markup as the main site; logic is in js/themes.js) -->
-<div class="theme-modal-overlay" id="customThemeOverlay" onclick="if(event.target===this)closeCustomThemeModal()">
-  <div class="theme-modal">
-    <div class="theme-modal-header"><span>🎛 Custom theme</span><button onclick="closeCustomThemeModal()">✕</button></div>
-    <div class="theme-modal-tabs">
-      <button class="ctm-tab" data-mode="night" onclick="ctmTabClick('night')">🌙 Night</button>
-      <button class="ctm-tab" data-mode="day" onclick="ctmTabClick('day')">☀️ Day</button>
+<!-- ── Phone screen ── The editor needs a wide screen and a keyboard, so a
+     phone sees this instead: a friendly note, the link to take to a
+     computer, and the way back to the site (editor-rd.js, phoneScreen). -->
+<section class="edx-phone-screen" id="edxPhone" aria-labelledby="edxPhoneTitle">
+  <div class="edx-phone-in">
+    <a class="edx-logo edx-phone-brand" href="/" aria-label="Back to the main site">
+      <svg class="edx-cube" viewBox="0 0 24 26" width="22" height="24" aria-hidden="true"><path class="edx-cube-top" d="M12 1 23 7 12 13 1 7Z"/><path class="edx-cube-left" d="M1 7 12 13 12 25 1 19Z"/><path class="edx-cube-side" d="M23 7 12 13 12 25 23 19Z"/></svg>
+      <span class="edx-wordmark">IMPULSE</span>
+    </a>
+    <div class="edx-phone-art" aria-hidden="true">
+      <svg viewBox="0 0 160 104" width="160" height="104">
+        <rect class="pa-screen" x="22" y="6" width="116" height="76" rx="7"/>
+        <path class="pa-base" d="M8 88h144l-6 9H14z"/>
+        <rect class="pa-col" x="31" y="15" width="47" height="58" rx="3"/>
+        <rect class="pa-col" x="82" y="15" width="47" height="58" rx="3"/>
+        <path class="pa-line" d="M37 24h30M37 31h35M37 38h24M37 45h33M37 52h20"/>
+        <path class="pa-fig" d="M89 62l9-22 9 14 7-8 9 16z"/>
+        <circle class="pa-dot" cx="93" cy="26" r="4"/>
+      </svg>
     </div>
-    <div class="ctm-field"><label>Background</label><input type="color" id="ctm-bg" oninput="updateCustomField('bg', this.value)"></div>
-    <div class="ctm-field"><label>Text</label><input type="color" id="ctm-text" oninput="updateCustomField('text', this.value)"></div>
-    <div class="ctm-field"><label>Accent 1</label><input type="color" id="ctm-accent" oninput="updateCustomField('accent', this.value)"></div>
-    <div class="ctm-field"><label>Accent 2</label><input type="color" id="ctm-accent2" oninput="updateCustomField('accent2', this.value)"></div>
-    <div class="ctm-divider"></div>
-    <div class="ctm-field"><label>Roundness</label><input type="range" id="ctm-radius" min="0.15" max="1.8" step="0.05" oninput="updateCustomRadius(this.value)"></div>
-    <div class="ctm-field">
-      <label>Font</label>
-      <select id="ctm-font" onchange="updateCustomFont(this.value)">
-        <option value="plex">Plex</option>
-        <option value="grotesk">Grotesk</option>
-        <option value="quicksand">Quicksand</option>
-        <option value="mono">All-mono</option>
-      </select>
+    <h1 class="edx-phone-title" id="edxPhoneTitle">Open the editor on a computer</h1>
+    <p class="edx-phone-text">Writing solutions takes a wide screen and a keyboard: the text, the figure and the preview sit side by side. Take this link to your PC or laptop and carry on there.</p>
+    <div class="edx-phone-link">
+      <span class="edx-phone-url" id="edxPhoneUrl">impulsus.pages.dev/editor</span>
+      <button type="button" class="edx-phone-copy" id="edxPhoneCopy"><span>Copy</span></button>
     </div>
-    <div class="ctm-preview" id="ctm-preview">
-      <div class="ctm-preview-inner">
-        <div class="ctm-preview-row">
-          <span class="ctm-preview-chip accent">Accent</span>
-          <span class="ctm-preview-chip accent2">Accent 2</span>
-        </div>
-        <div class="ctm-preview-text">The quick brown fox jumps.</div>
-      </div>
-    </div>
-    <div class="ctm-actions">
-      <button class="ctm-btn" onclick="closeCustomThemeModal()">Cancel</button>
-      <button class="ctm-btn primary" onclick="saveCustomTheme()">Save &amp; apply</button>
-    </div>
+    <button type="button" class="ed-btn primary edx-phone-share" id="edxPhoneShare" hidden>Send the link to yourself</button>
+    <a class="edx-phone-back" href="/">Back to the site</a>
+    <p class="edx-phone-note">Thank you for helping with the solutions.</p>
   </div>
+</section>
+
+<!-- ── Top bar ── side menu | logo | Problems Reviews Manual Settings | @name Level N -->
+<header class="edx-top" id="edxTop">
+  <div class="edx-top-left">
+    <button class="edx-iconbtn" id="sbToggle" title="Hide or show the side menu" aria-label="Hide or show the side menu">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+    </button>
+    <a class="ed-logo edx-logo" href="/" title="Back to the main site" aria-label="Back to the main site">
+      <svg class="edx-cube" viewBox="0 0 24 26" width="22" height="24" aria-hidden="true"><path class="edx-cube-top" d="M12 1 23 7 12 13 1 7Z"/><path class="edx-cube-left" d="M1 7 12 13 12 25 1 19Z"/><path class="edx-cube-side" d="M23 7 12 13 12 25 23 19Z"/></svg>
+      <span class="edx-wordmark" id="edxBrand">IMPULSE</span>
+    </a>
+    <span class="edx-course"><span id="edxCourse">PHYS 161</span><span class="ed-title" id="edTitle">Editorial</span></span>
+  </div>
+  <nav class="edx-nav" aria-label="Editor">
+    <button type="button" class="edx-navbtn" id="edxNavProblems" aria-current="page">Problems</button>
+    <!-- Reviewers (level 3+) only: what level 1 editors submitted. -->
+    <button type="button" class="edx-navbtn" id="edReviews" aria-haspopup="dialog" hidden>Reviews</button>
+    <button type="button" class="edx-navbtn" id="edManualBtn" aria-expanded="false">Manual</button>
+    <button type="button" class="edx-navbtn" id="edxSettingsBtn" aria-haspopup="dialog">Settings</button>
+    <span class="edx-me"><span class="ed-who" id="edWho"></span><span class="edx-level" id="edxLevel" hidden></span></span>
+  </nav>
+</header>
+
+<!-- Old controls the theme code (js/themes.js, editor.js) still reaches for. -->
+<div class="edx-compat" hidden>
+  <div class="toggle-track" id="themeTrack"></div>
+  <div class="theme-panel" id="themePanel"><div class="theme-grid" id="themeGrid"></div><button id="customThemeBtn"></button></div>
+  <div id="customThemeOverlay"></div>
+  <button id="paletteBtn"></button>
 </div>
 
 <!-- ── Key gate (shown only when no key is stored) ── -->
 <div class="ed-gate" id="edGate" hidden>
   <div class="ed-gate-box">
+    <div class="edx-holiday" id="edxHoliday" aria-hidden="true"></div>
     <div class="db-offline-box"></div>
-    <div class="ed-gate-eyebrow" id="edGateEyebrow">Solutions editor</div>
+    <span class="edx-tile" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2"/><path d="m16 7 3 3"/></svg></span>
     <h1 class="ed-gate-title">Enter your access key</h1>
-    <p class="ed-gate-sub">32 characters. It is stored only in this browser.</p>
+    <p class="ed-gate-sub">32-character-long personal access key</p>
     <input class="ed-input ed-gate-input" id="edKeyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" placeholder="••••••••••••••••••••••••••••••••">
     <div class="ed-gate-err" id="edKeyErr" role="alert"></div>
+    <!-- The consent: Continue only works once it is ticked (editor.js,
+         submitKey). Nothing is recorded; editors already signed in agreed
+         when they entered their key. -->
+    <div class="ed-gate-consent edx-consent" id="edGateConsent">
+      <div class="edx-consent-row">
+        <label class="edx-check">
+          <input type="checkbox" id="edConsent" aria-describedby="edConsentText">
+          <span class="edx-check-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+          <span>I agree to the terms</span>
+        </label>
+        <button type="button" class="edx-terms-btn" id="edTermsBtn" aria-expanded="false" aria-controls="edTerms"><span>Read</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      </div>
+      <div class="edx-terms" id="edTerms"><div><p id="edConsentText">What you publish here must be your own work, or yours to share, and you allow this site to display it, credited to you. Your solutions stay yours, all rights reserved, and you can ask for them to be removed at any time.</p></div></div>
+    </div>
     <button class="ed-btn primary" id="edKeyGo">Continue</button>
-    <!-- Entering a key is the consent; nothing is recorded. Editors already
-         signed in agreed when they entered theirs. -->
-    <p class="ed-gate-consent" id="edGateConsent">By entering your key, you confirm that what you publish here is your own work, or yours to share, and you allow this site to display it, credited to you. Your solutions stay yours, all rights reserved, and you can ask for them to be removed at any time.</p>
   </div>
 </div>
 
@@ -158,20 +277,24 @@
 <div class="ed-app" id="edApp">
 
   <aside class="ed-sidebar" id="edSidebar" aria-label="Problems">
+    <label class="edx-search">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="edxSearch" placeholder="Search problems" aria-label="Search problems" autocomplete="off" spellcheck="false">
+    </label>
     <div class="ed-sb-head">
-      <span title="Alt+↑ / Alt+↓: previous / next problem · Alt+N: next problem with no work">Problems</span>
+      <span title="Alt+↑ / Alt+↓: previous / next problem | Alt+N: next problem with no work">Show</span>
       <span class="ed-sb-tools">
         <!-- "Mine": dots, the filter and Alt+N count only your own solutions
              (editor.js, setMineOnly). -->
-        <button class="ed-filterbtn" id="edMine" aria-pressed="false" title="Count only my solutions: a problem with only someone else's has no dot, so the filter and Alt+N treat it as open work" aria-label="Count only my solutions">
+        <button class="ed-filterbtn" id="edMine" aria-pressed="false" title="Count only my solutions: a problem with only someone else's has no dot, so the filter and Alt+N treat it as open work" aria-label="Count only my solutions"><span>Mine</span>
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="5.2" r="2.7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2.8 14c.6-2.9 2.7-4.4 5.2-4.4s4.6 1.5 5.2 4.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
         </button>
-        <button class="ed-filterbtn" id="edFilter" aria-pressed="false" title="Show only problems with work (a dot)" aria-label="Show only problems with work">
+        <button class="ed-filterbtn" id="edFilter" aria-pressed="false" title="Show only problems with work (a dot)" aria-label="Show only problems with work"><span>With work</span>
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M1.5 2.5h13l-5 6v4.5l-3 1.5v-6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
         </button>
         <!-- "Others": only problems with someone else's solution, yours there
              or not (editor.js, onlyOthers). -->
-        <button class="ed-filterbtn" id="edOthers" aria-pressed="false" title="Show only problems with other people's solutions (even if you have one there too)" aria-label="Show only problems with other people's solutions">
+        <button class="ed-filterbtn" id="edOthers" aria-pressed="false" title="Show only problems with other people's solutions (even if you have one there too)" aria-label="Show only problems with other people's solutions"><span>Others</span>
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="5.6" cy="5.4" r="2.3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.4 13.6c.5-2.5 2.2-3.8 4.2-3.8s3.7 1.3 4.2 3.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="11" cy="4.6" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M11.6 8.9c1.6.2 2.8 1.4 3.2 3.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
         </button>
       </span>
@@ -180,8 +303,6 @@
     <div class="ed-sb-foot">
       <button class="ed-link" id="edCheckAll" title="Re-read every solution from the database and compare each one against its problem">Check all</button>
       <button class="ed-link" id="edEditors" aria-haspopup="dialog">Editors</button>
-      <!-- Reviewers (level 3+) only: what level 1 editors submitted. -->
-      <button class="ed-link" id="edReviews" aria-haspopup="dialog" hidden>Reviews</button>
     </div>
     <!-- Report from "Check all": fills in after the pass, and each line
          selects that problem. -->
@@ -191,41 +312,58 @@
 
   <main class="ed-main">
     <div class="ed-probbar" id="edProbBar">
-      <span class="ed-probkey" id="edProbKey">—</span>
-      <button class="ed-statebtn" id="edStateToggle" aria-expanded="false" aria-controls="edState">
-        <span id="edStatePill" class="ed-pill none">—</span><span class="ed-caret">▾</span>
-      </button>
-      <button class="ed-figtoggle" id="edFigToggle" aria-pressed="false">Hide figure</button>
-      <button class="ed-probtoggle" id="edProbToggle" aria-expanded="false" aria-controls="edProb">Problem <span class="ed-caret">▾</span></button>
-      <button class="ed-figtoggle" id="edFullPreview" title="Show this solution as readers will see it on the site, including unsaved changes">Full preview</button>
+      <div class="edx-titleblock">
+        <div class="edx-titleline">
+          <h1 class="ed-probkey" id="edProbKey">—</h1>
+          <button class="ed-statebtn" id="edStateToggle" aria-expanded="false" aria-controls="edState" title="State and actions">
+            <span id="edStatePill" class="ed-pill none">—</span><svg class="ed-caret" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+        <!-- The problem's solutions, one per author, when there is a choice
+             (renderVersions in editor.js): ★ = the default readers see first. -->
+        <div class="ed-versions" id="edVersions" hidden></div>
+      </div>
+      <div class="edx-bar-actions">
+        <button class="edx-pillbtn ed-probtoggle" id="edProbToggle" aria-expanded="false" aria-controls="edProb"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Problem</button>
+        <button class="edx-pillbtn ed-figtoggle" id="edFigToggle" aria-pressed="false">Hide figure</button>
+        <button class="edx-pillbtn" id="edFullPreview" title="Show this solution as readers will see it on the site, including unsaved changes"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg>Preview</button>
+        <span class="edx-bar-sep" aria-hidden="true"></span>
+        <button class="ed-abtn" id="edBtnSave">Save draft</button>
+        <button class="ed-abtn danger" id="edBtnReject" hidden>Reject…</button>
+        <button class="ed-abtn primary" id="edBtnApprove" hidden>Approve</button>
+        <button class="ed-abtn primary" id="edBtnPublish">Publish</button>
+      </div>
     </div>
-    <!-- The problem's solutions, one per author, when there is a choice
-         (renderVersions in editor.js): ★ = the default readers see first. -->
-    <div class="ed-versions" id="edVersions" hidden></div>
-
     <div class="ed-state" id="edState">
       <div class="ed-state-rows">
-        <div class="ed-state-row"><span>Current state:</span> <b id="edStCurrent">—</b></div>
-        <div class="ed-state-row"><span>Sync state:</span> <b id="edStSync">—</b></div>
-        <div class="ed-state-row"><span>Last saved:</span> <b id="edStWhen">—</b></div>
-        <div class="ed-state-row"><span>By:</span> <b id="edStAuthor">—</b></div>
-        <div class="ed-state-row" id="edStReviewRow" hidden><span>Review:</span> <b id="edStReview">—</b></div>
-        <div class="ed-state-row"><span>Problem changed since:</span> <b id="edStStale">—</b></div>
-        <div class="ed-state-row" title="Whether the stored figure was compiled with the current TikZ setup"><span>Figure setup:</span> <b id="edStBuild">—</b> <button class="ed-link ed-st-rebuild" id="edStBuildBtn" hidden title="Recompile the stored figure with the current setup and save it back with the same status, text and credit">Rebuild figure</button></div>
+        <div class="ed-state-row"><span>Current state</span> <b id="edStCurrent">—</b></div>
+        <div class="ed-state-row"><span>Sync</span> <b id="edStSync">—</b></div>
+        <div class="ed-state-row"><span>Last saved</span> <b id="edStWhen">—</b></div>
+        <div class="ed-state-row"><span>By</span> <b id="edStAuthor">—</b></div>
+        <div class="ed-state-row" id="edStReviewRow" hidden><span>Review</span> <b id="edStReview">—</b></div>
+        <div class="ed-state-row"><span>Problem changed</span> <b id="edStStale">—</b></div>
+        <div class="ed-state-row" title="Whether the stored figure was compiled with the current TikZ setup"><span>Figure setup</span> <b id="edStBuild">—</b></div>
       </div>
-      <div class="ed-state-actions">
-        <button class="ed-abtn primary" id="edBtnPublish">Publish</button>
-        <button class="ed-abtn" id="edBtnSave">Save draft</button>
-        <button class="ed-abtn" id="edBtnUnpublish">Unpublish</button>
-        <button class="ed-abtn" id="edBtnDefault" hidden title="Readers see this solution first; the others stay as tabs">Make default</button>
-        <button class="ed-abtn primary" id="edBtnApprove" hidden>Approve</button>
-        <button class="ed-abtn danger" id="edBtnReject" hidden>Reject…</button>
-        <button class="ed-abtn" id="edBtnLoadEdit" hidden title="Put the submitted changes into this window to read them; nothing is saved">Load submitted edit</button>
-        <button class="ed-abtn danger" id="edBtnReload">Load from database…</button>
-        <button class="ed-abtn danger" id="edBtnClear">Clear this problem…</button>
-        <button class="ed-abtn" id="edBtnHistory" title="Earlier versions of this problem kept in this browser">History…</button>
-        <button class="ed-abtn" id="edBtnCheck" title="Read this problem from the database again and update the state above; the fields are left as they are">Check state</button>
-        <button class="ed-abtn" id="edBtnExport">Export all as JSON</button>
+      <div class="edx-st-groups">
+        <div class="edx-st-col">
+          <span class="edx-st-head">This solution</span>
+          <button class="ed-abtn ed-st-rebuild" id="edStBuildBtn" hidden title="Recompile the stored figure with the current setup and save it back with the same status, text and credit">Rebuild figure</button>
+          <button class="ed-abtn ed-st-confirm" id="edStConfirmBtn" hidden title="You checked this solution against the edited problem and it still holds: save it back as it is, so it is no longer flagged">Still correct</button>
+          <button class="ed-abtn" id="edBtnDefault" hidden title="Readers see this solution first; the others stay as tabs">Make default</button>
+          <button class="ed-abtn" id="edBtnUnpublish">Unpublish</button>
+          <button class="ed-abtn" id="edBtnLoadEdit" hidden title="Put the submitted changes into this window to read them; nothing is saved">Load submitted edit</button>
+        </div>
+        <div class="edx-st-col">
+          <span class="edx-st-head">Database</span>
+          <button class="ed-abtn" id="edBtnCheck" title="Read this problem from the database again and update the state above; the fields are left as they are">Check state</button>
+          <button class="ed-abtn" id="edBtnHistory" title="Earlier versions of this problem kept in this browser">History…</button>
+          <button class="ed-abtn" id="edBtnExport">Export all as JSON</button>
+        </div>
+        <div class="edx-st-col">
+          <span class="edx-st-head">Throw away</span>
+          <button class="ed-abtn danger" id="edBtnReload">Load from database…</button>
+          <button class="ed-abtn danger" id="edBtnClear">Clear this problem…</button>
+        </div>
       </div>
       <div class="ed-state-msg" id="edStMsg"></div>
       <div class="ed-state-note" id="edStNote" hidden></div>
@@ -238,8 +376,13 @@
     <div class="ed-split" id="edSplit">
 
       <!-- Left: inputs -->
-      <section class="ed-left" id="edLeft">
-        <div class="ed-field ed-figpart">
+      <section class="ed-left" id="edLeft" data-tab="figure">
+        <div class="edx-tabs rd-seg" role="tablist" aria-label="Edit">
+          <button type="button" role="tab" class="edx-tab ed-figtab" data-tab="figure" aria-selected="true">Figure</button>
+          <button type="button" role="tab" class="edx-tab ed-figtab" data-tab="captions" aria-selected="false">Captions <span class="ed-badge" id="edStepBadge">1 step</span></button>
+          <button type="button" role="tab" class="edx-tab" data-tab="solution" aria-selected="false">Solution</button>
+        </div>
+        <div class="ed-field ed-figpart" data-pane="figure">
           <div class="ed-label">
             <span>Figure</span>
             <!-- How this problem's figure is written. Each kind keeps its own
@@ -282,28 +425,33 @@
               placeholder="&lt;g data-layer=&quot;Block&quot;&gt;&#10;  &lt;rect x=&quot;0&quot; y=&quot;40&quot; width=&quot;60&quot; height=&quot;40&quot; fill=&quot;#eee&quot; stroke=&quot;#000&quot;/&gt;&#10;&lt;/g&gt;&#10;&lt;g data-layer=&quot;Force&quot;&gt;&#10;  &lt;line x1=&quot;60&quot; y1=&quot;60&quot; x2=&quot;140&quot; y2=&quot;60&quot; stroke=&quot;#f00&quot; stroke-width=&quot;3&quot;/&gt;&#10;&lt;/g&gt;"></textarea>
             <label class="ed-svgbox" title="Leave empty to fit the box to what is drawn. Four numbers clip the figure to that box, like \useasboundingbox.">
               <span>Crop box</span>
-              <input class="ed-input" id="edSvgBox" type="text" spellcheck="false" autocomplete="off" disabled placeholder="auto · or x y width height">
+              <input class="ed-input" id="edSvgBox" type="text" spellcheck="false" autocomplete="off" disabled placeholder="auto | or x y width height">
             </label>
           </div>
         </div>
 
-        <div class="ed-field ed-figpart">
-          <div class="ed-label"><span>Captions</span><span class="ed-badge" id="edStepBadge">1 step</span></div>
+        <div class="ed-field ed-figpart" data-pane="captions">
+          <div class="ed-label"><span>Captions</span></div>
           <div class="ed-caps" id="edCaps"></div>
         </div>
 
-        <div class="ed-field ed-field-grow">
+        <div class="ed-field ed-field-grow" data-pane="solution">
           <div class="ed-label"><span>Solution</span></div>
           <textarea class="ed-input ed-code ed-sol" id="edSol" spellcheck="false" autocapitalize="off" autocomplete="off" disabled
             placeholder="Write the solution here. Inline math: $F = ma$"></textarea>
         </div>
       </section>
 
-      <div class="ed-divider" id="edDivider" role="separator" tabindex="0" aria-label="Resize panels" title="Drag to resize · double-click to reset"></div>
+      <div class="ed-divider" id="edDivider" role="separator" tabindex="0" aria-label="Resize panels" title="Drag to resize | double-click to reset"></div>
 
       <!-- Right: previews (empty for now) -->
-      <section class="ed-right" id="edRight">
-        <div class="ed-card ed-figpart">
+      <section class="ed-right" id="edRight" data-view="both">
+        <div class="edx-tabs rd-seg" role="tablist" aria-label="Preview">
+          <button type="button" role="tab" class="edx-tab ed-figtab" data-view="figure" aria-selected="false">Figure</button>
+          <button type="button" role="tab" class="edx-tab ed-figtab" data-view="solution" aria-selected="false">Solution</button>
+          <button type="button" role="tab" class="edx-tab ed-figtab" data-view="both" aria-selected="true">Both</button>
+        </div>
+        <div class="ed-card ed-figpart" data-pane="figure">
           <div class="ed-label">
             <span>Figure preview</span>
             <span class="ed-label-right">
@@ -330,7 +478,7 @@
           </details>
         </div>
 
-        <div class="ed-card ed-card-grow">
+        <div class="ed-card ed-card-grow" data-pane="solution">
           <div class="ed-label"><span>Solution preview</span></div>
           <div class="ed-solview sol-text" id="edSolView"><span class="ed-empty">Nothing to show yet</span></div>
         </div>
@@ -340,22 +488,104 @@
   </main>
 </div>
 
-<!-- ── Editor manual (📖) ── Same docs layout as the practice site's manual
-     (css/manual.css); content from editor/manual.json, logic in
-     editor/manual.js. Covers the app and the key gate, under the top bar. -->
+<!-- ── Editor manual ── The site's Manual (css/manual.css, its #manualScreen
+     redesign rules): ‹ Editor manual, then the chapters (search, a coloured
+     tile each, folding open to their pages), the page, and On this page.
+     Content from editor/manual.json, logic in editor/manual.js. Covers the
+     app and the key gate, under the top bar; the layer itself scrolls. -->
 <div class="ed-manual" id="edManual" hidden>
-  <div class="manual-wrap">
-    <div class="manual-header">
-      <div class="manual-header-left">
-        <div class="manual-title">📖 Editor Manual</div>
+  <div id="manualScreen" class="visible">
+    <div class="manual-wrap">
+      <div class="rd-title-row man-title-row">
+        <button type="button" class="rd-back" id="edManualClose" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+        <h1 class="man-title">Editor manual</h1>
       </div>
-      <button type="button" class="stats-close-btn" id="edManualClose" title="Close" aria-label="Close manual">✕</button>
-    </div>
-    <div class="manual-body">
-      <nav class="manual-sidebar" id="edmSidebar"></nav>
-      <div class="manual-content" id="edmContent"></div>
+      <div class="manual-body">
+        <aside class="man-side" aria-label="Manual contents">
+          <label class="set-search man-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+            <input type="search" id="edmSearch" placeholder="Search the manual" aria-label="Search the manual" autocomplete="off" spellcheck="false">
+          </label>
+          <nav class="manual-sidebar" id="edmSidebar"></nav>
+        </aside>
+        <article class="manual-content" id="edmContent"></article>
+        <aside class="man-toc" id="edmToc" aria-label="On this page"></aside>
+      </div>
     </div>
   </div>
+</div>
+</div>
+
+<!-- ── Settings window (editor/editor-rd.js) ── -->
+<div class="edx-modal" id="edxSettings" hidden>
+  <div class="edx-dlg" role="dialog" aria-modal="true" aria-labelledby="edxSetTitle">
+    <div class="edx-dlg-head">
+      <span class="edx-tile edx-tile-grey" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 12h2"/><path d="M10 12h10"/><circle cx="8" cy="12" r="2"/><path d="M4 18h10"/><path d="M18 18h2"/><circle cx="16" cy="18" r="2"/></svg></span>
+      <h2 id="edxSetTitle">Settings</h2>
+      <button type="button" class="edx-close" id="edxSetClose" aria-label="Close"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <section class="edx-set-sec">
+      <h3>Appearance</h3>
+      <div class="edx-set-card">
+        <div class="edx-set-row"><span>Light or dark</span>
+          <span class="rd-seg edx-seg" role="radiogroup" aria-label="Light or dark" id="edxMode">
+            <button type="button" role="radio" data-mode="dark" aria-checked="false">Dark</button>
+            <button type="button" role="radio" data-mode="light" aria-checked="false">Light</button>
+            <button type="button" role="radio" data-mode="device" aria-checked="false">Follow device</button>
+          </span>
+        </div>
+        <div class="edx-set-row edx-set-col"><span>Theme</span>
+          <div class="edx-themes" id="edxThemes"></div>
+        </div>
+        <div class="edx-set-row"><span>Font</span><select class="edx-select" id="edxFont" aria-label="Font"></select></div>
+        <div class="edx-set-row"><span>Colour correction</span>
+          <select class="edx-select" id="edxCC" aria-label="Colour correction">
+            <option value="off">Off</option>
+            <option value="deutan">Deuteranopia (green)</option>
+            <option value="protan">Protanopia (red)</option>
+            <option value="tritan">Tritanopia (blue)</option>
+          </select>
+        </div>
+        <div class="edx-set-row"><span>Reduce motion</span><button type="button" class="edx-switch" role="switch" id="edxMotion" aria-checked="false" aria-label="Reduce motion"><i></i></button></div>
+      </div>
+    </section>
+    <section class="edx-set-sec">
+      <h3>Code</h3>
+      <div class="edx-set-card">
+        <div class="edx-set-row"><span>Wrap long lines</span><button type="button" class="edx-switch" role="switch" id="edxWrap" aria-checked="true" aria-label="Wrap long lines"><i></i></button></div>
+      </div>
+    </section>
+    <section class="edx-set-sec">
+      <h3>Side menu</h3>
+      <div class="edx-set-card">
+        <!-- editor-rd.js, sidebarAutoHide: a minute with no pointer or key in the side menu closes it. -->
+        <div class="edx-set-row"><span>Hide after a minute unused</span><button type="button" class="edx-switch" role="switch" id="edxSbAuto" aria-checked="true" aria-label="Hide the side menu after a minute unused"><i></i></button></div>
+      </div>
+    </section>
+    <div class="edx-set-foot"><span>Version</span><button class="ed-ver" id="edVer" hidden></button></div>
+  </div>
+</div>
+
+<!-- Export as JSON: whose solutions go in the file (editor.js, openExport). -->
+<div class="edx-modal" id="edxExport" hidden>
+  <div class="edx-dlg" role="dialog" aria-modal="true" aria-labelledby="edxExpTitle">
+    <div class="edx-dlg-head">
+      <span class="edx-tile edx-tile-blue" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg></span>
+      <h2 id="edxExpTitle">Export as JSON</h2>
+      <button type="button" class="edx-close" id="edxExpClose" aria-label="Close"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <p class="edx-exp-sub">Whose solutions go in the file? Only the ones your level lets you edit can be exported.</p>
+    <div class="edx-exp-opts" role="radiogroup" aria-label="Whose solutions" id="edxExpOpts"></div>
+    <div class="edx-exp-foot"><span class="edx-exp-note" id="edxExpNote"></span><button type="button" class="ed-abtn primary" id="edxExpGo">Export</button></div>
+  </div>
+</div>
+<!-- New version: same window as the site's (#update-banner), for a new
+     site or editor version. Reload keeps drafts (editor.js, edVer). -->
+<div id="update-banner" class="edx-update" role="status" aria-live="polite">
+  <span class="edx-tile edx-tile-sm" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></span>
+  <span class="banner-text">New version available: <strong id="banner-new-version"></strong></span>
+  <button class="banner-reload" id="edxUpdReload">Reload</button>
+  <button class="banner-dismiss" id="edxUpdDismiss" aria-label="Dismiss"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
 </div>
 
 <!-- Day/night + theme engine. -->
@@ -377,7 +607,10 @@
 <script src="/editor/store.js"></script>
 <script src="/editor/highlight.js"></script>
 <script src="/js/scrollbars.js"></script>
+<script src="/js/rd-motion.js"></script>
+<script src="/js/holiday-art.js"></script>
 <script src="/editor/editor.js"></script>
+<script src="/editor/editor-rd.js"></script>
 <script src="/editor/manual.js"></script>
 </body>
 </html>

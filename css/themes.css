@@ -102,7 +102,7 @@ html[data-rd-theme="paper"] body {
   --rd-set3: #b5c98a !important;
   --rd-set4: #d9a3c4 !important;
   --sans: 'Literata', Georgia, serif !important;
-  --mono: 'IBM Plex Mono', monospace !important;
+  --mono: 'Roboto Mono', 'IBM Plex Mono', monospace !important;
   --rd-theme-display: 'Fraunces', Georgia, serif !important;
 }
 html[data-rd-theme="paper"] body.light {
@@ -188,7 +188,7 @@ html[data-rd-theme="blueprint"] body {
   --rd-set3: #9be37a !important;
   --rd-set4: #ff9ec4 !important;
   --sans: 'IBM Plex Sans', system-ui, sans-serif !important;
-  --mono: 'IBM Plex Mono', monospace !important;
+  --mono: 'Roboto Mono', 'IBM Plex Mono', monospace !important;
   --rd-theme-display: 'IBM Plex Mono', monospace !important;
 }
 html[data-rd-theme="blueprint"] body.light {
@@ -274,7 +274,7 @@ html[data-rd-theme="chalk"] body {
   --rd-set3: #f2a0b8 !important;
   --rd-set4: #b8e986 !important;
   --sans: 'Nunito', system-ui, sans-serif !important;
-  --mono: 'Space Mono', monospace !important;
+  --mono: 'Roboto Mono', 'Space Mono', monospace !important;
   --rd-theme-display: 'Patrick Hand', 'Nunito', sans-serif !important;
 }
 html[data-rd-theme="chalk"] body.light {
@@ -446,7 +446,7 @@ html[data-rd-theme="twilight"] body {
   --rd-set3: #8ee3e0 !important;
   --rd-set4: #ff9fd0 !important;
   --sans: 'Quicksand', system-ui, sans-serif !important;
-  --mono: 'Space Mono', monospace !important;
+  --mono: 'Roboto Mono', 'Space Mono', monospace !important;
   --rd-theme-display: 'Fredoka', 'Quicksand', sans-serif !important;
 }
 html[data-rd-theme="twilight"] body.light {

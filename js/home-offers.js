@@ -101,9 +101,10 @@ window.HomeOffers = (function () {
 
   // Which slots the card takes: the first row that is empty all the way
   // across (four on wide screens, two by two on tablets and phones); with no
-  // such row, whatever is left after the saved ones. Two by two, a single
-  // free slot is too narrow for it, so it takes that whole last row and the
-  // saved scenario beside it steps aside until the offer ends.
+  // such row, whatever is left after the saved ones. Always at least two:
+  // one slot is too narrow to read, so with a single free slot it takes the
+  // last two and the saved scenario beside it steps aside until the offer
+  // ends. None free: no offer.
   function slotsToTake(box) {
     const cells = [...box.children].filter((el) => el.classList.contains('home-slot'));
     const saved = cells.filter((el) => el.classList.contains('home-scenario')).length;
@@ -112,7 +113,7 @@ window.HomeOffers = (function () {
     const row = Math.ceil(saved / cols) * cols;
     if (row + cols <= cells.length) return cells.slice(row, row + cols);
     const rest = cells.slice(saved);
-    if (cols === 2 && rest.length === 1 && cells.length >= 2) return cells.slice(cells.length - 2);
+    if (rest.length < 2 && cells.length >= 2 && cols >= 2) return cells.slice(cells.length - 2);
     return rest;
   }
 

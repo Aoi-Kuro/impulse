@@ -41,6 +41,13 @@ function setThemeMode(light) {
     editorLevel = me && Number.isInteger(me.level) ? me.level : 4;
     editorId = (me && me.id) ?? null;
     levelKnown = true;
+    // Top bar: "Level N" beside the name (the level's name only in the tooltip).
+    const lp = $('edxLevel');
+    if (lp) {
+      lp.textContent = 'Level ' + editorLevel;
+      lp.title = 'Access level ' + editorLevel + ' (' + (LEVEL_NAMES[editorLevel] || '?') + ')';
+      lp.hidden = false;
+    }
     renderVersionLabel();
   }
   const P  = STORAGE_PREFIX;
@@ -108,13 +115,64 @@ function setThemeMode(light) {
   ].join('\n');
 
   document.title = `${APP_NAME} | Editorial`;
-  $('edGateEyebrow').textContent = `${COURSE_CODE_DISPLAY} · Solutions editor`;
   $('edPreamble').textContent = PREAMBLE_SHOWN;
   $('edSvgHelp').textContent = SVG_HELP;
 
   /* ───────────────────────── key gate ───────────────────────── */
   const validKey = (k) => /^\S{32}$/.test(k || '');
   const gate = $('edGate'), keyIn = $('edKeyInput'), keyErr = $('edKeyErr');
+  const consent = $('edConsent'), consentRow = $('edGateConsent');
+
+  // Continue works only with the consent ticked: until then it looks off,
+  // and pressing it (or Enter) shakes the line with a note instead. The box
+  // itself can only be ticked once the terms were opened with Read: before
+  // that it is dim, and trying it makes Read pulse.
+  const CONSENT_NOTE = 'Tick “I agree to the terms” to continue.';
+  const READ_NOTE = 'Open the terms with Read first, then tick “I agree”.';
+  let termsRead = false;
+  function syncConsent() {
+    $('edKeyGo').classList.toggle('edx-off', !consent.checked);
+    consentRow.classList.toggle('unread', !termsRead);
+    if (consent.checked) {
+      consentRow.classList.remove('need');
+      if (keyErr.textContent === CONSENT_NOTE || keyErr.textContent === READ_NOTE) keyErr.textContent = '';
+    }
+  }
+  function nudgeConsent(note) {
+    keyErr.textContent = note;
+    consentRow.classList.remove('need');
+    void consentRow.offsetWidth;                 // restart the shake
+    consentRow.classList.add('need');
+    if (!termsRead) {
+      const read = $('edTermsBtn');
+      read.classList.remove('pulse');
+      void read.offsetWidth;
+      read.classList.add('pulse');
+    }
+  }
+  consent.addEventListener('change', syncConsent);
+  consentRow.querySelector('.edx-check').addEventListener('click', (e) => {
+    if (termsRead || consent.disabled && keyIn.disabled) return;
+    e.preventDefault();
+    nudgeConsent(READ_NOTE);
+  });
+  // Read / Hide: the terms slide open under the line; the first Read also
+  // unlocks the box.
+  $('edTermsBtn').addEventListener('click', () => {
+    const open = !$('edTerms').classList.contains('open');
+    $('edTerms').classList.toggle('open', open);
+    $('edTermsBtn').setAttribute('aria-expanded', String(open));
+    $('edTermsBtn').firstChild.textContent = open ? 'Hide' : 'Read';
+    if (open && !termsRead) {
+      termsRead = true;
+      consent.disabled = keyIn.disabled;
+      if (keyErr.textContent === READ_NOTE) keyErr.textContent = '';
+      consentRow.classList.remove('need');
+      syncConsent();
+    }
+  });
+  consent.disabled = true;
+  syncConsent();
 
   // The gate is not the check — the server is. A key is only accepted once
   // solutions-admin has confirmed it belongs to an editor, so a typo, a key
@@ -124,16 +182,21 @@ function setThemeMode(light) {
     $('edKeyGo').disabled = busy;
     $('edKeyGo').textContent = busy ? 'Checking…' : 'Continue';
     keyIn.disabled = busy;
+    consent.disabled = busy || !termsRead;
   }
   function showGate(message) {
+    gate.classList.remove('edx-leaving');
     gate.hidden = false;
     setGateBusy(false);
     keyErr.textContent = message || '';
-    keyIn.focus();
+    // No keyboard popping up behind the phone screen (editor-rd.js).
+    if (!document.documentElement.classList.contains('edx-phone')) keyIn.focus();
+    if (window.edxReady) window.edxReady('gate');
   }
 
   async function submitKey() {
     const k = keyIn.value.trim();
+    if (!consent.checked) { nudgeConsent(termsRead ? CONSENT_NOTE : READ_NOTE); return; }
     if (!validKey(k)) { keyErr.textContent = 'The key must be exactly 32 characters, no spaces.'; return; }
     setGateBusy(true);
     keyErr.textContent = '';
@@ -149,8 +212,20 @@ function setThemeMode(light) {
     }
     keyIn.value = '';
     setGateBusy(false);
-    gate.hidden = true;
-    boot();
+    boot();                                       // the editor builds under the key window…
+    leaveGate();                                  // …which then lifts away (editor-rd.css)
+  }
+  function leaveGate() {
+    const reduce = document.documentElement.classList.contains('settings-reduce-motion') ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { gate.hidden = true; return; }
+    gate.classList.add('edx-leaving');
+    document.body.classList.add('edx-entering');
+    setTimeout(() => {
+      if (gate.classList.contains('edx-leaving')) gate.hidden = true;   // not if showGate came back
+      gate.classList.remove('edx-leaving');
+    }, 460);
+    setTimeout(() => document.body.classList.remove('edx-entering'), 1000);
   }
   $('edKeyGo').addEventListener('click', submitKey);
   keyIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitKey(); });
@@ -292,6 +367,7 @@ function setThemeMode(light) {
      answer to "did my collaborator publish anything since I opened this?" */
   let checking = false;
   let rebuilding = false;                // a figure rebuild is running (Check all waits)
+  let confirming = false;                // "Still correct" is saving
   // Problems with a save or publish on its way (doSave); their buttons stay
   // off until it finishes, so it can't be sent twice.
   const savingKeys = new Set();
@@ -307,7 +383,7 @@ function setThemeMode(light) {
     const b = document.createElement('button');
     b.className = 'ed-check-row' + (stale ? ' stale' : '');
     const name = document.createElement('span');
-    name.textContent = `Q${p.quiz} · ${p.id}`;
+    name.textContent = `Q${p.quiz} | ${p.id}`;
     const w = document.createElement('span');
     w.className = 'why';
     w.textContent = why;
@@ -352,6 +428,29 @@ function setThemeMode(light) {
     progress.className = 'ed-check-empty';
     progress.textContent = 'Reading the database…';
     box.appendChild(progress);
+    // A progress bar while the database is read: an estimate from how many
+    // solutions there are and how long the last read took per solution
+    // (eases towards 70% and waits there), then the real count while each
+    // one is checked (70% to 100%).
+    const READ_KEY = P + '-editor-read-ms';
+    const rowsNow = Math.max(1, Object.keys(serverIndex || {}).length);
+    let perRow = 25, base = 700;
+    try { const r = JSON.parse(localStorage.getItem(READ_KEY) || 'null'); if (r && r.rows > 0 && r.ms > 0) { perRow = r.ms / r.rows; base = 0; } } catch (e) { /* defaults */ }
+    const est = Math.max(800, base + perRow * rowsNow);
+    const bar = document.createElement('div'); bar.className = 'edx-progress';
+    const fill = document.createElement('i'); bar.appendChild(fill);
+    const eta = document.createElement('div'); eta.className = 'edx-progress-eta';
+    box.append(bar, eta);
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = () => {
+      const t = (performance.now() - t0) / est;
+      fill.style.width = (70 * (1 - Math.exp(-2.3 * t))).toFixed(1) + '%';
+      const left = Math.max(0, Math.round((est - (performance.now() - t0)) / 1000));
+      eta.textContent = left > 0 ? `About ${left} s left | ${rowsNow} solution${rowsNow === 1 ? '' : 's'}` : 'Almost there…';
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
 
     // rows: the one solution per problem this editor works on (its own,
     // else the default); allRows: every version, for the link previews,
@@ -366,6 +465,7 @@ function setThemeMode(light) {
         if (!had || rank(r) > rank(had) || (rank(r) === rank(had) && Date.parse(r.updated_at) > Date.parse(had.updated_at))) rows[r.problem_key] = r;
       });
     } catch (e) {
+      cancelAnimationFrame(raf);
       box.textContent = '';
       const err = document.createElement('div');
       err.className = 'ed-check-empty';
@@ -387,10 +487,17 @@ function setThemeMode(light) {
 
     const keys = Object.keys(serverIndex);
     const stale = [], published = [], drafted = [], orphan = [], unsaved = [], oldFigs = [], noCard = [];
+    cancelAnimationFrame(raf);
+    try { localStorage.setItem(READ_KEY, JSON.stringify({ ms: Math.round(performance.now() - t0), rows: Math.max(1, allRows.length) })); } catch (e) { /* ignore */ }
     progress.textContent = `Checking ${keys.length} solution${keys.length === 1 ? '' : 's'}…`;
+    eta.textContent = '';
+    fill.style.width = '70%';
     await figBuildReady;
 
+    let doneN = 0;
     for (const key of keys) {
+      fill.style.width = (70 + 30 * (++doneN) / keys.length).toFixed(1) + '%';
+      if (doneN % 20 === 0) await new Promise((r) => requestAnimationFrame(r));   // let the bar move
       const p = byKey.get(key);
       if (!p) {
         // A row whose problem is no longer in the quiz files at all — e.g.
@@ -491,7 +598,7 @@ function setThemeMode(light) {
       box.appendChild(g);
       // Someone else's version names whose it is, and opens on that version.
       noCard.forEach(({ p, row }) => checkRow(box, p, (row.share ? 'out of date' : 'none')
-        + (isOwnRow(row) ? '' : ` · @${row.author || 'someone'}`), true, row.id));
+        + (isOwnRow(row) ? '' : ` | @${row.author || 'someone'}`), true, row.id));
       const mb = document.createElement('button');
       mb.className = 'ed-abtn ed-check-rebuild';
       mb.textContent = `Make ${noCard.length} link preview${noCard.length === 1 ? '' : 's'}`;
@@ -608,14 +715,14 @@ function setThemeMode(light) {
         try {
           if (await rebuildRow(p) === 'rebuilt') rebuilt++;
         } catch (e) {
-          failed.push(`Q${p.quiz} · ${p.id}: ${rebuildError(e)}`);
+          failed.push(`Q${p.quiz} | ${p.id}: ${rebuildError(e)}`);
           if (e && e.outdated) break;                 // every later one would fail the same way
         }
       }
     } finally {
       setRebuilding(false);
     }
-    btn.textContent = failed.length ? `Rebuilt ${rebuilt} · ${failed.length} failed` : `Rebuilt ${rebuilt}`;
+    btn.textContent = failed.length ? `Rebuilt ${rebuilt} | ${failed.length} failed` : `Rebuilt ${rebuilt}`;
     note.textContent = failed.length
       ? 'Not rebuilt: ' + failed.join('; ') + '.'
       : 'Done. Readers now see the rebuilt figures.';
@@ -640,6 +747,44 @@ function setThemeMode(light) {
     } finally {
       btn.textContent = 'Rebuild figure';
       setRebuilding(false);
+    }
+  });
+
+  // "✓ Still correct" (state panel, This solution): the problem was edited
+  // after this solution was saved; the editor checked it and it still
+  // holds. Saves the stored version back as it is, with the problem's
+  // current hash, so it is no longer flagged (no need to type a space and
+  // publish). Same status, text, figure and credit; a published one gets
+  // its link preview redrawn, as on any publish. Unsaved changes in this
+  // window are left alone.
+  $('edStConfirmBtn').addEventListener('click', async () => {
+    if (!cur || !curRow || confirming || rebuilding) return;
+    const p = cur, key = p.key, row = curRow;
+    const btn = $('edStConfirmBtn');
+    confirming = true;
+    btn.textContent = 'Saving…';
+    refreshState();
+    try {
+      const problem_hash = await problemHashOf(p);
+      let share = null;
+      if (row.status === 'published') {
+        try { share = await drawShareCard(p, { figure: row.figure, solution: row.solution }, cardByFor(row)); } catch (e) { /* Check all lists it */ }
+      }
+      const saved = await SolutionStore.save(key, {
+        solution: row.solution, figure: row.figure, status: row.status, problem_hash, author: row.author, share,
+      }, row.updated_at, { id: row.id });
+      noteRow(saved);
+      if (cur && cur.key === key) { curRow = saved; curStale = false; }
+      markItem(key);
+      setMsg('Marked as checked: it is no longer flagged.', 'ok');
+    } catch (e) {
+      setMsg(e && e.conflict ? 'Someone saved this solution meanwhile. Check state, read it again, then mark it.'
+        : e && e.auth ? 'Your access key was not accepted. Tap your @name at the top to sign out and enter it again.'
+          : 'Could not save: ' + ((e && e.message) || e), 'err');
+    } finally {
+      confirming = false;
+      btn.textContent = 'Still correct';
+      if (cur) refreshState();
     }
   });
 
@@ -723,7 +868,7 @@ function setThemeMode(light) {
     // Drawn one after another (the queue), each uploading as soon as it is
     // drawn, alongside the next one's drawing.
     await Promise.all(due.map((r) => makeShareCard(p, r).catch((e) =>
-      toast(`Q${p.quiz} · ${p.id}: a link preview could not be redrawn (${(e && e.message) || e}). Check all can make it later.`, 'err'))));
+      toast(`Q${p.quiz} | ${p.id}: a link preview could not be redrawn (${(e && e.message) || e}). Check all can make it later.`, 'err'))));
   }
 
   // "Make N link previews" in the Check report. Reads each row again, so
@@ -743,7 +888,7 @@ function setThemeMode(light) {
     let made = 0, drawn = 0, stop = false;
     const failed = [];
     const fail = (p, e) => {
-      failed.push(`Q${p.quiz} · ${p.id}: ${(e && e.message) || e}`);
+      failed.push(`Q${p.quiz} | ${p.id}: ${(e && e.message) || e}`);
       if (e && (e.auth || e.offline)) stop = true;   // every later one would fail the same way
     };
     const show = () => { btn.textContent = `Making ${Math.min(drawn + 1, list.length)} / ${list.length}… (${made} done)`; };
@@ -776,7 +921,7 @@ function setThemeMode(light) {
     } finally {
       setRebuilding(false);
     }
-    btn.textContent = failed.length ? `Made ${made} · ${failed.length} failed` : `Made ${made}`;
+    btn.textContent = failed.length ? `Made ${made} | ${failed.length} failed` : `Made ${made}`;
     note.textContent = failed.length ? 'Not made: ' + failed.join('; ') + '.' : 'Done. Shared links now preview these solutions.';
   }
 
@@ -793,7 +938,7 @@ function setThemeMode(light) {
      with css/style.css. */
   // svg: what an SVG figure writes for it (none = not available there).
   const FIG_COLORS = [
-    { key: 'text',    label: 'text',      note: 'default · ctext', svg: '#000' },
+    { key: 'text',    label: 'text',      note: 'default | ctext', svg: '#000' },
     { key: 'accent',  label: 'c1',        note: 'accent 1',        svg: '#f00' },
     { key: 'accent2', label: 'c2',        note: 'accent 2',        svg: '#00f' },
     { key: 'bg',      label: 'c3',        note: 'cbg',             svg: null },
@@ -806,7 +951,32 @@ function setThemeMode(light) {
     : FIG_COLORS;
 
   function measureThemes() {
+    // Read once in a tiny hidden page by editor-rd.js (edxThemeCache): the
+    // reading below restyles this whole page twelve times (about 2 s).
+    if (window.edxThemeCache) return window.edxThemeCache;
     const body = document.body;
+    // The redesign's themes are data-rd-theme on <html> (css/themes.css).
+    if (window.RD_THEMES && window.applyRdTheme) {
+      const root = document.documentElement;
+      const prevRd = root.getAttribute('data-rd-theme') || 'default';
+      const prevLightRd = body.classList.contains('light');
+      const readRd = () => {
+        const cs = getComputedStyle(body);
+        const v = (n) => cs.getPropertyValue(n).trim();
+        return { bg: v('--bg'), surface: v('--surface'), text: v('--text'),
+                 accent: v('--accent'), accent2: v('--accent2'), border: v('--border') };
+      };
+      const outRd = window.RD_THEMES.map((t) => {
+        const entry = { id: t.id, name: t.name };
+        window.applyRdTheme(t.id);
+        ['night', 'day'].forEach((mode) => { body.classList.toggle('light', mode === 'day'); entry[mode] = readRd(); });
+        return entry;
+      });
+      window.applyRdTheme(prevRd);
+      body.classList.toggle('light', prevLightRd);
+      if (typeof updateOnColorVars === 'function') updateOnColorVars();
+      return outRd;
+    }
     const prevTheme = body.getAttribute('data-theme');
     const prevLight = body.classList.contains('light');
     const read = () => {
@@ -858,7 +1028,7 @@ function setThemeMode(light) {
     list.forEach((f) => {
       const sq = document.createElement('i');
       sq.style.background = c[f.key];
-      sq.title = `${f.label} · ${c[f.key]}`;
+      sq.title = `${f.label} | ${c[f.key]}`;
       row.appendChild(sq);
     });
     return row;
@@ -952,7 +1122,7 @@ function setThemeMode(light) {
       // on the right of the editor is using
       i.style.background = `var(--${c.key === 'text' ? 'text' : c.key})`;
       const t = document.createElement('span');
-      t.textContent = `${c.label} · ${c.note}`;
+      t.textContent = `${c.label} | ${c.note}`;
       s.append(i, t);
       legend.appendChild(s);
     });
@@ -1481,7 +1651,7 @@ function setThemeMode(light) {
     wait.textContent = 'Loading preview…';
     const frame = document.createElement('iframe');
     frame.className = 'ed-preview-frame';
-    frame.title = `Full preview · ${cur.key}`;
+    frame.title = `Full preview | ${cur.key}`;
     frame.src = '/?solutionPreview=1';
     ov.append(wait, frame);
     document.body.appendChild(ov);
@@ -1541,7 +1711,7 @@ function setThemeMode(light) {
   }, true);
 
   function showProblem(p) {
-    $('edProbKey').textContent = `Q${p.quiz} · ${p.id}`;
+    $('edProbKey').textContent = `Q${p.quiz} | ${p.id}`;
     // Problem text is the site's own trusted content (HTML + $math$), rendered exactly like on the site.
     $('edProbText').innerHTML = p.text;
     const ans = Array.isArray(p.answer) ? p.answer.join(' ; ') : (p.answer == null ? '—' : String(p.answer));
@@ -1572,7 +1742,7 @@ function setThemeMode(light) {
   function renderCaptions() {
     const d = draft();
     capsEl.textContent = '';
-    // SVG figures name each step after its layer ("2 · Forces").
+    // SVG figures name each step after its layer ("2 | Forces").
     capsEl.classList.toggle('named', !!stepState.labels);
     for (let i = 0; i < stepState.n; i++) {
       const row = document.createElement('label'); row.className = 'ed-cap';
@@ -1581,7 +1751,7 @@ function setThemeMode(light) {
       tag.title = tag.textContent;
       const inp = document.createElement('input');
       inp.className = 'ed-input'; inp.type = 'text'; inp.spellcheck = false;
-      inp.placeholder = 'optional · $…$ allowed';
+      inp.placeholder = 'optional | $…$ allowed';
       inp.value = d.captions[i] || '';
       inp.readOnly = fieldsLocked();
       inp.addEventListener('input', () => { if (fieldsLocked()) { inp.value = d.captions[i] || ''; return; } d.captions[i] = inp.value; persistDrafts(); markItem(); refreshState(); renderCaption(); });
@@ -1605,8 +1775,10 @@ function setThemeMode(light) {
     $('edPrev').disabled = viewStep <= 1;
     $('edNext').disabled = viewStep >= n;
     $('edStepNo').textContent = `Step ${viewStep} / ${n}`;
-    const dots = $('edDots'); dots.textContent = '';
-    for (let i = 1; i <= n; i++) { const dot = document.createElement('i'); if (i === viewStep) dot.className = 'on'; dots.appendChild(dot); }
+    // Kept between steps so the active dot slides wide (a redraw has no animation).
+    const dots = $('edDots');
+    if (dots.children.length !== n) { dots.textContent = ''; for (let i = 1; i <= n; i++) dots.appendChild(document.createElement('i')); }
+    [...dots.children].forEach((dot, i) => dot.classList.toggle('on', i + 1 === viewStep));
     $('edStage').querySelectorAll('.fig-step').forEach((el, i) => el.classList.toggle('on', i === viewStep - 1));
     renderCaption();
   }
@@ -2049,7 +2221,7 @@ function setThemeMode(light) {
       curSvgs = res.svgs; curSvgKey = figKey({ kind: 'tikz', tikz: src });
       mountSteps(res.svgs);
       refreshState();
-      setStatus(`ok · ${res.svgs.length} step${res.svgs.length > 1 ? 's' : ''} · ${(res.ms / 1000).toFixed(1)} s`, 'ok');
+      setStatus(`ok | ${res.svgs.length} step${res.svgs.length > 1 ? 's' : ''} | ${(res.ms / 1000).toFixed(1)} s`, 'ok');
       const boxes = new Set(res.svgs.map(figViewBox));
       if (boxes.size > 1) {
         const b = document.createElement('b'); b.textContent = 'The figure changes size between steps. ';
@@ -2092,7 +2264,7 @@ function setThemeMode(light) {
       mountSteps(res.svgs);
       refreshState();
       const n = res.svgs.length;
-      setStatus(`ok · ${n} step${n > 1 ? 's' : ''}${n > 1 ? ' · by layer' : ''}`, 'ok');
+      setStatus(`ok | ${n} step${n > 1 ? 's' : ''}${n > 1 ? ' | by layer' : ''}`, 'ok');
       showSvgWarnings(src, res.notes);
     }, 250);
   }
@@ -2324,12 +2496,12 @@ function setThemeMode(light) {
     const n = st.n;
     const idxs = n === 1 ? [0] : lcStep ? [lcStep - 1] : Array.from({ length: n }, (_, i) => i);
     const w = mk('div', 'ed-lc-caps');
-    w.append(mk('h4', null, n === 1 ? 'Caption' : lcStep ? `Caption · step ${lcStep}` : 'Captions'));
+    w.append(mk('h4', null, n === 1 ? 'Caption' : lcStep ? `Caption | step ${lcStep}` : 'Captions'));
     idxs.forEach((i) => {
       const row = mk('label', 'ed-lc-cap');
       if (n > 1) row.append(mk('span', 'ed-lc-muted', st.labels ? st.labels[i] : `Step ${i + 1}`));
       const inp = mk('input', 'ed-input');
-      inp.type = 'text'; inp.spellcheck = false; inp.placeholder = 'optional · $…$ allowed';
+      inp.type = 'text'; inp.spellcheck = false; inp.placeholder = 'optional | $…$ allowed';
       inp.value = d.captions[i] || ''; inp.dataset.k = 'cap:' + i;
       row.append(inp);
       w.append(row);
@@ -2420,7 +2592,7 @@ function setThemeMode(light) {
   function lcLayers(m) {
     const sec = mk('section', 'ed-lc-sec');
     const h = mk('h4', null, 'Layers');
-    h.append(mk('small', null, ' · first = step 1, each adds to the one before'));
+    h.append(mk('small', null, ' | first = step 1, each adds to the one before'));
     sec.append(h);
     const total = m.layers.reduce((a, L) => a + (L.hidden ? 0 : L.n), 0);
     const targets = [['loose', 'Always shown'], ...m.layers.map((L) => [String(L.j), L.name]), ['new', '+ New layer']];
@@ -2429,7 +2601,7 @@ function setThemeMode(light) {
       const card = mk('div', 'ed-lc-layer loose');
       const hd = mk('div', 'ed-lc-lhead');
       hd.append(mk('b', 'ed-lc-lname', 'Always shown'),
-        mk('span', 'ed-lc-muted', m.layers.length ? 'outside every layer · in every step' : 'no layers yet: add one, then move elements into it'));
+        mk('span', 'ed-lc-muted', m.layers.length ? 'outside every layer | in every step' : 'no layers yet: add one, then move elements into it'));
       lcHoverable(hd, m.loose.map((it) => it.i));
       card.append(hd);
       m.loose.forEach((it) => card.append(lcItem(it, null, targets)));
@@ -2662,7 +2834,13 @@ function setThemeMode(light) {
     const d = new Date(iso);
     return isNaN(d) ? '—' : d.toLocaleString();
   };
-  function setMsg(text, cls) { stMsg.textContent = text || ''; stMsg.className = 'ed-state-msg ' + (cls || ''); }
+  function setMsg(text, cls) {
+    stMsg.textContent = text || ''; stMsg.className = 'ed-state-msg ' + (cls || '');
+    // An outcome (done | failed) while the state panel is folded away would
+    // go unseen there, e.g. "Already credited…" after Change credit in the
+    // problem bar: it shows as a toast too.
+    if (text && (cls === 'ok' || cls === 'err') && document.body.classList.contains('state-closed')) toast(text, cls);
+  }
   function hideNote() { stNote.hidden = true; stNote.textContent = ''; }
 
   /* A confirmation that replaces the buttons' job: text + Confirm/Cancel.
@@ -2739,8 +2917,8 @@ function setThemeMode(light) {
     showCompare(theirs ? {
       d: draftFromRow(theirs),
       steps: (theirs.figure && theirs.figure.steps) || [],
-      title: `${savedBy(theirs) ? '@' + savedBy(theirs) : 'Unknown editor'} · ${theirs.status === 'published' ? 'published' : 'draft'}`,
-      sub: `saved ${fmtWhen(theirs.updated_at)} · ${fmtAgo(Date.parse(theirs.updated_at))}`,
+      title: `${savedBy(theirs) ? '@' + savedBy(theirs) : 'Unknown editor'} | ${theirs.status === 'published' ? 'published' : 'draft'}`,
+      sub: `saved ${fmtWhen(theirs.updated_at)} | ${fmtAgo(Date.parse(theirs.updated_at))}`,
     } : null, acts);
   }
 
@@ -2770,7 +2948,7 @@ function setThemeMode(light) {
       cell.textContent = '';
       const n = Array.isArray(steps) ? steps.length : v.n;
       cell.append(mk('div', 'ed-cmp-meta', !v.n ? 'No figure'
-        : `${v.kind === 'svg' ? 'SVG' : 'TikZ'} figure · ${n} step${n > 1 ? 's' : ''}${v.scale !== 1 ? ` · scale ${v.scale.toFixed(2)}` : ''}`));
+        : `${v.kind === 'svg' ? 'SVG' : 'TikZ'} figure | ${n} step${n > 1 ? 's' : ''}${v.scale !== 1 ? ` | scale ${v.scale.toFixed(2)}` : ''}`));
       if (v.other) cell.append(mk('div', 'ed-cmp-meta', `Also kept, not shown: ${v.other} text`));
       if (!v.n) return;
       if (steps === undefined) { cell.append(mk('div', 'ed-cmp-meta', v.kind === 'svg' ? 'Building the figure…' : 'Compiling the figure (TeX)…')); return; }
@@ -2815,13 +2993,13 @@ function setThemeMode(light) {
     const box = mk('div', 'ed-lc ed-cmp');
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'edCmpTitle');
     const top = mk('div', 'ed-lc-head');
-    const title = mk('span', 'ed-lc-title', `Compare versions · Q${cur.quiz} · ${cur.id}`); title.id = 'edCmpTitle';
+    const title = mk('span', 'ed-lc-title', `Compare versions | Q${cur.quiz} | ${cur.id}`); title.id = 'edCmpTitle';
     const x = mkBtn('ed-cp-close', '✕', closeCompare); x.title = 'Close (Esc)';
     top.append(title, x);
 
     const grid = mk('div', 'ed-cmp-grid');
     grid.append(
-      head(`Yours${editorName ? ` · @${editorName}` : ''}`, 'this window · not saved'),
+      head(`Yours${editorName ? ` | @${editorName}` : ''}`, 'this window | not saved'),
       other ? head(other.title, other.sub) : head('Database', 'nothing stored for this problem'),
       section('Figure', their ? mine.figSame === their.figSame : null), figCell(mine), figCell(their),
       section('Solution', their ? mine.solution === their.solution : null), solCell(mine), solCell(their),
@@ -2907,7 +3085,7 @@ function setThemeMode(light) {
         if (o.note && o.name) lab.append(mk('span', 'ed-lc-muted', o.note));
         group.append(lab);
       });
-      body.append(group, mk('div', 'ed-lc-muted ed-auth-keys', 'Enter publishes · ↑↓ choose · Esc cancels'));
+      body.append(group, mk('div', 'ed-lc-muted ed-auth-keys', 'Enter publishes | ↑↓ choose | Esc cancels'));
       const foot = mk('div', 'ed-cmp-foot');
       const done = (v) => {
         document.removeEventListener('keydown', onKey, true);
@@ -2981,14 +3159,14 @@ function setThemeMode(light) {
       : status === 'review' ? `Waiting for review (${savedFigLabel(curRow, false)})`
       : chosenVersion.get(key) === 'new' ? 'Your own version, not saved yet'
       : 'Nothing saved for this problem yet')
-      + (curRow && (serverRows[key] || []).length > 1 ? (curRow.is_default ? ' · the default' : ' · not the default') : '');
+      + (curRow && (serverRows[key] || []).length > 1 ? (curRow.is_default ? ' | the default' : ' | not the default') : '');
     $('edStSync').textContent = dirty ? (curRow ? 'Unsaved changes in this window' : 'Not saved yet')
       : curRow ? 'Matches the database' : 'Empty';
     $('edStWhen').textContent = curRow ? fmtWhen(curRow.updated_at) : '—';
     // Who saved it, and who the site credits when that is someone else.
     const by = curRow && savedBy(curRow);
     $('edStAuthor').textContent = !curRow ? '—'
-      : (by ? '@' + by : '—') + (curRow.author && curRow.author !== by ? ` · credited to @${curRow.author}` : '');
+      : (by ? '@' + by : '—') + (curRow.author && curRow.author !== by ? ` | credited to @${curRow.author}` : '');
     $('edStStale').textContent = curRow ? (curRow.problem_hash && curStale === true ? 'the problem changed since this was written' : 'no') : '—';
     $('edStStale').className = (curRow && curStale === true) ? 'ed-stale' : '';
     const build = figureBuildState(curRow);
@@ -2997,6 +3175,14 @@ function setThemeMode(light) {
     $('edStBuild').className = build === 'older' ? 'ed-stale' : '';
     $('edStBuildBtn').hidden = build !== 'older';
     $('edStBuildBtn').disabled = rebuilding || checking;
+    // "Still correct": the problem changed after this was saved, and this
+    // editor may save the row as it is (a level 1 author's published one
+    // would go to review instead, so not there).
+    $('edStConfirmBtn').hidden = !(curRow && curStale === true && canEditRow(curRow)
+      && (editorLevel >= 2 || curRow.status === 'draft'));
+    $('edStConfirmBtn').disabled = confirming || rebuilding;
+    // Export holds only what this level may edit; level 0 may edit nothing.
+    $('edBtnExport').hidden = editorLevel < 1;
 
     // Review of this solution (migration 013), for its author and reviewers.
     const review = curRow && curRow.review;
@@ -3066,7 +3252,7 @@ function setThemeMode(light) {
     const exp = expected !== undefined ? expected : (curRow ? curRow.updated_at : null);
     const target = curTarget();
     const here = () => !!cur && cur.key === key;
-    const name = `Q${p.quiz} · ${p.id}`;
+    const name = `Q${p.quiz} | ${p.id}`;
     const tell = (text, cls) => { if (here()) setMsg(text, cls); else if (cls) toast(`${name}: ${text}`, cls); };
 
     if (await editorIsOutdated()) {
@@ -3363,16 +3549,98 @@ function setThemeMode(light) {
       : `Which solution should be deleted? It goes from the database with ${what}. It cannot be undone.`,
       acts[0].label, acts[0].run, { more: acts.slice(1) });
   });
-  $('edBtnExport').addEventListener('click', async () => {
-    const all = await SolutionStore.exportRows();
-    const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' });
+  /* "Export all as JSON": first a window asking whose solutions go in the
+     file (Yours | Others' | All), each with its count. Only what this
+     level may edit can be chosen (canEditRow): your own from level 1,
+     everyone's from level 3. Pending reviews (level 4 gets them) travel
+     with the rows they belong to. */
+  const expModal = $('edxExport'), expOpts = $('edxExpOpts'), expGo = $('edxExpGo'), expNote = $('edxExpNote');
+  let expData = null, expPick = null, expLastFocus = null;
+  const EXP_KINDS = [
+    { id: 'mine', label: 'Yours', sub: 'Solutions you wrote', need: 1, has: (r) => isOwnRow(r) },
+    { id: 'others', label: 'Others’', sub: 'Other editors’ solutions', need: 3, has: (r) => !isOwnRow(r) },
+    { id: 'all', label: 'All', sub: 'Every solution in the database', need: 3, has: () => true },
+  ];
+  function renderExportOpts() {
+    expOpts.textContent = '';
+    EXP_KINDS.forEach((k, i) => {
+      const allowed = editorLevel >= k.need;
+      const n = expData ? expData.rows.filter(k.has).length : null;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'edx-exp-opt';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(expPick === k.id));
+      b.disabled = !allowed;
+      b.style.animationDelay = (i * 40) + 'ms';
+      const txt = document.createElement('span');
+      const t = document.createElement('b'); t.textContent = k.label;
+      const sub = document.createElement('small');
+      sub.textContent = allowed ? k.sub : `${k.sub} | from level ${k.need}`;
+      txt.append(t, sub);
+      const count = document.createElement('span');
+      count.className = 'edx-exp-n' + (n == null ? ' wait' : '');
+      count.textContent = !allowed ? '' : n == null ? '…' : String(n);
+      b.append(document.createElement('i'), txt, count);
+      b.addEventListener('click', () => { expPick = k.id; syncExport(); });
+      expOpts.append(b);
+    });
+    syncExport();
+  }
+  function syncExport() {
+    expOpts.querySelectorAll('.edx-exp-opt').forEach((b, i) => b.setAttribute('aria-checked', String(EXP_KINDS[i].id === expPick)));
+    const k = EXP_KINDS.find((x) => x.id === expPick);
+    const n = expData && k ? expData.rows.filter(k.has).length : 0;
+    expGo.disabled = !expData || !k || !n;
+    expGo.textContent = expData && k ? (n ? `Export ${n}` : 'Nothing to export') : 'Export';
+  }
+  async function openExport() {
+    if (editorLevel < 1) return;
+    expLastFocus = document.activeElement;
+    expData = null;
+    expPick = editorLevel >= 3 ? 'all' : 'mine';
+    expNote.textContent = '';
+    expModal.classList.remove('closing');
+    expModal.hidden = false;
+    renderExportOpts();
+    expGo.focus();
+    try {
+      expData = await SolutionStore.exportRows();
+      if (expModal.hidden) return;
+      renderExportOpts();
+      expOpts.querySelectorAll('.edx-exp-n:not(.wait)').forEach((el) => el.classList.add('in'));
+    } catch (e) {
+      expNote.textContent = e && e.auth ? 'Your access key was not accepted.' : 'Could not read the database: ' + ((e && e.message) || e);
+    }
+  }
+  function closeExport() {
+    if (expModal.hidden || expModal.classList.contains('closing')) return;
+    expModal.classList.add('closing');
+    setTimeout(() => {
+      expModal.hidden = true; expModal.classList.remove('closing');
+      if (expLastFocus && expLastFocus.focus) expLastFocus.focus();
+    }, 180);
+  }
+  expGo.addEventListener('click', () => {
+    const k = EXP_KINDS.find((x) => x.id === expPick);
+    if (!expData || !k || editorLevel < k.need) return;
+    const rows = expData.rows.filter(k.has);
+    const ids = new Set(rows.map((r) => r.id));
+    const out = { rows };
+    if (expData.reviews) out.reviews = expData.reviews.filter((r) => ids.has(r.solution_id));
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${STORAGE_PREFIX}-solutions-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `${STORAGE_PREFIX}-solutions-${k.id}-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    setMsg(`Exported ${all.rows.length} solution(s).`, 'ok');
+    closeExport();
+    setMsg(`Exported ${rows.length} solution${rows.length === 1 ? '' : 's'}.`, 'ok');
   });
+  $('edxExpClose').addEventListener('click', closeExport);
+  expModal.addEventListener('click', (e) => { if (e.target === expModal) closeExport(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !expModal.hidden) { e.stopPropagation(); closeExport(); } }, true);
+  $('edBtnExport').addEventListener('click', openExport);
 
   // Puts the current draft into the fields and refreshes both previews.
   function loadIntoFields() {
@@ -3402,10 +3670,25 @@ function setThemeMode(light) {
 
   // reveal: expand the problem's quiz in the sidebar. Off only for the
   // problem restored at page load, so the list starts collapsed.
+  // The open problem is in the address (#q1/P133i), so a reload, a
+  // bookmark or a link sent to another editor opens it. Replaced, not
+  // pushed: Back still leaves the editor.
+  const hashKey = () => {
+    const m = /^#q(\d+)\/(.+)$/i.exec(location.hash);
+    if (!m) return null;
+    try { return `q${m[1]}_${decodeURIComponent(m[2])}`; } catch (e) { return null; }
+  };
+  window.addEventListener('hashchange', () => {
+    const k = hashKey();
+    if (k && byKey.has(k) && (!cur || cur.key !== k)) select(k);
+  });
+
   async function select(key, reveal = true) {
     const p = byKey.get(key);
     if (!p) return;
     cur = p;
+    const hash = `#q${p.quiz}/${encodeURIComponent(p.id)}`;
+    if (location.hash !== hash) history.replaceState(history.state, '', hash);
     if (reveal && !openQuizzes.has(p.quiz)) setQuizOpen(p.quiz, true);
     markActiveGroup();
     document.querySelectorAll('.ed-item.active').forEach((el) => el.classList.remove('active'));
@@ -3475,19 +3758,19 @@ function setThemeMode(light) {
     const kept = (v) => v !== shown && hasStash(key, v);
     list.forEach((e) => {
       const who = e.owner || e.author || 'unknown';
-      const st = e.status === 'published' ? '' : e.status === 'review' ? ' · in review' : ' · draft';
+      const st = e.status === 'published' ? '' : e.status === 'review' ? ' | in review' : ' | draft';
       const b = mkBtn('ed-version' + (e.is_default ? ' is-default' : ''),
         `${isOwnRow(e) ? 'You' : '@' + who}${e.is_default ? ' ★' : ''}${st}${kept(e.id) ? ' •' : ''}`, () => switchVersion(e.id));
       b.title = (e.is_default ? 'The default: readers see this one first. ' : '') + `By @${who}`
         + (e.author && e.author !== who ? `, credited to @${e.author}` : '')
-        + (kept(e.id) ? ' · has unsaved changes, kept here' : '');
+        + (kept(e.id) ? ' | has unsaved changes, kept here' : '');
       b.setAttribute('aria-pressed', String(shown === e.id));
       box.append(b);
     });
     if (offerNew || choice === 'new') {
       const b = mkBtn('ed-version ed-version-new', '+ My version' + (kept('new') ? ' •' : ''), () => switchVersion('new'));
       b.title = 'Write your own solution to this problem; readers see it as another tab next to the others'
-        + (kept('new') ? ' · has unsaved changes, kept here' : '');
+        + (kept('new') ? ' | has unsaved changes, kept here' : '');
       b.setAttribute('aria-pressed', String(shown === 'new'));
       box.append(b);
     }
@@ -3605,7 +3888,9 @@ function setThemeMode(light) {
     try {
       const list = await SolutionStore.reviews();
       const n = list.filter((r) => r.review && r.review.state === 'waiting').length;
-      $('edReviews').textContent = n ? `Reviews (${n})` : 'Reviews';
+      const rb = $('edReviews');
+      rb.textContent = 'Reviews';
+      if (n) { const b = document.createElement('span'); b.className = 'edx-badge'; b.textContent = n; rb.append(b); }
       return list;
     } catch (e) { return []; }
   }
@@ -3627,8 +3912,8 @@ function setThemeMode(light) {
     if (!waiting.length) list.append(mk('div', 'ed-cp-sub', 'Nothing is waiting.'));
     waiting.forEach((r) => {
       const p = byKey.get(r.problem_key);
-      const label = p ? `Q${p.quiz} · ${p.pos ? '#' + p.pos : p.id}` : r.problem_key;
-      const row = mkBtn('ed-review-item', `${label} · @${r.owner || '?'} · ${r.review.edit ? 'changes' : 'new solution'}`, () => {
+      const label = p ? `Q${p.quiz} | ${p.pos ? '#' + p.pos : p.id}` : r.problem_key;
+      const row = mkBtn('ed-review-item', `${label} | @${r.owner || '?'} | ${r.review.edit ? 'changes' : 'new solution'}`, () => {
         closeFloat();
         setStateOpen(true);
         openVersion(r.problem_key, r.id);
@@ -3922,8 +4207,8 @@ function setThemeMode(light) {
     const d = histBody(v);
     showCompare({
       d, steps: stepsForDraft(d),
-      title: `Local history · ${v.label}`,
-      sub: `kept ${new Date(v.at).toLocaleString()} · ${fmtAgo(v.at)} · this browser only`,
+      title: `Local history | ${v.label}`,
+      sub: `kept ${new Date(v.at).toLocaleString()} | ${fmtAgo(v.at)} | this browser only`,
     }, histSame(v, draft()) ? [] : [{ label: 'Restore', run: () => histRestore(key, v) }]);
   }
 
@@ -3949,14 +4234,14 @@ function setThemeMode(light) {
         const info = document.createElement('div'); info.className = 'ed-hist-info';
         const top = document.createElement('div');
         const lbl = document.createElement('b'); lbl.textContent = v.label;
-        const when = document.createElement('span'); when.textContent = ' · ' + fmtAgo(v.at); when.title = new Date(v.at).toLocaleString();
+        const when = document.createElement('span'); when.textContent = ' | ' + fmtAgo(v.at); when.title = new Date(v.at).toLocaleString();
         top.append(lbl, when);
         // Just what kind of figure it had; Preview shows the rest.
         const steps = figSrc(v).trim() ? detectFig(v).n : 0;
         info.append(top);
         if (steps) {
           const peek = document.createElement('div'); peek.className = 'ed-hist-peek';
-          peek.textContent = `${figKind(v) === 'svg' ? 'SVG' : 'TikZ'} figure · ${steps} step${steps > 1 ? 's' : ''}`;
+          peek.textContent = `${figKind(v) === 'svg' ? 'SVG' : 'TikZ'} figure | ${steps} step${steps > 1 ? 's' : ''}`;
           info.append(peek);
         }
         const same = histSame(v, now);
@@ -4439,8 +4724,8 @@ function setThemeMode(light) {
   // "↩ Wrap" (TikZ and SVG boxes): wrap long lines instead of scrolling
   // sideways. One choice for both boxes and every problem, remembered in
   // this browser; line numbers stay on each line's first row.
-  let codeWrap = false;
-  try { codeWrap = localStorage.getItem(LS.wrap) === '1'; } catch (e) { /* ignore */ }
+  let codeWrap = true;
+  try { codeWrap = localStorage.getItem(LS.wrap) !== '0'; } catch (e) { /* ignore */ }
   function applyCodeWrap() {
     [tikzEl, svgEl].forEach((ta) => { if (ta._edHl && ta._edHl.setWrap) ta._edHl.setWrap(codeWrap); });
     ['edWrapTikz', 'edWrapSvg'].forEach((id) => { const b = $(id); if (b) b.setAttribute('aria-pressed', String(codeWrap)); });
@@ -4474,7 +4759,7 @@ function setThemeMode(light) {
 
 
   /* ───────────────────────── site version ─────────────────────────
-     Pale "13.3.0 · 1.0.1 · L4" in the top bar: site, editor, and this key's
+     Pale "13.3.0 | 1.0.1 | L4" in the top bar: site, editor, and this key's
      access level (see setMe). site-version.json
      holds two numbers: "version", the main site's (the one CURRENT_VERSION in
      js/quiz-engine.js is compared with), and "editor", bumped for a release
@@ -4515,7 +4800,7 @@ function setThemeMode(light) {
     versionsNow = v;
     return renderVersionLabel();
   }
-  // "13.3.0 · 1.0.1 · L4": the site's version, the editor's, and this key's
+  // "13.3.0 | 1.0.1 | L4": the site's version, the editor's, and this key's
   // access level (once the server has confirmed it). A number that moved on
   // since this window loaded turns red, "(outdated)!", and tapping reloads.
   function renderVersionLabel() {
@@ -4532,24 +4817,25 @@ function setThemeMode(light) {
     el.classList.toggle('outdated', outdated);
     el.textContent = '';
     parts.forEach((p, i) => {
-      if (i) el.append(' · ');
+      if (i) el.append(' | ');
       const span = document.createElement('span');
       span.className = 'ed-ver-part' + (p.outdated ? ' outdated' : '');
       span.textContent = (p.loaded || '?') + (p.outdated ? ' (outdated)!' : '');
       el.append(span);
     });
-    if (levelKnown) {
-      el.append(' · ');
-      const lv = document.createElement('span');
-      lv.className = 'ed-ver-part ed-ver-level';
-      lv.textContent = 'L' + editorLevel;
-      el.append(lv);
-    }
     const what = parts.map((p) => `${p.name.toLowerCase()} ${p.loaded || '?'}`).join(', ')
       + (levelKnown ? `, access level ${editorLevel} (${LEVEL_NAMES[editorLevel] || '?'})` : '');
     const out = parts.filter((p) => p.outdated).map((p) => `${p.name.toLowerCase()} ${p.now || '(none)'}`);
     el.title = outdated ? `New ${out.join(' and ')} ${out.length > 1 ? 'are' : 'is'} out. Tap to reload; drafts are kept.` : what.charAt(0).toUpperCase() + what.slice(1);
     el.disabled = !outdated;
+    // The site's "New version available" window (#update-banner), until
+    // dismissed for these versions.
+    const banner = $('update-banner');
+    if (banner) {
+      const fresh = parts.filter((p) => p.outdated).map((p) => (parts.length > 1 ? p.name + ' ' : '') + (p.now || '?')).join(' | ');
+      $('banner-new-version').textContent = fresh;
+      banner.classList.toggle('visible', outdated && banner.dataset.dismissed !== fresh);
+    }
     return outdated;
   }
   // Re-checked right before anything is written (saves, rebuilds): a window
@@ -4688,15 +4974,14 @@ function setThemeMode(light) {
       }
     }
     $('edWho').textContent = '';
-    const lbl = document.createElement('span'); lbl.className = 'ed-who-label'; lbl.textContent = '|';
     // The name doubles as the sign-out button.
     const who = document.createElement('button');
     who.className = 'ed-who-name'; who.title = 'Sign out';
     who.textContent = editorName ? '@' + editorName : 'editor';
     who.addEventListener('click', () => openSignOut(who));
-    const face = document.createElement('span'); face.className = 'ed-face'; face.id = 'edFace'; face.hidden = true;
-    $('edWho').append(lbl, who, face);
-    showSiteIdenticon();
+    // No picture beside the name in the redesign (showSiteIdenticon stays
+    // for a later use; it does nothing without #edFace).
+    $('edWho').append(who);
     try {
       const idx = await SolutionStore.index();
       serverIndex = idx.index;
@@ -4709,10 +4994,11 @@ function setThemeMode(light) {
     SolutionStore.editors().then((l) => { editorsCache = editorsCache || l; }).catch(() => {});
     if (SolutionStore.isMock) {
       const w = $('edWho');
-      const m = document.createElement('span'); m.className = 'ed-mock'; m.textContent = ' · offline stand-in';
+      const m = document.createElement('span'); m.className = 'ed-mock'; m.textContent = ' | offline stand-in';
       w.appendChild(m);
     }
     problems = await loadAllProblems();
+    window.edxProblems = problems;     // the side menu's search reads the problem text (editor-rd.js)
     if (!problems.length) {
       $('edList').textContent = '';
       const n = document.createElement('div'); n.className = 'ed-note';
@@ -4720,12 +5006,14 @@ function setThemeMode(light) {
       const retry = document.createElement('button'); retry.className = 'ed-link'; retry.textContent = 'Retry';
       retry.addEventListener('click', () => { booted = false; $('edList').textContent = 'Loading problems…'; boot(); });
       n.appendChild(retry); $('edList').appendChild(n);
+      if (window.edxReady) window.edxReady('app');
       return;
     }
     problems.forEach((p) => byKey.set(p.key, p));
     renderList();
-    const last = localStorage.getItem(LS.last);
-    select(byKey.has(last) ? last : problems[0].key, false);
+    const last = localStorage.getItem(LS.last), linked = hashKey();
+    select(byKey.has(linked) ? linked : byKey.has(last) ? last : problems[0].key, !!byKey.has(linked));
+    if (window.edxReady) window.edxReady('app');
   }
 
   renderViewer();

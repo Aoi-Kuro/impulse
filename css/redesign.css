@@ -248,6 +248,33 @@ body.is-scrolled::-webkit-scrollbar-track {
   transition: opacity 0.3s ease;
 }
 .site-logo-link.rd-in-attempt .site-logo-course { opacity: 0; }
+/* The Editorial link for signed-in editors (js/editor-access.js): a word
+   styled like the top bar's links (Forum, Stats…), after the course code's
+   thin line. Placed 10px past the logo by script; the margin makes that the
+   course code's 16px. */
+#editorQuickLink.editor-quick-word {
+  margin-left: 6px;
+  padding-left: 12px;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--text);
+  white-space: nowrap;
+  opacity: 1;
+  transition: opacity 0.15s;
+}
+#editorQuickLink.editor-quick-word::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 16px;
+  margin-top: -8px;
+  background: var(--rd-line);
+}
+#editorQuickLink.editor-quick-word:hover { opacity: 0.85; transform: none; }
 /* The 👤 cabinet button: the avatar in the top bar does its job now. */
 #cabinetLink { display: none !important; }
 
@@ -340,6 +367,7 @@ html.lockdown .app-offer { display: none; }
   .site-logo-img { width: 20px; }
   .site-logo-wordmark { margin-left: 9px; font-size: 16px; }
   .site-logo-course { margin-left: 13px; padding-left: 10px; font-size: 12px; }
+  #editorQuickLink.editor-quick-word { margin-left: 3px; padding-left: 10px; }
   .theme-toggle-wrap.rd-top-right { gap: 12px; }
   .rd-nav-wide { display: none; }
   .rd-login-btn { padding: 9px 16px; }
@@ -2908,7 +2936,7 @@ body.light { --rd-text2: #3a3a3c; }
   height: 5px;
   border-radius: 980px;
   background: var(--rd-chip);
-  transition: width 0.2s ease, background-color 0.2s ease;
+  transition: width 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), background-color 0.3s ease;
 }
 #solutionScreen .solution-dots i.done { background: var(--accent); }
 #solutionScreen .solution-dots i.on { width: 16px; background: var(--accent); }
@@ -4567,6 +4595,11 @@ html.settings-reduce-motion #statsScreen .sfp-value.rd-num-in { animation: none;
   .app-offer .to-text, .ml-offer .to-text, .scenario-offer .to-text { padding-left: 12px; gap: 10px; }
   .ao-icon { width: 26px; height: 26px; }
   .to-btn.ao-get { padding: 0 13px 0 10px; font-size: 13px; }
+  /* Two labelled buttons (the Windows card): words only, for room. */
+  .app-offer[data-kind="store"] .to-btn.ao-get svg,
+  .app-offer[data-kind="store"] .to-btn.ao-alt svg { display: none; }
+  .app-offer[data-kind="store"] .to-btn.ao-get,
+  .app-offer[data-kind="store"] .to-btn.ao-alt { padding: 0 12px; font-size: 13px; }
 }
 
 /* Screens that cover the page sit inside <body>'s side padding, so a strip
@@ -4600,6 +4633,8 @@ html[data-rd-theme]:not(.rd-plain-bg) :is(#forumScreen, #licenseScreen, #manualS
   transition: opacity .2s ease, transform .2s cubic-bezier(.2,.7,.3,1);
 }
 body.light .editor-access-panel { box-shadow: 0 14px 44px rgba(0, 0, 0, 0.12); }
+/* In the Windows app only Open is offered: the panel fits it and its text. */
+.editor-access-panel.single { min-width: 0; padding-right: 22px; }
 .editor-access-title {
   display: flex; align-items: center; gap: 8px;
   font-family: var(--sans); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--text);

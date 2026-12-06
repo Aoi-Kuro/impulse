@@ -31,14 +31,6 @@
 (function () {
   const view = document.querySelector('#landingScreen .home-view');
   const landing = document.getElementById('landingScreen');
-  if (!view || !landing) return;
-  const box = document.createElement('div');
-  box.className = 'home-holiday';
-  box.setAttribute('aria-hidden', 'true');
-  view.appendChild(box);
-  const room = document.createElement('span');
-  room.className = 'home-holiday-room';
-  room.setAttribute('aria-hidden', 'true');
 
   // Kurban Ait follows the lunar calendar; the first day as announced in
   // Kazakhstan (later years are the expected dates: check each spring).
@@ -109,6 +101,17 @@
     for (const [key, test] of RULES) if (!skip.includes(key) && test(d)) return key;
     return null;
   }
+
+  // Pages without Home (the editor's key window) only ask which drawing
+  // today has: holidayArt.today().
+  if (!view || !landing) { window.holidayArt = { today: todayKey, kurbanDay }; return; }
+  const box = document.createElement('div');
+  box.className = 'home-holiday';
+  box.setAttribute('aria-hidden', 'true');
+  view.appendChild(box);
+  const room = document.createElement('span');
+  room.className = 'home-holiday-room';
+  room.setAttribute('aria-hidden', 'true');
 
   const homeOn = () => !landing.classList.contains('hidden') && landing.dataset.view === 'home';
 
