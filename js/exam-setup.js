@@ -152,6 +152,9 @@
     render();
   };
 
+  // The Mode picked on the page (js/address.js writes it into the address).
+  window.examSetupMode = () => startMode;
+
   // Called when the page opens (js/home.js).
   window.renderExamSetup = function () {
     startMode = studySetting('quizStartMode', 'ask') === 'lockdown' && lockdownOk() ? 'lockdown' : 'ordinary';

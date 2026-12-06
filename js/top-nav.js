@@ -218,13 +218,7 @@
     if (logo) logo.classList.toggle('rd-in-attempt', !!(e.detail && e.detail.active));
   });
 
-  // /#forum, /#stats, /#manual, /#settings, /#login, /#account: the top bar
-  // of 404.html and offline.html links here; the screen opens once the
-  // page is up, and the address goes back to the plain site.
-  window.addEventListener('load', () => {
-    const where = location.hash.slice(1);
-    if (!['forum', 'stats', 'manual', 'settings', 'login', 'account'].includes(where)) return;
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
-    setTimeout(() => window.topNavGo(where), 300);
-  });
+  // /#forum, /#stats, /#manual, /#settings, /#login, /#account (the top bar
+  // of 404.html and offline.html links here) are opened by js/address.js,
+  // which also keeps the address in step with the screen.
 })();

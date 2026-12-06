@@ -423,6 +423,66 @@
     if (typeof closeHomeSetup === 'function') closeHomeSetup();
   }
 
+  // ── For the scenario offer (js/scenario-offer.js): a scenario like the
+  // practice exams someone keeps starting. A past attempt keeps only its
+  // set, Draw from and whether it was in lockdown, so the rest comes from
+  // the set's choices as they stand now (its filter, or ML and its goal);
+  // a filter that leaves too few problems is dropped. ──
+  function likeAttempts(q, cum, locked) {
+    if (!quiz(q)) return null;
+    const sc = fresh();
+    sc.quiz = q;
+    sc.cumulative = !!cum && q >= 2;
+    sc.mode = locked ? 'lockdown' : 'ordinary';
+    if (!sc.cumulative) {
+      const P = STORAGE_PREFIX;
+      const get = (k) => { try { return localStorage.getItem(P + k + q); } catch (e) { return null; } };
+      const json = (k, d) => { try { return JSON.parse(get(k)) || d; } catch (e) { return d; } };
+      const mode = get('_filtermode_q') || 'none';
+      if (mode === 'adaptive' && mlPossible(sc)) {
+        sc.ml = true;
+        if (typeof getAdaptiveGoal === 'function') sc.goal = getAdaptiveGoal(q);
+      } else if (mode === 'topic') {
+        sc.filter.mode = 'topic';
+        sc.filter.topics = json('_topics_q', []);
+      } else if (mode === 'number') {
+        const f = json('_numfilter_q', {});
+        sc.filter.mode = 'number';
+        sc.filter.incexc = f.incexc === 'exclude' ? 'exclude' : 'include';
+        sc.filter.ranges = String(f.ranges || '');
+      } else if (mode === 'type') {
+        const t = json('_typefilter_q', []);
+        sc.filter.mode = 'type';
+        if (Array.isArray(t) && t.length) sc.filter.types = t;
+      }
+      if (poolCount(sc).n < size) sc.filter = fresh().filter;
+    }
+    sc.name = suggestName(sc);
+    return sc;
+  }
+  // Already one for that set, Draw from and mode, whatever its filter.
+  const hasLike = (q, cum, locked) => load().some((x) =>
+    x.quiz === q && isCumulative(x) === (!!cum && q >= 2) && (x.mode === 'lockdown') === !!locked);
+  window.scenarioOffer = {
+    like: likeAttempts,
+    has: hasLike,
+    room: () => load().length < MAX,
+    // Saves it to Home; true if it was.
+    save(sc) {
+      const list = load();
+      if (!sc || list.length >= MAX || poolCount(sc).n < size) return false;
+      list.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        name: sc.name.slice(0, 24),
+        quiz: sc.quiz, cumulative: isCumulative(sc), ml: mlOn(sc), goal: sc.goal,
+        filter: { mode: sc.filter.mode, topics: sc.filter.topics, incexc: sc.filter.incexc, ranges: sc.filter.ranges, types: sc.filter.types },
+        mode: sc.mode, stop: sc.stop,
+      });
+      store(list);
+      return true;
+    },
+  };
+
   // ── Running one: the site's own choices set to the scenario's, then the
   // practice exam starts as from its setup page. ──
   // The overlay: while a scenario's exam runs, these keys read (and take

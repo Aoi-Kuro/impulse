@@ -273,7 +273,9 @@ body.is-scrolled::-webkit-scrollbar-track {
 .rd-nav-link[aria-current="page"] { font-weight: 600; }
 /* Download: browser tabs only (index.html marks the installed app). */
 html.app-installed .rd-nav-download,
-html.lockdown .rd-nav-download { display: none; }
+html.lockdown .rd-nav-download,
+html.app-installed .app-offer,
+html.lockdown .app-offer { display: none; }
 /* Each link is as wide as its bold self from the start (a hidden bold copy
    of its label, data-label in index.html), so turning bold on the open
    page no longer nudges the links beside it. */
@@ -4463,11 +4465,22 @@ html.settings-reduce-motion #statsScreen .sfp-value.rd-num-in { animation: none;
   transition: opacity 0.18s, visibility 0s;
 }
 
-/* ── Theme offer (js/theme-offer.js): a scenario-like card over the empty
-   slots, the previewed theme's name, keep (tick) or go back (cross). ── */
-.theme-offer { padding-right: 12px; gap: 8px; }
-.theme-offer .to-text { cursor: default; }
-.theme-offer .hs-dot { background: var(--rd-sel); }
+/* ── Home offers (js/home-offers.js): a scenario-like card over the empty
+   slots, a name and a line under it, yes (tick, or install arrow) or no
+   (cross). Theme offer (js/theme-offer.js), app offer (js/app-offer.js). ── */
+.home-offer { padding-right: 12px; gap: 8px; }
+/* Every offer carries a tint, so it reads as something new on Home: the
+   theme's button colour by default (for the theme offer, the theme being
+   previewed), Windows blue for the Store (below). */
+.home-slot.home-scenario.home-offer {
+  --ao-tint: var(--rd-btn);
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--ao-tint) 26%, transparent) 0%, color-mix(in srgb, var(--ao-tint) 6%, transparent) 65%, transparent 100%),
+    var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ao-tint) 30%, transparent);
+}
+.home-offer .to-text { cursor: default; }
+.home-offer .hs-dot { background: var(--rd-sel); }
 .to-btn {
   width: 38px;
   height: 38px;
@@ -4490,8 +4503,70 @@ html.settings-reduce-motion #statsScreen .sfp-value.rd-num-in { animation: none;
 .to-btn:active { transform: scale(0.94); }
 .to-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 599px) {
-  .theme-offer { padding-right: 8px; gap: 6px; }
+  .home-offer { padding-right: 8px; gap: 6px; }
   .to-btn { width: 34px; height: 34px; }
+}
+
+/* App offer (js/app-offer.js): the offer tint (above), Windows blue for the
+   Store, with the app's icon and labelled buttons that do it (Store / .exe,
+   Install). */
+.home-slot.home-scenario.app-offer[data-kind="store"] { --ao-tint: #0078d4; }
+.app-offer .to-text, .ml-offer .to-text, .scenario-offer .to-text { cursor: pointer; padding-left: 14px; }
+.app-offer .to-text:hover .hs-name, .ml-offer .to-text:hover .hs-name, .scenario-offer .to-text:hover .hs-name { color: var(--text); }
+.ao-icon { width: 30px; height: 30px; flex: none; display: block; }
+.to-btn.ao-get {
+  width: auto;
+  padding: 0 16px 0 12px;
+  border-radius: 19px;
+  gap: 6px;
+  font: 600 14px/1 var(--sans);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ao-get svg, .ao-alt svg { width: 16px; height: 16px; }
+.app-offer[data-kind="store"] .ao-get { background: #0067c0; color: #fff; }
+.app-offer[data-kind="store"] .ao-get:hover { background: #1975c5; }
+.to-btn.ao-alt {
+  width: auto;
+  padding: 0 14px 0 11px;
+  border-radius: 19px;
+  gap: 6px;
+  background: var(--rd-chip);
+  color: var(--text);
+  font: 500 13px/1 var(--sans);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.to-btn.ao-alt:hover { background: color-mix(in srgb, var(--rd-chip) 70%, var(--text) 12%); }
+/* A line icon in the offer's colour (ML offer, scenario offer). */
+.ho-glyph { width: 30px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--rd-btn); }
+.ho-glyph svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Where an offer took someone: three soft pulses (HomeOffers.spotlight). */
+/* A steady ring for the whole spotlight, a halo pulsing out of it. */
+.offer-spotlight {
+  outline: 2px solid var(--rd-btn);
+  outline-offset: 2px;
+  animation: offer-spotlight 1.1s ease-out 3;
+  position: relative;
+  z-index: 1;
+}
+@keyframes offer-spotlight {
+  0%   { box-shadow: 0 0 0 2px color-mix(in srgb, var(--rd-btn) 60%, transparent); }
+  80%  { box-shadow: 0 0 0 16px color-mix(in srgb, var(--rd-btn) 0%, transparent); }
+  100% { box-shadow: 0 0 0 16px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .offer-spotlight { animation: none; outline: 2px solid var(--rd-btn); outline-offset: 3px; }
+}
+.ao-narrow { display: none; }
+@media (max-width: 599px) {
+  .ho-glyph { width: 26px; height: 26px; }
+  .ho-glyph svg { width: 23px; height: 23px; }
+  .ao-wide { display: none; }
+  .ao-narrow { display: inline; }
+  .app-offer .to-text, .ml-offer .to-text, .scenario-offer .to-text { padding-left: 12px; gap: 10px; }
+  .ao-icon { width: 26px; height: 26px; }
+  .to-btn.ao-get { padding: 0 13px 0 10px; font-size: 13px; }
 }
 
 /* Screens that cover the page sit inside <body>'s side padding, so a strip

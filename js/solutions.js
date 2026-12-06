@@ -1432,8 +1432,10 @@ function setSolutionPreviewMode(on) {
 // A shared link (?solution=q4_P16, or q4_P16~187 for one of its tabs)
 // opens that solution once the page has loaded, then the parameter is
 // dropped from the address bar so a reload does not reopen it. The problem
-// id is matched ignoring case. Unknown keys, disabled quizzes and problems
-// that no longer exist are ignored; an unknown tab opens the default.
+// id is matched ignoring case. A key that can't be a solution (malformed,
+// a set that doesn't exist or isn't open, a problem it doesn't have) leads
+// to the 404 page instead of quietly opening Home; an unknown tab opens the
+// default.
 (function openSolutionFromURL() {
   const params = new URLSearchParams(window.location.search);
   const key = params.get('solution');
@@ -1477,18 +1479,20 @@ function setSolutionPreviewMode(on) {
     return;
   }
 
+  // No such solution: the 404 page, in place of this one (Back skips it).
+  const notFound = () => { location.replace('/404.html'); };
   const m = /^q([1-9][0-9]?)_([A-Za-z][A-Za-z0-9_-]{0,30})(?:~([1-9][0-9]{0,14}))?$/.exec(key);
-  if (!m) return;
+  if (!m) { notFound(); return; }
   const solutionId = m[3] ? +m[3] : null;
   const quizNum = +m[1];
   const quiz = typeof QUIZZES !== 'undefined' ? QUIZZES[quizNum - 1] : null;
-  if (!quiz || quiz.enabled === false) return;
+  if (!quiz || quiz.enabled === false) { notFound(); return; }
   // A link can arrive lowercased (an address bar's autocomplete, typed by
   // hand: ?solution=q3_p17i), so the id is matched ignoring case.
   const lower = m[2].toLowerCase();
   const p = getQuizProblem(quizNum, m[2]) ||
     [...(quiz.problems || []), ...(quiz.retired || [])].find((q) => q.id.toLowerCase() === lower);
-  if (!p) return;
+  if (!p) { notFound(); return; }
   // Over the limit without an account: say so at once. Getting started's
   // markup comes before this script in index.html, so it can show now; even
   // DOMContentLoaded can come many seconds later on a slow connection (the

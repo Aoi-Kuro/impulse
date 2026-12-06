@@ -14,3 +14,6 @@ __pycache__/
 # Supabase CLI local state
 supabase/.temp/
 /course/math/
+
+# Local Safe Exam Browser config for 127.0.0.1 (testing only)
+/seb/127.0.0.1.seb
