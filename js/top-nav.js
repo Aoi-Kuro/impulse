@@ -42,9 +42,11 @@
       window.__logoTumbleSuppressedUntil = Date.now() + 3000; // passing through: no welcome tumble
       if (typeof _goToMainMenuNow === 'function') _goToMainMenuNow();
       const startedAt = Date.now();
+      screensPassing(true);
       (function waitForMenu() {
-        if (homeClear()) { fn(); return; }
-        if (Date.now() - startedAt < 3000) setTimeout(waitForMenu, 50);
+        if (homeClear()) { screensArrive(fn); return; }
+        if (Date.now() - startedAt < 3000) setTimeout(waitForMenu, 15);
+        else screensPassing(false);
       })();
     };
     if (typeof confirmLeaveRandomQuiz === 'function') confirmLeaveRandomQuiz(go);
@@ -70,6 +72,7 @@
     if (forumHostShowing() && typeof openForumFromFab === 'function') { openForumFromFab(); return; }
     goHomeThen(openForumScreen);
   }
+  window.openForumFromAnywhere = openForum;   // js/forum.js, when Home isn't showing
 
   function openSettings() {
     if (typeof openSettingsScreen !== 'function') return;
@@ -132,6 +135,7 @@
     else if (where === 'manual') openManual();
     else if (where === 'login') logIn();
     else if (where === 'download') {
+      if (window.__impulseApp) return; // already the app
       // Its own page (downloads/index.html); a started practice exam asks first.
       const go = () => { location.href = '/downloads'; };
       if (typeof confirmLeaveRandomQuiz === 'function') confirmLeaveRandomQuiz(go);

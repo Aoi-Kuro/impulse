@@ -216,6 +216,29 @@
     }, () => {});
   };
 
+  // rdResize(find, change): cards whose content a pick changes grow or shrink
+  // to their new height, and what is under them slides along. find() lists
+  // the cards and runs again after change(), which may build them anew. A
+  // pick mid-way goes on from where the cards are.
+  window.rdResize = function (find, change) {
+    const height = (el) => (el && el.getClientRects().length ? parseFloat(getComputedStyle(el).height) || 0 : 0);
+    const before = reduced() ? null : find().map(height);
+    change();
+    if (!before) return;
+    const cards = find();
+    cards.forEach((el) => { if (el && el._rdResize) el._rdResize.cancel(); });
+    const after = cards.map(height);
+    cards.forEach((el, i) => {
+      if (!before[i] || !after[i] || Math.abs(before[i] - after[i]) < 1) return;
+      const anim = el.animate([{ height: before[i] + 'px' }, { height: after[i] + 'px' }],
+        { duration: REVEAL_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      el.style.overflow = 'hidden';
+      el._rdResize = anim;
+      const done = () => { if (el._rdResize === anim) { el._rdResize = null; el.style.overflow = ''; } };
+      anim.finished.then(done, done);
+    });
+  };
+
   window.rdSetHTML = function (el, html) {
     if (!el) return;
     const tpl = document.createElement('template');

@@ -67,7 +67,7 @@ html.handout-open { overflow: hidden; }
 .handout-panel {
   width: min(780px, 100%);
   max-height: calc(100dvh - 2rem);
-  overflow-y: auto; overscroll-behavior: contain;
+  overflow-y: auto; overscroll-behavior: contain var(--list-end, contain);
   background: var(--surface); color: var(--text);
   border: 1px solid var(--border); border-radius: calc(10px * var(--radius-mult));
   box-shadow: 0 8px 32px color-mix(in srgb, var(--shadow) 50%, transparent);

@@ -13,6 +13,7 @@
      needs is in this file or precached by sw.js (PRECACHE_URLS): no web
      fonts, no app scripts but js/course-config.js. -->
 <meta charset="UTF-8" />
+<meta name="darkreader-lock">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Offline</title>
 <link rel="icon" href="favicon/favicon.svg" type="image/svg+xml" />
@@ -45,10 +46,28 @@
     var s = document.createElement('style');
     s.textContent = ':root:root{' + v.replace(/;/g, ' !important;') + '}';
     document.head.appendChild(s);
+    // The theme's background, as on the site (css/themes.css, --rd-pattern):
+    // [image, size], unless Settings > Plain background is on. On a touch
+    // screen only the one-screen gradients stay fixed to the window.
+    if (st && st.display && st.display.plainThemeBg === true) return;
+    var mix = function (c, n, to) { return 'color-mix(in srgb,' + c + ' ' + n + '%,' + (to || 'transparent') + ')'; };
+    var grid = mix('var(--accent)', 9) + ' 1px,transparent 1px)';
+    var bg = {
+      paper: ['radial-gradient(' + mix('var(--text)', 5) + ' 0.7px,transparent 0.8px)', '6px 6px'],
+      blueprint: ['linear-gradient(' + grid + ',linear-gradient(90deg,' + grid, '28px 28px'],
+      chalk: ['radial-gradient(ellipse at 30% 20%,' + mix('var(--text)', 5) + ',transparent 60%),radial-gradient(ellipse at 80% 90%,' + mix('var(--text)', 4) + ',transparent 55%)', 'auto'],
+      phosphor: ['repeating-linear-gradient(0deg,' + mix('var(--text)', 4) + ' 0 1px,transparent 1px 3px)', 'auto'],
+      twilight: ['linear-gradient(160deg,' + mix('var(--accent)', 14, 'var(--bg)') + ',var(--bg) 45%,' + mix(light ? '#e0673a' : '#ffb38a', 12, 'var(--bg)') + ')', 'auto']
+    }[id];
+    if (!bg) return;
+    s.textContent += 'html:root body{background-image:' + bg[0] + ';background-size:' + bg[1] + ';background-attachment:fixed}' +
+      (id === 'chalk' || id === 'twilight' ? '' : '@media (pointer:coarse){html:root body{background-attachment:scroll}}');
   })();
   if (typeof APP_NAME === 'string') document.title = APP_NAME + ' | Offline';
 </script>
 <style>
+  /* No rubber band on a computer (css/style.css, "Solid edges"). */
+  @media (hover: hover) and (pointer: fine) { html { overscroll-behavior-y: none; } }
   :root {
     --bg: #0b0b0c; --surface: #161618; --chip: #232326; --bar: rgba(28, 28, 30, 0.8); --line: rgba(255, 255, 255, 0.08);
     --line2: rgba(255, 255, 255, 0.16); --text: #f5f5f7; --sec: #8e8e93; --accent: #2997ff;
@@ -167,6 +186,12 @@
   .tb-course { line-height: 16px; }
   .tb-login { line-height: 18.2px; }
   @media (max-width: 599px) { .tb-in { left: 20px; right: 20px; } }
+  /* In the Windows app (html.app-window, its window buttons and drag strip
+     come from impulse-desktop's init.js): room for minimise | maximise |
+     close, and the bar's links stay above the strip that moves the window. */
+  html.app-window .tb { z-index: 1001; pointer-events: none; }
+  html.app-window .tb-in { right: max(156px, calc((100% - 1120px) / 2)); }
+  html.app-window .tb :is(a, button) { pointer-events: auto; }
   .tb-logo { display: flex; align-items: center; height: 56px; color: var(--text); text-decoration: none; }
   .tb-logo:hover { opacity: 0.85; }
   .tb-logo img { width: 22px; height: auto; display: block; }
@@ -188,7 +213,6 @@
     .tb-login { padding: 8px 16px; }
     .tb-account { width: 40px; height: 40px; }
   }
-  @media (min-width: 600px) and (max-width: 719px) { .tb-course { display: none; } }
   @media (max-width: 599px) {
     .tb-logo img { width: 20px; }
     .tb-word { margin-left: 9px; font-size: 16px; line-height: 16px; }
@@ -264,7 +288,13 @@
       // equation here and its panel grows to fit it (.offline-law).
       // fontPath: the font's on-demand glyph files, served locally — see index.html.
       chtml: { fontURL: 'vendor/mathjax/fonts/woff', fontPath: '[mathjax]/stix2-font', displayOverflow: 'overflow' },
-      options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] },
+      options: {
+        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+        // No speech or braille from MathJax, our own label instead: see index.html.
+        enableEnrichment: false, enableSpeech: false, enableBraille: false, enableExplorer: false, enableComplexity: false,
+        renderActions: { label: [155, (doc) => { for (const m of doc.math) if (window.labelMath) labelMath(m); }, (m) => { if (window.labelMath) labelMath(m); }] },
+        menuOptions: { settings: { assistiveMml: false, collapsible: false, explorer: false, speech: false, braille: false, enrich: false } }
+      },
       // One failed typeset must not fail every later one — see index.html.
       startup: { typeset: false, ready() {
         MathJax.startup.defaultReady();
@@ -277,6 +307,7 @@
     };
   });
 </script>
+<script src="js/math-speech.js"></script>
 <script defer id="MathJax-script" src="vendor/mathjax/mathjax-stix2.js"></script>
 
 <script>

@@ -76,6 +76,10 @@
   ["Do not drink too much coffee in the morning!", "M"],
   ["Get an afternoon nap!", "D"],
   ["Nights are for dreams. Don't miss yours.", "N"],
+  ["Rise and shine, {name}! Apply some force.", "M"],
+  ["Halfway through the day, {name}. Keep your momentum!", "D"],
+  ["The Sun is setting, {name}, but you're still shining.", "E"],
+  ["Go to sleep, {name}. The problems will still be here tomorrow.", "N"],
 
   ["Alcohol is killing!", ""],
   ["Smoking is killing!", ""],

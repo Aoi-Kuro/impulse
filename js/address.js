@@ -158,6 +158,8 @@
   function openFromAddress() {
     const raw = location.hash.slice(1);
     if (!raw || checkLink() || lockdown()) return;
+    // Already gone elsewhere while the page was loading: that tap wins.
+    if (landing.classList.contains('hidden') || screensSwapping()) return;
     const parts = raw.split('/').map((s) => decodeURIComponent(s).toLowerCase());
     const name = parts[0];
     if (SCREENS.includes(name) && parts.length === 1) { window.topNavGo(name); return; }

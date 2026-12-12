@@ -73,7 +73,7 @@ const Quiz_2_Mistakes = {
   ],
   // P18
   P18: [
-    { v: 11520000000.0, s: "$1.15\\times10^{10}$", n: "The speed is in km/s. Convert it to m/s first", c: 4 },
+    { v: 11520000000.0, s: "$1.15\\times10^{10}$", n: "The speed is in km s$^{-1}$. Convert it to m s$^{-1}$ first", c: 4 },
   ],
   // P19
   P19: [
@@ -288,7 +288,7 @@ const Quiz_2_Mistakes = {
   ],
   // P92
   P92: [
-    { v: 0.0112068, s: "$0.01121$", n: "The exhaust speed is in km/s, so this number is in km/s, not m/s", c: 8 },
+    { v: 0.0112068, s: "$0.01121$", n: "The exhaust speed is in km s$^{-1}$, so this number is in km s$^{-1}$, not m s$^{-1}$", c: 8 },
   ],
   // P94
   P94: [
@@ -330,7 +330,7 @@ const Quiz_2_Mistakes = {
   ],
   // P104
   P104: [
-    { v: 31.2341, s: "$31.23$", n: "The speed is in rev/s. Energy needs rad/s", c: 2 },
+    { v: 31.2341, s: "$31.23$", n: "The speed is in rev s$^{-1}$. Energy needs rad s$^{-1}$", c: 2 },
     { v: 2466.14, s: "$2466$", n: "Missing the $\\frac12$: $K=\\frac12I\\omega^2$", c: 2 },
   ],
   // P105

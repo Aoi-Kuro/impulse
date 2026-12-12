@@ -31,7 +31,7 @@
 // no `document`, so it can't read the data-course attribute the way every
 // other file here does. This is a manual swap item at release time —
 // change the 'phys162' prefix by hand alongside the data-course attribute.
-const CACHE_NAME = 'phys161-offline-v12';
+const CACHE_NAME = 'phys161-offline-v14';
 
 // ── Phase 4: full offline mode (js/offline-mode.js) ──
 // OFFLINE_MODE_CACHE_NAME must match that file's own copy of the same
@@ -68,6 +68,16 @@ function readOfflineFlag(key) {
   });
 }
 
+// A Google Fonts stylesheet or font file from the offline copy, or null. By
+// its whole address: every stylesheet is the same path with another query.
+// ignoreVary: Google's answers vary by headers a <link> and a fetch() send
+// differently.
+const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+async function respondStoredFont(request) {
+  const hit = await caches.match(request.url, { cacheName: OFFLINE_MODE_CACHE_NAME, ignoreVary: true }).catch(() => null);
+  return hit || null;
+}
+
 // Handles one fetch while the 24h full-offline window is active. Returns a
 // Response if it has one, or null to fall through to respondDefault()
 // below — the only expected null case is a same-origin request for
@@ -85,20 +95,12 @@ async function respondFullOffline(event) {
   // left unfetched, so a real connection coming back mid-window changes
   // nothing.
   //
-  // Google Fonts is the one exception: it's a read-only static asset (the
-  // splash text's 'Bangers' font, plus the rest of index.html's <link>
-  // fonts) with no bearing on "block DB + host requests" at all, and Go
-  // offline's manifest never downloads it (Google serves different actual
-  // font files per User-Agent from one dynamic CSS URL, so it can't be
-  // predownloaded the same static way as everything else in
-  // OFFLINE_CORE_FILES). Blocking it just meant the splash text silently
-  // fell back to a plain sans-serif font for no real benefit. Falls
-  // through to the browser's own HTTP cache below (fonts are typically
-  // cached long-lived already from any earlier visit) instead of being
-  // refused outright.
-  if (url.origin !== self.location.origin
-      && url.hostname !== 'fonts.googleapis.com'
-      && url.hostname !== 'fonts.gstatic.com') {
+  // Google Fonts is the one exception: read-only files with no bearing on
+  // "block DB + host requests". Go offline stores them (storeOfflineFonts in
+  // js/offline-mode.js); one it couldn't get falls through to the browser's
+  // own HTTP cache instead of being refused.
+  if (FONT_HOSTS.includes(url.hostname)) return respondStoredFont(request);
+  if (url.origin !== self.location.origin) {
     return new Response(null, { status: 503, statusText: 'Offline mode active' });
   }
 
@@ -135,6 +137,7 @@ const PRECACHE_URLS = [
   'js/course-config.js',
   'js/banner-manager.js',
   'js/themes.js',
+  'js/math-speech.js',
   'vendor/mathjax/mathjax-stix2.js',
   'vendor/mathjax/fonts/woff/mjx-stx-ac.woff',
   'vendor/mathjax/fonts/woff/mjx-stx-acb.woff',
@@ -389,8 +392,10 @@ async function routeFetch(event) {
 // build and sets the 'app' flag (only ever in the app's own profile, never in
 // a browser). Then the site's own files come from that copy whenever the
 // network can't give them: no connection, an error, or a page load with no
-// answer in APP_NAV_TIMEOUT. Online it changes nothing. Other sites (the
-// database, avatars) are left to the page, which handles being offline.
+// answer in APP_NAV_TIMEOUT. Online it changes nothing. The fonts come from
+// the copy first, connection or not: they never change under one address.
+// Other sites (the database, avatars) are left to the page, which handles
+// being offline.
 const APP_NAV_TIMEOUT = 6000;
 let _appFlag = false;
 let _appFlagAt = 0;
@@ -406,6 +411,7 @@ async function respondApp(event) {
   const req = event.request;
   const url = new URL(req.url);
   const scope = new URL(self.registration.scope);
+  if (FONT_HOSTS.includes(url.hostname)) return respondStoredFont(req);
   if (url.origin !== scope.origin || req.method !== 'GET') return null;
   const nav = req.mode === 'navigate';
   // Only the app itself has a copy to load (not /editor/ and the like).

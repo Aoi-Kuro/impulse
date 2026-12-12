@@ -63,7 +63,7 @@
     const SAG = phone ? 7 : 9;
     const H = 26;
     const GLOW = P * 0.42;               // glow half-width: reaches the next bulbs
-    const UP = phone ? 0 : 30;           // how far the glow reaches up under the bar
+    const UP = w < 800 ? 0 : 30;           // how far the glow reaches up under the bar
     const GH = UP + H;                   // glow layer height (css/garland.css)
     const swags = Math.ceil(w / P) + 1;
     const x0 = -((swags * P - w) / 2);   // centred, both ends off the page

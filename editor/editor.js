@@ -433,7 +433,7 @@ function setThemeMode(light) {
     // (eases towards 70% and waits there), then the real count while each
     // one is checked (70% to 100%).
     const READ_KEY = P + '-editor-read-ms';
-    const rowsNow = Math.max(1, Object.keys(serverIndex || {}).length);
+    const rowsNow = Math.max(1, Object.values(serverRows || {}).reduce((n, list) => n + list.length, 0));
     let perRow = 25, base = 700;
     try { const r = JSON.parse(localStorage.getItem(READ_KEY) || 'null'); if (r && r.rows > 0 && r.ms > 0) { perRow = r.ms / r.rows; base = 0; } } catch (e) { /* defaults */ }
     const est = Math.max(800, base + perRow * rowsNow);
@@ -486,10 +486,10 @@ function setThemeMode(light) {
     }).catch(() => {});
 
     const keys = Object.keys(serverIndex);
-    const stale = [], published = [], drafted = [], orphan = [], unsaved = [], oldFigs = [], noCard = [];
+    const stale = [], orphan = [], unsaved = [], oldFigs = [], noCard = [];
     cancelAnimationFrame(raf);
     try { localStorage.setItem(READ_KEY, JSON.stringify({ ms: Math.round(performance.now() - t0), rows: Math.max(1, allRows.length) })); } catch (e) { /* ignore */ }
-    progress.textContent = `Checking ${keys.length} solution${keys.length === 1 ? '' : 's'}…`;
+    progress.textContent = `Checking ${allRows.length} solution${allRows.length === 1 ? '' : 's'}…`;
     eta.textContent = '';
     fill.style.width = '70%';
     await figBuildReady;
@@ -506,8 +506,6 @@ function setThemeMode(light) {
         continue;
       }
       const row = rows[key];
-      const bucket = row.status === 'published' ? published : drafted;
-      bucket.push(p);
       // problemHashOf needs crypto.subtle (https:// or localhost); without it
       // the comparison is skipped rather than stopping the whole check.
       let hashNow = null;
@@ -535,6 +533,17 @@ function setThemeMode(light) {
       });
     }
 
+    // Every list by set, then problem number (P2 before P100); the rows come
+    // in the order of their text.
+    const byNumber = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+    [stale, oldFigs, noCard].forEach((list) => list.sort((a, b) => byNumber(a.p.key, b.p.key)));
+    orphan.sort((a, b) => byNumber(a.key, b.key));
+
+    // Solutions, not problems: a problem can have several people's.
+    const known = allRows.filter((r) => byKey.has(r.problem_key));
+    const published = known.filter((r) => r.status === 'published');
+    const publishedFor = new Set(published.map((r) => r.problem_key)).size;
+
     // Local-only work: typed in this browser, never saved anywhere.
     problems.forEach((p) => { if (!serverIndex[p.key] && hasContent(drafts[p.key])) unsaved.push(p); });
 
@@ -561,7 +570,8 @@ function setThemeMode(light) {
       counts.appendChild(s);
     };
     addCount('pub', `${published.length} published`);
-    addCount('draft', `${drafted.length} draft`);
+    if (publishedFor !== published.length) addCount('draft', `for ${publishedFor} problems`);
+    addCount('draft', `${known.length - published.length} draft`);
     if (stale.length) addCount('stale', `${stale.length} out of date`);
     if (oldFigs.length) addCount('stale', `${oldFigs.length} old figure${oldFigs.length === 1 ? '' : 's'}`);
     if (noCard.length) addCount('stale', `${noCard.length} without link preview`);
@@ -699,13 +709,29 @@ function setThemeMode(light) {
     rebuilding = on;
     $('edCheckAll').disabled = on || checking;
     if (cur) refreshState();
+    if (!on && rebuildWaiting.length) rebuildWaiting.shift()();
+  }
+
+  // The Check report's two jobs (figures, link previews) take turns: a
+  // rebuilt figure changes the solution its preview is drawn from. A second
+  // one tapped meanwhile says so and starts by itself when the first ends.
+  const rebuildWaiting = [];
+  async function rebuildTurn(btn, note) {
+    btn.disabled = true;
+    if (!rebuilding) { setRebuilding(true); return; }   // taken at once: the other may be tapped next
+    const label = btn.textContent, text = note.textContent;
+    btn.textContent = 'Waiting its turn…';
+    note.textContent = 'The other job is still running. This one starts by itself right after it, so you can leave it.';
+    await new Promise((go) => rebuildWaiting.push(go));
+    setRebuilding(true);
+    btn.textContent = label;
+    note.textContent = text;
   }
 
   // "Rebuild N figures" in the Check report.
   async function rebuildFigures(list, btn, note) {
-    if (rebuilding || checking) return;
-    setRebuilding(true);
-    btn.disabled = true;
+    if (checking) return;
+    await rebuildTurn(btn, note);
     let rebuilt = 0;
     const failed = [];
     try {
@@ -882,9 +908,8 @@ function setThemeMode(light) {
   // about as long as the drawing alone.
   const CARD_UPLOADS = 3;
   async function makeShareCards(list, btn, note) {
-    if (rebuilding || checking) return;
-    setRebuilding(true);
-    btn.disabled = true;
+    if (checking) return;
+    await rebuildTurn(btn, note);
     let made = 0, drawn = 0, stop = false;
     const failed = [];
     const fail = (p, e) => {
@@ -907,6 +932,8 @@ function setThemeMode(light) {
         if (got.e) { fail(p, got.e); continue; }
         const row = got.row;
         if (!row || row.status !== 'published') { drawn++; continue; }
+        // Drawn meanwhile: a figure rebuilt before this job's turn came.
+        if (shareCardCurrent(entryOf(row))) { drawn++; made++; continue; }
         let card;
         try { card = await drawShareCard(p, row, cardByFor(row)); }
         catch (e) { fail(p, e); drawn++; continue; }

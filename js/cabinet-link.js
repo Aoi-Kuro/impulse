@@ -70,9 +70,11 @@
     window.__logoTumbleSuppressedUntil = Date.now() + 3000;
     if (typeof _goToMainMenuNow === 'function') _goToMainMenuNow();
     const startedAt = Date.now();
+    screensPassing(true);
     (function waitForMenu() {
-      if (landingUp()) { openStatsScreen(); return; }
-      if (Date.now() - startedAt < 3000) setTimeout(waitForMenu, 50);
+      if (landingUp()) { screensArrive(openStatsScreen); return; }
+      if (Date.now() - startedAt < 3000) setTimeout(waitForMenu, 15);
+      else screensPassing(false);
     })();
   }
 

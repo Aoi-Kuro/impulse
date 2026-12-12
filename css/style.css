@@ -1997,10 +1997,9 @@
   }
   .filter-info-body { min-width: 0; }
   .filter-info-title {
-    font-family: var(--mono);
-    font-size: 0.74rem;
+    font-family: var(--sans);
+    font-size: 0.82rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
     color: var(--accent);
     margin-bottom: 0.2rem;
   }
@@ -2034,9 +2033,9 @@
     --ac: var(--muted);
     flex-shrink: 0;
     align-self: center;
-    font-family: var(--mono);
-    font-size: 0.62rem;
-    letter-spacing: 0.04em;
+    font-family: var(--sans);
+    font-size: 11px;   /* the topic's, beside it */
+    font-weight: 500;
     line-height: 1;
     padding: 0.22rem 0.5rem;
     border-radius: 99px;
@@ -2045,7 +2044,7 @@
     color: color-mix(in oklab, var(--ac) 80%, var(--text));
     white-space: nowrap;
   }
-  button.adaptive-chip { cursor: pointer; font-weight: inherit; }
+  button.adaptive-chip { cursor: pointer; }
   button.adaptive-chip:hover { background: color-mix(in oklab, var(--ac) 24%, transparent); }
   button.adaptive-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .adaptive-chip.ac-b0 { --ac: var(--wrong); }
@@ -2060,8 +2059,8 @@
   @media (prefers-reduced-motion: reduce) { .adaptive-why-fold { transition: none; } }
   .adaptive-why {
     padding: 0.55rem 1.1rem 0;
-    font-family: var(--mono);
-    font-size: 0.68rem;
+    font-family: var(--sans);
+    font-size: 12px;
     line-height: 1.5;
     color: var(--muted);
   }
@@ -3557,7 +3556,7 @@ html.db-offline .db-offline-box { display: block; }
   align-items: center;
   justify-content: center;
   gap: 0.5rem 1.6rem;
-  padding: 1.6rem 1rem calc(1.8rem + env(safe-area-inset-bottom, 0px));
+  padding: 2rem 1rem calc(1.8rem + env(safe-area-inset-bottom, 0px));
   font-size: 0.82rem;
   color: var(--muted);
   clear: both;
@@ -3588,9 +3587,12 @@ html.db-offline .db-offline-box { display: block; }
 
 /* The footer is the page's last line, as on other sites: nothing under it
    but its own padding. The body's bottom padding goes while a screen with a
-   footer shows, and the wrap above the footer drops its own. */
+   footer shows. Above it, its own top padding is the whole distance, the same
+   on every screen: what stands there drops its bottom padding (the ids
+   outrank the screens' own rules). */
 html:not(.lockdown) body:has(> .has-site-footer.visible) { padding-bottom: 0; }
-html:not(.lockdown) .site-footer-screen > .site-footer-above { padding-bottom: 0; }
+html:not(.lockdown) :is(#statsScreen, #solutionScreen, #settingsScreen, #manualScreen) > .site-footer-above,
+html:not(.lockdown) #solveAllMode > #solveAllContainer { padding-bottom: 0; }
 /* Stats, Solution, Settings and Manual fill the window below the top bar
    as a column, so on a short screen the footer still sits at the bottom
    edge and nothing scrolls. :is() keeps the screens' ids in the selector,
@@ -3622,5 +3624,42 @@ html:not(.lockdown) :is(#statsScreen, #solutionScreen, #settingsScreen, #manualS
     padding-bottom: calc(9.6rem + env(safe-area-inset-bottom, 0px));
   }
 }
+@media (min-width: 600px) and (max-width: 900px) {
+  /* With its line of buttons, always there by the end of the set. */
+  body:has(#stickyScore.visible) #appPage > .site-footer {
+    padding-bottom: calc(13rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+/* ── Solid edges: no rubber band on a computer ──
+   Chromium pulls a page past its first and last line and springs it back,
+   even a page that fits its window. On a computer (a mouse or touchpad) and
+   in the Windows app the page stays still instead; phones and tablets keep
+   their bounce and pull to refresh. Only the vertical direction: the sideways
+   swipe still goes back. To undo it everywhere, delete the two rules that set
+   --page-end and --list-end to none (404, offline, downloads and privacy have
+   their own line).
+   --page-end: the page, and boxes that pass their scroll on to it.
+   --list-end: lists that already keep their scroll to themselves. */
+html {
+  --page-end: auto;
+  --list-end: contain;
+  overscroll-behavior-y: var(--page-end);
+}
+@media (hover: hover) and (pointer: fine) {
+  html { --page-end: none; --list-end: none; }
+}
+html.app-window { --page-end: none; --list-end: none; }
+:is(.gs-modal-box, .stats-modal-box, .forum-eq-modal-box, .pdfx-box, .pdfx-main, .pdfx-check-body,
+    .settings-font-menu, .man-sheet-panel, .ld-save-layer, #choicePage) {
+  overscroll-behavior-y: var(--page-end);
+}
+
+/* The main screen's footer is its last line too, with its own padding. The
+   4rem the body kept under it made a page that fits scroll by a few pixels;
+   .landing-box still counts them, so the footer stays where it was. */
+@media (hover: hover) and (pointer: fine) {
+  html:not(.lockdown) body:has(> #landingScreen[data-view="home"]:not(.hidden)) { padding-bottom: 0; }
+}
+
 /* Inside Safe Exam Browser the links would lead nowhere. */
 html.lockdown .site-footer { display: none; }

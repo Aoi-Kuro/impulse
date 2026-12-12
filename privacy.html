@@ -5,10 +5,13 @@
      is the manual's "What is stored" section (course/manual.json,
      id stats-tracking) plus the desktop app; keep the two in step. -->
 <meta charset="UTF-8">
+<meta name="darkreader-lock">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Privacy | Impulse</title>
 <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg">
 <style>
+  /* No rubber band on a computer (css/style.css, "Solid edges"). */
+  @media (hover: hover) and (pointer: fine) { html { overscroll-behavior-y: none; } }
   :root { --bg:#0b0b0c; --surface:#161618; --text:#ececee; --muted:#9a9aa2; --line:#2a2a2e; --accent:#8ab4ff;
           font-family:"Inter","Segoe UI",system-ui,sans-serif; color-scheme:dark; }
   @media (prefers-color-scheme: light) { :root { --bg:#f6f6f7; --surface:#fff; --text:#1b1b1f; --muted:#62626a; --line:#dedee2; --accent:#1f5fd1; color-scheme:light; } }

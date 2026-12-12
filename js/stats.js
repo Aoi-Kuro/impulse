@@ -378,6 +378,7 @@ function getFiltered() {
 // ── Screen open / close ───────────────────────────────────────────────────────
 let _statsLandingScrollY = 0;
 function openStatsScreen() {
+  if (screenTurn('stats', openStatsScreen)) return;   // js/screen-turns.js
   const landing = document.getElementById('landingScreen');
   const stats   = document.getElementById('statsScreen');
   // Reset filters to default every time the screen is opened, rather than
@@ -389,8 +390,7 @@ function openStatsScreen() {
   if (typeof setFieldLinesVisible === 'function') setFieldLinesVisible(false);
   // Stats opens at its top; Home gets its own place back on close.
   _statsLandingScrollY = typeof captureScreenScroll === 'function' ? captureScreenScroll() : 0;
-  landing.classList.add('fading-out');
-  setTimeout(() => {
+  leaveMenu(landing, () => {   // js/screen-turns.js
     landing.classList.add('hidden');
     landing.classList.remove('fading-out');
     stats.classList.add('visible');
@@ -404,7 +404,7 @@ function openStatsScreen() {
     _statsIdle = false;
     stats.classList.remove('stats-idle');
     _armStatsIdleTimer();
-  }, 280);
+  });
 }
 
 function closeStatsScreen() {
@@ -507,12 +507,23 @@ function renderFilters() {
     }).join(''));
   }
 }
-function setStatsMode(mode) { if (mode === sfMode) return; _chartCrossfade(); sfMode = mode; renderStats(); }
+function setStatsMode(mode) { if (mode === sfMode) return; _refilterStats(() => { sfMode = mode; }); }
 function toggleStatsSet(n) {
-  if (sfQuizzes.has(n)) { if (sfQuizzes.size > 1) sfQuizzes.delete(n); else return; }
-  else sfQuizzes.add(n);
+  if (sfQuizzes.has(n) && sfQuizzes.size < 2) return;
+  _refilterStats(() => { if (!sfQuizzes.delete(n)) sfQuizzes.add(n); });
+}
+// A new filter: the chart fades over, and every card glides to its new height
+// (a chart or the empty message, more or fewer attempts).
+function _refilterStats(pick) {
+  const canvas = document.getElementById('statsChart');
+  const was = !!canvas && canvas.offsetWidth > 0;
   _chartCrossfade();
-  renderStats();
+  rdResize(() => [document.querySelector('.stats-chart-card'),
+    ...['statsTableWrap', 'statsAdaptiveMapWrap', 'statsProblemsOverviewWrap', 'statsTopicsWrap']
+      .map((id) => document.getElementById(id)?.firstElementChild)],
+  () => { pick(); renderStats(); });
+  const is = !!canvas && canvas.offsetWidth > 0;
+  if (was !== is) rdFadeIn(is ? canvas : document.getElementById('statsChartEmpty'));
 }
 // A filter change redraws the chart canvas at once; a snapshot of the old
 // drawing laid over it fades out, so the lines change smoothly. Opacity only.
@@ -545,6 +556,10 @@ function drawChart() {
   const canvas = document.getElementById('statsChart');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
+  // Shown before it is measured: a hidden canvas has no width, and the chart
+  // came back from the empty message stretched.
+  const wrapEl = canvas.closest('.stats-chart-wrap');
+  if (wrapEl) wrapEl.classList.remove('is-empty');
   const dpr = window.devicePixelRatio || 1;
   const W = canvas.clientWidth || canvas.offsetWidth || 700;
   const H = canvas.clientHeight || 250;
@@ -573,7 +588,6 @@ function drawChart() {
 
   _chartData = [];
   const shown = [1, 2, 3, 4].filter(qi => sfQuizzes.has(qi) && byQuiz[qi].length);
-  const wrapEl = canvas.closest('.stats-chart-wrap');
   const emptyEl = document.getElementById('statsChartEmpty');
   if (wrapEl && emptyEl) {
     wrapEl.classList.toggle('is-empty', !shown.length);
@@ -940,13 +954,12 @@ function renderProblemsOverview() {
       const title = rec
         ? `${pLabel} | ${_poMode === 'best' ? 'best' : 'latest'} attempt: ${rec.points} pt`
         : `${pLabel} | not attempted yet`;
-      // Clickable straight into that problem's forum thread — same
-      // openForumForProblem() the in-quiz forum buttons use (js/forum.js),
-      // so it lands on the identical thread/context view. data-quiz/
+      // Opens the problem itself, its solution folded under it
+      // (openProblemPage, js/solutions.js). data-quiz/
       // data-pid let _recolorProblemsOverview() find this exact box again
       // without a full rebuild.
       const num = typeof problemNumber === 'function' ? problemNumber(quizNum, p.id) : pLabel;
-      return `<span class="score-box ${cls}" title="${title}" aria-label="${pLabel}" data-quiz="${quizNum}" data-pid="${p.id}" onclick="openForumForProblem(${quizNum}, '${p.id}')">${num}</span>`;
+      return `<span class="score-box ${cls}" title="${title}" role="button" aria-label="${pLabel}" data-quiz="${quizNum}" data-pid="${p.id}" onclick="openProblemPage(${quizNum}, '${p.id}')">${num}</span>`;
     }).join('');
 
     return `

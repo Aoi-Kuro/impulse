@@ -186,8 +186,12 @@
     var style = null, sheets = {};
     // Stylesheets are only ever added, never swapped: a font picked earlier
     // stays loaded, so its name in the dropdown keeps its own face.
+    // Also asked by js/offline-mode.js, which stores the same address.
+    window.uiFontHref = function (f) {
+      return 'https://fonts.googleapis.com/css2?family=' + f.family.replace(/ /g, '+') + ':wght@' + f.weights + '&display=swap';
+    };
     function loadFont(f) {
-      var href = 'https://fonts.googleapis.com/css2?family=' + f.family.replace(/ /g, '+') + ':wght@' + f.weights + '&display=swap';
+      var href = window.uiFontHref(f);
       if (sheets[href]) return;
       sheets[href] = true;
       var link = document.createElement('link');
@@ -242,12 +246,14 @@
     ];
     window.RD_THEMES = THEMES;
     var loaded = {};
+    // Also asked by js/offline-mode.js, which stores the same address.
+    window.rdThemeFontHref = function (t) { return 'https://fonts.googleapis.com/css2?' + t.fonts + '&display=swap'; };
     function loadFonts(t) {
       if (!t.fonts || loaded[t.id]) return;
       loaded[t.id] = true;
       var link = document.createElement('link');
       link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/css2?' + t.fonts + '&display=swap';
+      link.href = window.rdThemeFontHref(t);
       document.head.appendChild(link);
     }
     // Settings' Theme tiles show each theme's heading font.
@@ -272,6 +278,7 @@
   })();
 </script>
 <meta charset="UTF-8">
+<meta name="darkreader-lock">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <!-- The phone's status and navigation bars: set to the theme's background by js/theme-colors.js. -->
 <meta name="theme-color" content="#0b0b0c">
@@ -448,11 +455,23 @@
         // text + braille overlay, right-click menu, assistive MathML) —
         // these were showing up as intrusive white boxes over equations.
         enableMenu: false,
+        // MathJax's own speech and braille text off: preparing it took about
+        // 97% of the time every formula needed. js/math-speech.js writes a
+        // screen-reader label instead (renderActions: after the formula is
+        // typeset, 150, and before it is inserted, 200). Keep in sync with
+        // offline.html and editor/index.html; changing what a formula's HTML
+        // holds needs MATH_CACHE_SCHEMA bumped (js/math-cache.js).
+        enableEnrichment: false, enableSpeech: false, enableBraille: false,
+        enableExplorer: false, enableComplexity: false,
+        renderActions: { label: [155, (doc) => { for (const m of doc.math) if (window.labelMath) labelMath(m); }, (m) => { if (window.labelMath) labelMath(m); }] },
         menuOptions: {
           settings: {
             assistiveMml: false,
             collapsible: false,
             explorer: false,
+            speech: false,
+            braille: false,
+            enrich: false,
             inTabOrder: false
           }
         }
@@ -1074,7 +1093,7 @@
     <footer class="home-footer">
       <span>Made by <a href="https://t.me/Aoi_Kuro" target="_blank" rel="noopener" class="home-footer-strong home-footer-author" aria-label="Ansar Seitkali (@Aoi_Kuro)"><span class="hf-name">Ansar Seitkali</span></a> | Since 2026</span>
       <!-- Changelog opens its page (js/changelog.js, data-view="changelog"). -->
-      <span class="changelog-trigger-wrap"><button type="button" class="home-footer-link changelog-ver" onclick="if (typeof openChangelogPage === 'function') openChangelogPage()" title="Changelog">v<span id="changelogBtnVersion">—</span></button> | <button type="button" class="home-footer-link changelog-btn" id="changelogBtn" onclick="if (typeof openChangelogPage === 'function') openChangelogPage()">Changelog</button> | <a class="home-footer-link changelog-license-link" href="https://github.com/Aoi-Kuro/impulse/blob/HEAD/LICENSE" data-github-path="/blob/HEAD/LICENSE" target="_blank" rel="noopener license" onclick="if (typeof openLicenseScreen === 'function') { openLicenseScreen(); return false; }">Copyright</a></span>
+      <span class="changelog-trigger-wrap"><button type="button" class="home-footer-link changelog-ver" onclick="if (typeof openChangelogPage === 'function') openChangelogPage()" title="Changelog">v<span id="changelogBtnVersion">—</span></button> | <button type="button" class="home-footer-link changelog-btn" id="changelogBtn" onclick="if (typeof openChangelogPage === 'function') openChangelogPage()">Changelog</button> | <button type="button" class="home-footer-link changelog-license-link" onclick="if (typeof openLicenseScreen === 'function') openLicenseScreen()">Copyright</button></span>
     </footer>
 
     <!-- ── Changelog page (js/changelog.js) ── -->
@@ -1267,7 +1286,10 @@
     <h2 class="ld-save-title" id="lockdownSaveTitle">Saving your attempt…</h2>
     <p class="ld-card-text" id="lockdownSaveNote">Keep this window open for a moment.</p>
     <div class="ld-save-actions">
+      <div class="ld-save-buttons">
+      <button type="button" class="ld-btn ld-btn-quiet" onclick="newLockdownAttempt()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>New attempt</button>
       <button type="button" class="ld-btn" onclick="exitLockdown()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"></path><path d="M10 12H3"></path><path d="m6 9-3 3 3 3"></path></svg>Exit lockdown</button>
+      </div>
       <button type="button" class="ld-save-review" onclick="closeLockdownSaveCard()">See your results</button>
     </div>
   </section>
@@ -1311,6 +1333,19 @@
       </div>
     </div>
   </header>
+  <!-- Stats' All problems card for this set, coloured by its Entire set
+       progress: a tap goes to the problem (syncSolveAllOverview in
+       js/quiz-engine.js). -->
+  <section class="sa-overview" id="saOverview" aria-label="All problems">
+    <h2>All problems</h2>
+    <div class="problems-overview-legend" aria-hidden="true">
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-correct"></span>Correct</span>
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-partial"></span>Almost correct</span>
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-wrong"></span>Wrong</span>
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-unattempted"></span>Not tried</span>
+    </div>
+    <div class="sa-overview-grid" id="saOverviewGrid"></div>
+  </section>
   <div id="solveAllContainer"></div>
 </div>
 
@@ -1332,6 +1367,24 @@
   </div>
 </div>
 
+<!-- ── All problems of the open Entire set, in a window (openSolveAllGrid in
+     js/quiz-engine.js). Outside #appPage for the same reason. ── -->
+<div class="modal-backdrop" id="saGridModal" onclick="if (event.target === this) closeSolveAllGrid()">
+  <div class="modal-box sa-pop" role="dialog" aria-modal="true" aria-labelledby="saGridTitle">
+    <div class="sa-pop-head">
+      <h2 id="saGridTitle">All problems</h2>
+      <button type="button" class="sa-pop-close" id="saGridClose" onclick="closeSolveAllGrid()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    </div>
+    <div class="problems-overview-legend" aria-hidden="true">
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-correct"></span>Correct</span>
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-partial"></span>Almost correct</span>
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-wrong"></span>Wrong</span>
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-unattempted"></span>Not tried</span>
+    </div>
+    <div class="sa-overview-grid" id="saGridPop"></div>
+  </div>
+</div>
+
 <!-- ── Sticky score badge (outside #appPage to avoid transform containing-block issue) ── -->
 <aside id="stickyScore" aria-label="Progress">
   <div class="rd-prog-top">
@@ -1345,13 +1398,23 @@
     <span class="rd-prog-count" id="stickyPartialWrap"><span class="rd-prog-dot rd-mark-partial" aria-hidden="true"></span><span id="stickyPartial">0</span></span>
     <span class="rd-prog-count" id="stickyWrongWrap"><span class="rd-prog-dot rd-mark-wrong" aria-hidden="true"></span><span id="stickyWrong">0</span></span>
   </div>
-  <!-- Flagged only (js/problem-flags.js): shown while a problem of this set
-       is flagged, with how many are. -->
-  <button class="sticky-flag-filter-btn" id="stickyFlagFilterBtn" type="button" hidden aria-pressed="false"
+  <!-- None, one or both of these, sharing the line; with both, only their
+       icons and the number (.rd-prog-tools, css/redesign.css).
+       Flagged only (js/problem-flags.js): shown while a problem of this set
+       is flagged, with how many are. All problems: once the card above
+       problem 1 has scrolled away, the same grid in a window
+       (openSolveAllGrid, js/quiz-engine.js). -->
+  <div class="rd-prog-tools" id="stickyTools"><div class="rd-prog-tools-row">
+  <button class="sticky-flag-filter-btn" id="stickyFlagFilterBtn" type="button" aria-pressed="false"
     title="Show only flagged problems" onclick="toggleSolveAllFlagFilter()">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path class="problem-flag-cloth" d="M5.5 3.5 19 8.75 5.5 14Z"/><path d="M5.5 21.5V3.5"/></svg>
     <span class="rd-flag-label"><span class="rd-flag-showing">Showing </span><span id="stickyFlagCount">0</span><span class="rd-flag-word"> flagged</span></span>
   </button>
+  <button class="sticky-flag-filter-btn" id="stickyGridBtn" type="button" title="All problems" aria-label="All problems" aria-haspopup="dialog" onclick="openSolveAllGrid()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M3.5 9.3h17M3.5 14.7h17M9.2 4v16M14.8 4v16"/></svg>
+    <span class="rd-grid-label">All problems</span>
+  </button>
+  </div></div>
 </aside>
 
 <!-- ── Live quiz timer (outside #appPage for the same transform containing-
@@ -1744,7 +1807,7 @@
           
         </div>
         <p>Bundled libraries and fonts keep their own licenses: MathJax, DOMPurify and SheetJS (Apache 2.0), jsPDF, svg2pdf, html-to-image and QR Code Generator (MIT), IBM Plex and STIX Two fonts (SIL Open Font License 1.1) and TikZJax. Their license files are kept with them in <code>vendor/</code>.</p>
-        <p>The site name next to the logo is set in Kanit, © 2020 The Kanit Project Authors (<a href="https://github.com/cadsondemak/kanit" target="_blank" rel="noopener">github.com/cadsondemak/kanit</a>), loaded from Google Fonts (exported PDFs use the copy in <code>vendor/fonts/kanit</code>) under the <a href="https://openfontlicense.org" target="_blank" rel="noopener license">SIL Open Font License 1.1</a>. So are the fonts offered in Settings → Display → Font (Atkinson Hyperlegible Next, Golos Text, Hanken Grotesk, Mona Sans, Outfit and Source Sans 3), each © its authors.</p>
+        <p>The site name next to the logo is set in Kanit, © 2020 The Kanit Project Authors (<a href="https://github.com/cadsondemak/kanit" target="_blank" rel="noopener">github.com/cadsondemak/kanit</a>), loaded from Google Fonts (exported PDFs use the copy in <code>vendor/fonts/kanit</code>) under the <a href="https://openfontlicense.org" target="_blank" rel="noopener license">SIL Open Font License 1.1</a>. So are the fonts offered in Settings → Display → Font (Atkinson Hyperlegible Next, Golos Text, Hanken Grotesk, Mona Sans, Outfit and Source Sans 3), each © its authors. The letters ğ, ū, ş and İ that Fredoka (the Twilight theme) lacks are built from its own shapes, under the same license, in <code>vendor/fonts/fredoka-extra</code>.</p>
       </section>
 
       <section class="license-card" id="lic-engine" aria-labelledby="lic-engine-h">
@@ -2309,6 +2372,7 @@
 <script src="js/adaptive.js"></script>
 
 <!-- ── Persistent MathJax render cache (must load before quiz-engine) ── -->
+<script src="js/math-speech.js"></script>
 <script src="js/math-cache.js"></script>
 <script src="js/math-render.js"></script>
 
@@ -2326,6 +2390,9 @@
 <script src="js/handout.js"></script>
 <!-- Long-press affordance on the site logo for the solutions authors (see
      the file's own header). Nothing is rendered until the hold completes. -->
+<!-- One screen at a time: quick taps wait their turn. Before the files that
+     open screens. -->
+<script src="js/screen-turns.js"></script>
 <!-- Personal cabinet (👤 → Stats) beside the logo; placed before
      editor-access.js so the Editorial link lines up after it. -->
 <script src="js/cabinet-link.js"></script>
@@ -2471,13 +2538,22 @@
         <button type="button" class="rd-back" id="solutionCloseBtn" onclick="closeSolutionScreen()" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
         <h1 class="solution-title" id="solutionTitle">Solution</h1>
       </div>
+      <button type="button" class="sol-share" id="problemForumBtn" onclick="openProblemForum()" title="Forum thread of this problem" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a7.5 7.5 0 0 1-7.5 7.5H5l1.6-2.6A7.5 7.5 0 1 1 20 12z"></path></svg><span>Forum</span></button>
       <button type="button" class="sol-share" id="solutionShareBtn" onclick="shareSolutionLink()" title="Copy a link to this solution"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg><span id="solutionShareLabel">Share</span></button>
     </div>
 
     <section class="solution-problem" id="solutionProblem" aria-label="Problem">
       <div class="problem-text" id="solutionProblemText"></div>
+      <!-- Opened from the ML guidance map: its chance (problemFactsHtml). -->
+      <div class="sol-problem-facts" id="solutionProblemFacts" hidden></div>
     </section>
 
+    <!-- On the problem page (openProblemPage in js/solutions.js) this bar
+         folds everything in the box; on the Solution page it is hidden and
+         the box is always open. -->
+    <div class="sol-fold" id="solutionFold">
+    <button type="button" class="sol-fold-bar" id="solutionFoldBar" onclick="toggleProblemSolution()" aria-expanded="false" aria-controls="solutionFoldBody" hidden><span id="solutionFoldLabel">Solution</span><svg class="sol-list-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+    <div class="sol-fold-body" id="solutionFoldBody">
     <!-- "Default | By @name | …" when a problem has more than one published
          solution (renderSolutionTabs in js/solutions.js). -->
     <div class="solution-versions" id="solutionTabs" hidden>
@@ -2523,6 +2599,8 @@
         <div class="sol-text" id="solutionBody"></div>
         <div class="solution-credit" id="solutionCredit" hidden></div>
       </article>
+    </div>
+    </div>
     </div>
 
     <!-- Previous / next problem with a published solution in this set, and

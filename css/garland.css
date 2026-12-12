@@ -32,8 +32,9 @@
 .top-garland-glow.on { opacity: 1; }
 .top-garland-glow svg { display: block; }
 .top-garland svg { display: block; }
-/* Phones: under the row of links, which scrolls away with the page. */
-@media (max-width: 599px) {
+/* Phones and narrow windows: under the row of links, which scrolls away
+   with the page. */
+@media (max-width: 799px) {
   .top-garland {
     position: absolute;
     top: calc(var(--top-bar-h) + 45px + env(safe-area-inset-top, 0px) - 1px);

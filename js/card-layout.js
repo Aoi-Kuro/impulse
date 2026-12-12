@@ -5,19 +5,20 @@
 //   inline  Check joins the answer field and the result sits beside them.
 //           Chat, Common mistakes and Solution keep a row of their own.
 //   tabs    The same, with that row as three tabs across the card.
-//   legacy  One row holding everything.
+//
+// (A third one, Legacy, kept every button in one row. Removed 2026-12-12; a
+// saved or synced 'legacy' reads as Inline.)
 //
 // Check and "See correct answer" change as a student works, and sharing a row
 // with them is what made Solution move. Parts are moved here, not drawn per
 // layout: they keep their ids and handlers, and a change reaches the cards on
 // screen. Their looks are in css/card-layouts.css.
 //
-// In Inline and Tabs a Solve Them All card shows its result on the Check
-// button (✓, or ✗ turning into Retry). An eye next to it replaces "See correct
-// answer", and anything left to read opens in a box under the field. The
-// feedback line stays filled in but hidden, so Legacy is one setting away.
+// A Solve Them All card shows its result on the Check button (✓, or ✗ turning
+// into Retry). An eye next to it shows the correct answer, and anything left to
+// read opens in a box under the field. Its feedback line is filled in but hidden.
 
-const CARD_LAYOUTS = ['inline', 'tabs', 'legacy'];
+const CARD_LAYOUTS = ['inline', 'tabs'];
 
 function getCardLayout() {
   const saved = typeof getSetting === 'function' ? getSetting('study', 'cardLayout') : null;
@@ -32,31 +33,22 @@ function placeCardParts(card) {
   const tools = card.querySelector('.card-check-row');
   if (!answerRow || !result || !tools) return;
 
-  const layout = getCardLayout();
   const check = card.querySelector('.check-problem-btn');
-  card.dataset.layout = layout;
-  card.classList.toggle('card-answer-line', layout !== 'legacy');
-  card.classList.toggle('card-self-check', layout !== 'legacy' && !!check);
+  card.dataset.layout = getCardLayout();
+  card.classList.add('card-answer-line');
+  card.classList.toggle('card-self-check', !!check);
 
   const see = card.querySelector('.btn-see-answer');
   const note = card.querySelector('.mistake-hit:not(.card-ghost)');
   // Moved only when out of place: moving a button takes the keyboard focus
   // off it and replays its entrance.
-  const home = layout === 'legacy' ? tools : answerRow;
-  if (check && check.parentElement !== home) home.append(check);
-  if (see) {
-    if (layout === 'legacy' && see.nextElementSibling !== check) check.before(see);
-    if (layout !== 'legacy' && see.previousElementSibling !== check) check.after(see);
-  }
+  if (check && check.parentElement !== answerRow) answerRow.append(check);
+  if (see && see.previousElementSibling !== check) check.after(see);
   // A checked practice exam card (the redesign's Review tab, js/quiz-engine.js
   // _buildReviewLine) keeps the note in its review line, under the answer.
   const review = card.querySelector('.rd-rv');
   if (note && review) {
     if (note.parentElement !== review) review.append(note);
-    return;
-  }
-  if (layout === 'legacy') {
-    if (note) result.querySelector('.feedback').append(note);
     return;
   }
   if (note && card.closest('#solveAllContainer')) {
@@ -89,9 +81,8 @@ function applyCardLayout() {
   document.querySelectorAll('.problem-card[data-layout]').forEach(placeCardParts);
 }
 
-// The eye and its label; css/card-layouts.css shows the one that fits.
-const SEE_ANSWER_HTML = '<span class="see-label"></span>'
-  + '<svg class="see-eye" viewBox="0 0 24 24" aria-hidden="true">'
+// The eye: closed, or open while the correct answer is on show.
+const SEE_ANSWER_HTML = '<svg class="see-eye" viewBox="0 0 24 24" aria-hidden="true">'
   + '<g class="see-eye-closed"><path d="M3 10c2.5 3.6 5.5 5.4 9 5.4s6.5-1.8 9-5.4"/><path d="M12 15.4V19M6.6 13.7l-2 2.7M17.4 13.7l2 2.7"/></g>'
   + '<g class="see-eye-open"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></g>'
   + '</svg>';

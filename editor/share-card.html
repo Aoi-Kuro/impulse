@@ -9,6 +9,7 @@
      store; &bare=1 shows only the card, at full size in the top-left
      corner (for screenshots). -->
 <meta charset="UTF-8">
+<meta name="darkreader-lock">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Share Card Preview</title>
@@ -50,7 +51,7 @@
         }
       },
       chtml: { fontURL: 'vendor/mathjax/fonts/woff', fontPath: '[mathjax]/stix2-font' },
-      options: { enableMenu: false, menuOptions: { settings: { assistiveMml: false } } },
+      options: { enableMenu: false, enableEnrichment: false, enableSpeech: false, enableBraille: false, enableExplorer: false, enableComplexity: false, menuOptions: { settings: { assistiveMml: false, speech: false, braille: false, enrich: false } } },
       startup: { typeset: false, ready() { MathJax.startup.defaultReady(); resolve(); } }
     };
   });

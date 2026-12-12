@@ -235,43 +235,39 @@ window.addEventListener('storage', (e) => {
 
 /* ── Solve them all: flagged only ─────────────────────────────────────
    The filter + flag button in the floating score box (#stickyScore) hides
-   every card that isn't flagged: the flags-only class on
-   #solveAllContainer (css/problem-flags.css). The button shows only while
-   this set has a flagged problem, with their count; unflagging the last
-   one turns the filter off again, and so does leaving Solve them all. */
+   every card that isn't flagged (.flag-hidden, css/problem-flags.css;
+   flags-only on #solveAllContainer says the filter is on). The button shows
+   only while this set has a flagged problem, with their count; unflagging
+   the last one turns the filter off again, and so does leaving Solve them
+   all. Cards fade and glide to their new places (moveFlagCards). */
 const saFlagContainer = () => document.getElementById('solveAllContainer');
-const isShownCard = (el) => el.classList.contains('problem-card') && el.getClientRects().length > 0;
+const saFlagCards = () => [...saFlagContainer().querySelectorAll(':scope > .problem-card')];
+const isCardFlagged = (card) => !!card.querySelector('.problem-flag-btn:not([data-flag="0"])');
+const isShownCard = (el) => el.getClientRects().length > 0;
 
-function syncSolveAllFlagFilter() {
+function syncSolveAllFlagFilter(instant) {
   const btn = document.getElementById('stickyFlagFilterBtn');
   const c = saFlagContainer();
   if (!btn || !c) return;
-  const n = c.querySelectorAll(':scope > .problem-card .problem-flag-btn:not([data-flag="0"])').length;
-  if (!n) setSolveAllFlagFilter(false);
+  const n = saFlagCards().filter(isCardFlagged).length;
+  if (!n) setSolveAllFlagFilter(false, instant);
+  else settleFlagFilter(instant);         // a card unflagged while only flagged ones show
   const on = c.classList.contains('flags-only');
-  btn.hidden = !n;
+  document.getElementById('stickyTools').classList.toggle('has-flag', n > 0);
   btn.setAttribute('aria-pressed', String(on));
   btn.title = on ? 'Show all problems' : 'Show only flagged problems';
-  document.getElementById('stickyFlagCount').textContent = String(n);
+  // The last number stays while the button goes.
+  if (n) document.getElementById('stickyFlagCount').textContent = String(n);
 }
 
-// Keeps your place: the card at the reading line (30% down the screen,
-// as on the progress line) stays at the same height across the change.
-// If the filter just hid it, the first flagged problem comes up instead.
-function setSolveAllFlagFilter(on) {
+function setSolveAllFlagFilter(on, instant) {
   const c = saFlagContainer();
-  if (!c || c.classList.contains('flags-only') === on) return;
-  const line = window.innerHeight * 0.3;
-  const keep = [...c.children].find((el) => isShownCard(el) && el.getBoundingClientRect().bottom > line);
-  const before = keep ? keep.getBoundingClientRect().top : 0;
-  c.classList.toggle('flags-only', on);
-  if (!c.closest('.active')) return;      // Solve them all closed: nothing on screen to keep
-  if (keep && isShownCard(keep)) {
-    window.scrollBy({ top: keep.getBoundingClientRect().top - before, behavior: 'instant' });
-    return;
+  if (!c) return;
+  if (c.classList.contains('flags-only') !== on) {
+    c.classList.toggle('flags-only', on);
+    saFlagMove.flipped = true;
   }
-  const first = [...c.children].find(isShownCard);
-  if (first) window.scrollTo({ top: Math.max(0, window.scrollY + first.getBoundingClientRect().top - line), behavior: 'instant' });
+  settleFlagFilter(instant);
 }
 
 function toggleSolveAllFlagFilter() {
@@ -281,15 +277,148 @@ function toggleSolveAllFlagFilter() {
   syncSolveAllFlagFilter();
 }
 
+// flipped: the filter was switched since the cards last changed. run: the
+// move under way. drawn: cards drawn ahead for it.
+const saFlagMove = { flipped: false, run: null, drawn: new Set() };
+
+/** Brings the cards in line with the filter: with motion if they are on screen. */
+function settleFlagFilter(instant) {
+  const move = saFlagMove;
+  const on = saFlagContainer().classList.contains('flags-only');
+  if (move.run) {
+    if (!instant) return;                 // it looks again when it ends
+    move.run.anims.forEach((a) => a.cancel());
+    move.run = null;
+  }
+  const cards = saFlagCards();
+  const hide = new Set(on ? cards.filter((card) => !isCardFlagged(card)) : []);
+  if (!cards.some((card) => card.classList.contains('flag-hidden') !== hide.has(card))) { move.flipped = false; return; }
+  const open = !!saFlagContainer().closest('.active');
+  if (!open) {                            // Solve them all closed: nothing on screen to keep
+    cards.forEach((card) => card.classList.toggle('flag-hidden', hide.has(card)));
+    move.flipped = false;
+    return;
+  }
+  if (instant || document.hidden || document.documentElement.classList.contains('settings-reduce-motion')
+    || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    placeFlagCards(cards, hide, move.flipped);
+    move.flipped = false;
+    releaseFlagCards();
+    return;
+  }
+  moveFlagCards(cards, hide);
+}
+
+// Keeps your place: the card at the reading line (30% down the screen,
+// as on the progress line) stays at the same height across the change.
+// If the filter just hid it, the first flagged problem comes up instead.
+// At the top of the set, its title in view, the page stays put (unless the
+// last flag just went: then the card it was on does).
+// A card going because it was unflagged leaves the page where it is.
+function placeFlagCards(cards, hide, flipped) {
+  const line = window.innerHeight * 0.3;
+  const keep = flipped && cards.find((el) => isShownCard(el) && el.getBoundingClientRect().bottom > line);
+  const before = keep ? keep.getBoundingClientRect().top : 0;
+  const atTop = keep && keep === cards.find(isShownCard) && cards.some(isCardFlagged)
+    && document.getElementById('solveAllHeader').getBoundingClientRect().top > 0;
+  cards.forEach((card) => card.classList.toggle('flag-hidden', hide.has(card)));
+  const shown = cards.filter((card) => !hide.has(card));
+  const held = keep && !hide.has(keep);
+  // Those around it get their real heights now (content-visibility,
+  // css/card-layouts.css), not a few frames later.
+  const at = held ? shown.indexOf(keep) : flipped ? 0
+    : Math.max(0, shown.findIndex((el) => el.getBoundingClientRect().bottom > 0));
+  shown.slice(Math.max(0, at - 12), at + 9).forEach((card) => {
+    card.style.contentVisibility = 'visible';
+    saFlagMove.drawn.add(card);
+  });
+  if (atTop) return;
+  if (held) window.scrollBy({ top: keep.getBoundingClientRect().top - before, behavior: 'instant' });
+  else if (flipped && shown[0]) window.scrollTo({ top: Math.max(0, window.scrollY + shown[0].getBoundingClientRect().top - line), behavior: 'instant' });
+}
+
+// Once the cards near the screen are marked as such (.card-near).
+function releaseFlagCards() {
+  setTimeout(() => {
+    if (saFlagMove.run) return;           // the move under way does it
+    saFlagMove.drawn.forEach((card) => { card.style.contentVisibility = ''; });
+    saFlagMove.drawn.clear();
+  }, 400);
+}
+
+/* What goes fades out; then what stays glides to its new place while what
+   comes fades in. Only what is on screen moves. */
+async function moveFlagCards(cards, hide) {
+  const run = saFlagMove.run = { anims: [] };
+  const flipped = saFlagMove.flipped;
+  saFlagMove.flipped = false;
+  const all = [document.getElementById('solveAllHeader'), document.getElementById('saOverview'), ...cards].filter(Boolean);
+  const onScreen = () => {
+    const tops = new Map();
+    all.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.height && r.bottom > 0 && r.top < window.innerHeight) tops.set(el, r.top);
+    });
+    return tops;
+  };
+  const play = (el, frames, options) => {
+    const a = el.animate(frames, options);
+    run.anims.push(a);
+    return a;
+  };
+  const ended = (list) => Promise.allSettled(list.map((a) => a.finished));
+
+  // Try the change and take it back, before anything is painted: what will
+  // not be on screen after it fades out first.
+  const was = new Set(cards.filter((card) => card.classList.contains('flag-hidden')));
+  const y = window.scrollY;
+  const first = onScreen();
+  placeFlagCards(cards, hide, flipped);
+  const then = onScreen();
+  cards.forEach((card) => card.classList.toggle('flag-hidden', was.has(card)));
+  window.scrollTo({ top: y, behavior: 'instant' });
+  const going = [...first.keys()].filter((el) => !then.has(el));
+  const out = going.map((el) => play(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 170, easing: 'ease', fill: 'forwards' }));
+  await ended(out);
+  if (saFlagMove.run !== run) return;
+
+  const before = onScreen();
+  placeFlagCards(cards, hide, flipped);
+  const after = onScreen();
+  out.forEach((a) => a.cancel());
+  run.anims = [];                         // a cancelled one never counts as finished
+  let glides = false;
+  after.forEach((top, el) => {
+    if (!before.has(el) || going.includes(el)) return;
+    const from = before.get(el) - top;
+    if (Math.abs(from) < 1) return;
+    glides = true;
+    play(el, [{ translate: `0 ${from}px` }, { translate: '0 0' }], { duration: 360, easing: 'cubic-bezier(.25, .8, .3, 1)' });
+  });
+  after.forEach((top, el) => {
+    if (before.has(el) && !going.includes(el)) return;
+    play(el, [{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }],
+      { duration: 260, delay: glides ? 130 : 0, easing: 'ease', fill: 'backwards' });
+  });
+  await ended(run.anims);
+  if (saFlagMove.run !== run) return;
+  saFlagMove.run = null;
+  releaseFlagCards();
+  settleFlagFilter();                     // tapped again, or a flag changed, meanwhile
+}
+
 (function watchSolveAll() {
   const c = saFlagContainer();
   const mode = document.getElementById('solveAllMode');
   // Cards arrive in batches, and a new set or mode replaces them all.
-  if (c) new MutationObserver(syncSolveAllFlagFilter).observe(c, { childList: true });
+  if (c) new MutationObserver(() => syncSolveAllFlagFilter(true)).observe(c, { childList: true });
   if (mode) {
+    let open = mode.classList.contains('active');
     new MutationObserver(() => {
-      if (!mode.classList.contains('active')) setSolveAllFlagFilter(false);
-      syncSolveAllFlagFilter();
+      if (mode.classList.contains('active') === open) return;
+      open = !open;
+      if (!open) setSolveAllFlagFilter(false, true);
+      syncSolveAllFlagFilter(true);
     }).observe(mode, { attributes: true, attributeFilter: ['class'] });
   }
 })();

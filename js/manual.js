@@ -199,6 +199,7 @@ async function openManualScreen(pageId) {
   const landing = document.getElementById('landingScreen');
   const manual  = document.getElementById('manualScreen');
   if (!landing || !manual) return;
+  if (screenTurn('manual', () => openManualScreen(pageId))) return;   // js/screen-turns.js
 
   if (typeof setFieldLinesVisible === 'function') setFieldLinesVisible(false);
 
@@ -267,7 +268,7 @@ async function openManualScreen(pageId) {
 function closeManualScreen(forceLanding) {
   const landing = document.getElementById('landingScreen');
   const manual  = document.getElementById('manualScreen');
-  if (!landing || !manual) return;
+  if (!landing || !manual || manual.classList.contains('fading-out')) return;
 
   manual.classList.add('fading-out');
   setTimeout(() => {
@@ -963,25 +964,3 @@ async function manualLatexDemoRender(demo, raw) {
 
   if (typeof renderMathIn === 'function') await renderMathIn(preview);
 }
-
-
-// The chapter list is sticky, but until the page scrolls it starts under the
-// title, so a fixed "screen minus top bar" height let its end hang below the
-// window: its last chapters could not be reached without the page (and the
-// open chapter) scrolling too. Keep its height to the space below its top.
-(function () {
-  const side = document.querySelector('.man-side');
-  if (!side) return;
-  let raf = 0;
-  function fit() {
-    raf = 0;
-    if (!side.getClientRects().length) return;          // Manual closed, or phone
-    const top = Math.max(side.getBoundingClientRect().top, parseFloat(getComputedStyle(side).top) || 0);
-    side.style.setProperty('--man-side-max', Math.max(160, Math.floor(window.innerHeight - top - 18)) + 'px');
-  }
-  const queue = () => { if (!raf) raf = requestAnimationFrame(fit); };
-  window.addEventListener('scroll', queue, { passive: true });
-  window.addEventListener('resize', queue);
-  new MutationObserver(queue).observe(document.getElementById('manualScreen') || document.body, { attributes: true, attributeFilter: ['class'] });
-  queue();
-})();

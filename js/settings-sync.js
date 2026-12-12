@@ -17,7 +17,7 @@
 // the meta record, and settingsSyncNoteLocalChanges() stamps whatever
 // differs. setSetting(), applyColorTheme(…, true) and toggleTheme() call it;
 // so does page load, which also catches a change made where nothing calls it
-// (offline.html's day/night switch, a Reset all). Values written by a merge
+// (offline.html's day/night switch). Values written by a merge
 // update the meta record first, so they never read as local changes.
 //
 // Settings that were never stamped (everything, on the first load after

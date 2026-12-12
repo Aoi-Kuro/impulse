@@ -198,6 +198,9 @@
   let tickTimer = 0;
   function tick() {
     clearTimeout(tickTimer);
+    // Not on screen: nothing to write (a write restyles the open set's page
+    // too). Home showing again calls this at once, see the observers below.
+    if (!homeShowing() && last.time) { tickTimer = setTimeout(tick, 5000); return; }
     const now = new Date();
     put(dateEl, 'date', `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]}`);
     putDigits(timeEl, 'time', `${pad(now.getHours())}:${pad(now.getMinutes())}`);

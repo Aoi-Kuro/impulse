@@ -144,10 +144,16 @@ function _problemAttemptStatus(p, quizNum) {
   return rec.points === 1 ? 'correct' : rec.points === 0.9 ? 'partial' : 'wrong';
 }
 
+// Type and ML guidance go by your past attempts. Safe Exam Browser has its own,
+// empty storage and never sees them, so there only Topic and Number are offered.
+function _pastAttemptsInReach() {
+  return !(typeof isLockdownSession === 'function' && isLockdownSession());
+}
+
 // Whether quizIdx's filter block offers the "Adaptive ML" tab (js/adaptive.js):
 // a single-set draw, of a set this course has a trained model for.
 function _adaptiveTabAllowed(quizIdx) {
-  return typeof adaptiveAvailable === 'function' && adaptiveAvailable(quizIdx + 1)
+  return _pastAttemptsInReach() && typeof adaptiveAvailable === 'function' && adaptiveAvailable(quizIdx + 1)
     && !(selectedCumulativeMode === 'cumulative' && selectedQuizNum >= 2);
 }
 
@@ -497,7 +503,8 @@ function buildQuizTopicBlock(container, quizIdx, label) {
   // 'adaptive' only where that tab exists: a saved choice from a single-set
   // draw falls back to "No filter" in a multi-set one (they share this key).
   const adaptiveOk = _adaptiveTabAllowed(quizIdx);
-  const mode = ['none', 'topic', 'number', 'type'].includes(savedMode) || (adaptiveOk && savedMode === 'adaptive')
+  const typeOk = _pastAttemptsInReach();
+  const mode = ['none', 'topic', 'number', ...(typeOk ? ['type'] : [])].includes(savedMode) || (adaptiveOk && savedMode === 'adaptive')
     ? savedMode : 'none';
   let numMeta;
   try { numMeta = JSON.parse(localStorage.getItem(numKey)); } catch(e) {}
@@ -523,7 +530,7 @@ function buildQuizTopicBlock(container, quizIdx, label) {
     { key: 'none',   label: 'No filter' },
     { key: 'topic',  label: 'Topic' },
     { key: 'number', label: 'Number' },
-    { key: 'type',   label: 'Type' },
+    ...(typeOk ? [{ key: 'type', label: 'Type' }] : []),
     ...(adaptiveOk ? [{ key: 'adaptive', label: 'ML guidance' }] : []),
   ].map(t => `<button type="button" class="filter-type-tab${mode === t.key ? ' active' : ''}" data-mode="${t.key}">${t.label}</button>`).join('');
   container.appendChild(tabsRow);
@@ -1369,7 +1376,9 @@ function setResultsTab(tab, quiet) {
 }
 
 // ── A checked card in the Review tab ──
-// "Your answer" (edged in the result's colour), the points, and what to fix:
+// What was typed, in a box edged in the result's colour (left blank: an en
+// dash; every box the same width, a longer answer cut short with the whole
+// of it on hover), the points, and what to fix:
 // the correct answer when it was wrong, the unit when only the unit was
 // off. Under it one note: the common mistake the answer matches
 // (js/common-mistakes.js puts it in the feedback; it moves here), or what
@@ -1388,7 +1397,8 @@ function _prettyAnswer(text) {
   if (!m) return t;
   const exp = m[2] || m[3];
   const sup = _prettyUnit('^' + (exp || ''));
-  return (m[1] + (exp ? ' × 10' + sup : '') + (m[4] ? ' ' + _prettyUnit(m[4]) : '')).trim();
+  // (No-break spaces: a long answer breaks before its unit.)
+  return (m[1] + (exp ? '\u00a0×\u00a010' + sup : '') + (m[4] ? ' ' + _prettyUnit(m[4]) : '')).trim();
 }
 function _keyText(p) {
   const n = Number(p.answer);
@@ -1401,6 +1411,7 @@ function _buildReviewLine(card, res, p, typed, fb) {
   const r = res.pts === 1 ? 'c' : res.pts === 0.9 ? 'p' : 'w';
   const u = (p.units || [])[0];
   const unit = u && u !== '(none)' ? _prettyUnit(u) : '';
+  const mine = _prettyAnswer(typed);
   let extra = '';
   if (r === 'w') {
     extra = `<span class="rd-rv-key">Correct answer <span class="rd-rv-val">${esc(_keyText(p))}</span></span>`;
@@ -1411,7 +1422,7 @@ function _buildReviewLine(card, res, p, typed, fb) {
   const line = document.createElement('div');
   line.className = 'rd-rv';
   line.innerHTML = `<div class="rd-rv-line">
-      <span class="rd-rv-answer rd-r-${r}"><span class="rd-rv-label">Your answer</span><span class="rd-rv-typed">${typed.trim() ? esc(_prettyAnswer(typed)) : '<span class="rd-rv-blank">No answer</span>'}</span></span>
+      <span class="rd-rv-answer rd-r-${r}" role="img" aria-label="${mine ? 'Your answer: ' + esc(mine) : 'No answer'}"><span class="rd-rv-typed${mine ? '' : ' rd-rv-blank'}">${mine ? esc(mine) : '–'}</span></span>
       <span class="rd-rv-pts rd-r-${r}">${r === 'c' ? '+1' : r === 'p' ? '+0.9' : '0'}</span>
       ${extra}
     </div>`;
@@ -1766,9 +1777,9 @@ function openFullStatsFromQuiz() {
 let solveAllProblems = [];
 let solveAllChecked = new Map(); // index -> 'correct' | 'partial' | 'wrong' | 'revealed'
 let solveAllLocked  = new Set();
-// Revealed cards whose answer was hidden again ("Hide correct answer").
-// Only how the card looks on this page: not saved or synced, so a reload
-// shows the answer again.
+// Revealed cards whose answer is hidden. Only how the card looks on this page:
+// not saved or synced. A set opens with every one hidden, so an answer seen
+// before isn't given away; "See correct answer" shows it again.
 let solveAllAnswerHidden = new Set();
 let solveAllAnswers = {};        // problemId -> { ans, unit } — persisted typed answers
 
@@ -1865,6 +1876,7 @@ function applySolveAllMerge(serverSnapshot) {
     if (!newStatus || newStatus === solveAllChecked.get(idx)) return;
 
     solveAllChecked.set(idx, newStatus);
+    if (newStatus === 'revealed') solveAllAnswerHidden.add(idx);   // seen elsewhere, not on this page
     // Only a solved card is locked. lockedIds can still list problems an
     // older build locked when their answer was revealed; those stay open.
     if (newStatus === 'correct') solveAllLocked.add(idx);
@@ -2091,6 +2103,7 @@ function _startSolveAllCore(order) {
     // Before any card is drawn; saved (and pushed by the sync below) with
     // the rest of the progress.
     regradeSolveAllState();
+    solveAllChecked.forEach((status, idx) => { if (status === 'revealed') solveAllAnswerHidden.add(idx); });
   }
 
   // Hide normal quiz UI
@@ -2141,6 +2154,7 @@ function _exitSolveAllScreenDom() {
   document.getElementById('attemptTopicsPanel').style.display = '';
   document.querySelector('header').style.display = '';
 
+  closeSolveAllGrid();
   document.getElementById('solveAllMode').classList.remove('active');
   document.getElementById('stickyScore').classList.remove('visible');
 
@@ -2741,7 +2755,6 @@ function syncSeeAnswerButton(i) {
   }
   const shown = solveAllChecked.get(i) === 'revealed' && !solveAllAnswerHidden.has(i);
   const label = shown ? 'Hide correct answer' : 'See correct answer';
-  seeBtn.querySelector('.see-label').textContent = label;
   seeBtn.title = label;
   seeBtn.setAttribute('aria-label', label);
   seeBtn.classList.toggle('open', shown);
@@ -2821,7 +2834,142 @@ function revealAnswer(i) {
   if (typeof broadcastSolveAllChange === 'function') broadcastSolveAllChange();
 }
 
+// ── All problems, above the first card ──
+// The Stats card's grid for the open set, by number whatever order the cards
+// are in, coloured by this Entire set's own progress (Stats has the practice
+// exams'). Patched in place on every change, so a box fades to its colour. Twice:
+// the card, and the window the progress box opens once the card has scrolled
+// away (openSolveAllGrid).
+let _saOverviewFor = null;   // the solveAllProblems the grid was built for
+const SA_OVERVIEW_LOOK = {
+  correct:  ['score-box-correct', 'solved'],
+  partial:  ['score-box-partial', 'solved, unit off (0.9)'],
+  wrong:    ['score-box-wrong', 'wrong so far'],
+  revealed: ['score-box-wrong', 'answer revealed'],
+};
+function syncSolveAllOverview() {
+  const card = document.getElementById('saOverviewGrid');
+  const pop = document.getElementById('saGridPop');
+  if (!card || !pop) return;
+  if (_saOverviewFor !== solveAllProblems) {
+    _saOverviewFor = solveAllProblems;
+    const place = (p) => {
+      const n = p._quizNum || selectedQuizNum;
+      return n * 1000 + QUIZZES[n - 1].problems.findIndex((x) => x.id === p.id);
+    };
+    [card, pop].forEach((grid) => grid.replaceChildren(...solveAllProblems
+      .map((p, i) => [place(p), p, i])
+      .sort((a, b) => a[0] - b[0])
+      .map(([, p, i]) => {
+        const n = p._quizNum || selectedQuizNum;
+        const box = document.createElement('button');
+        box.type = 'button';
+        if (grid === card) box.tabIndex = -1;   // the cards themselves are the keyboard's way through
+        box.dataset.i = String(i);
+        box.dataset.name = (n === selectedQuizNum ? '' : `Set ${n} `) + problemLabel(n, p.id);
+        box.textContent = String(problemNumber(n, p.id) || p.id);
+        box.onclick = () => { closeSolveAllGrid(); goToSolveAllCard(i); };
+        return box;
+      })));
+  }
+  [...card.children, ...pop.children].forEach((box) => {
+    const [cls, word] = SA_OVERVIEW_LOOK[solveAllChecked.get(+box.dataset.i)] || ['score-box-unattempted', 'not tried yet'];
+    const name = 'score-box ' + cls;
+    const title = `${box.dataset.name} | ${word}`;
+    if (box.className !== name) box.className = name;
+    if (box.title !== title) { box.title = title; box.setAttribute('aria-label', title); }
+  });
+}
+
+// The progress box's button for the same grid: there once the card has gone
+// up under the top bar, away again when it is back on view.
+(function watchSolveAllOverview() {
+  const card = document.getElementById('saOverview');
+  const tools = document.getElementById('stickyTools');
+  if (!card || !tools || !('IntersectionObserver' in window)) return;
+  new IntersectionObserver((entries) => {
+    const e = entries[entries.length - 1];
+    // No height: the set is closed.
+    const past = !e.isIntersecting && e.boundingClientRect.height > 0 && e.boundingClientRect.top < 0;
+    tools.classList.toggle('has-grid', past);
+  }, { rootMargin: '-56px 0px 0px 0px' }).observe(card);
+})();
+
+// The window grows out of that button and closes back into it.
+function openSolveAllGrid() {
+  const modal = document.getElementById('saGridModal');
+  const btn = document.getElementById('stickyGridBtn');
+  if (!modal || modal.classList.contains('open')) return;
+  const box = modal.querySelector('.modal-box');
+  const b = btn.getBoundingClientRect();
+  // Its place without the closed state's scale: centred in the window.
+  const left = (window.innerWidth - box.offsetWidth) / 2, top = (window.innerHeight - box.offsetHeight) / 2;
+  box.style.transformOrigin = `${Math.round(b.left + b.width / 2 - left)}px ${Math.round(b.top + b.height / 2 - top)}px`;
+  modal.classList.add('open');
+  document.getElementById('saGridClose').focus({ preventScroll: true });
+}
+function closeSolveAllGrid() {
+  const modal = document.getElementById('saGridModal');
+  if (!modal || !modal.classList.contains('open')) return;
+  modal.classList.remove('open');
+  document.getElementById('stickyGridBtn').focus({ preventScroll: true });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.getElementById('saGridModal')?.classList.contains('open')) {
+    e.stopPropagation();
+    closeSolveAllGrid();
+  }
+}, true);
+// The top bar stays in reach above the window: going elsewhere from it
+// closes the window too.
+document.addEventListener('click', (e) => {
+  const modal = document.getElementById('saGridModal');
+  if (modal && modal.classList.contains('open') && !modal.contains(e.target) && !e.target.closest?.('#stickyGridBtn')) closeSolveAllGrid();
+}, true);
+
+// Brings card i under the top bar and lights its outline for a moment. A
+// near one is scrolled to; for a far one the page fades out and back in
+// there, since the cards between have no real height until they are drawn
+// and a scroll past them would stutter and miss.
+let _saGoing = false;
+async function goToSolveAllCard(i) {
+  const card = document.getElementById('sa-card-' + i);
+  const mode = document.getElementById('solveAllMode');
+  if (!card || _saGoing) return;
+  const hidden = !card.getClientRects().length;   // by "flagged only"
+  const still = document.documentElement.classList.contains('settings-reduce-motion') ||
+    matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const line = (parseFloat(getComputedStyle(document.body).getPropertyValue('--top-bar-h')) || 56) + 16;
+  const off = () => card.getBoundingClientRect().top - line;
+  const light = () => {
+    if (!still) card.animate([{ borderColor: 'var(--accent)', offset: 0 }, { borderColor: 'var(--accent)', offset: 0.5 }], { duration: 1400, easing: 'ease' });
+  };
+  if (!still && !hidden && Math.abs(off()) < window.innerHeight * 1.5) {
+    window.scrollBy({ top: off(), behavior: 'smooth' });
+    light();
+    return;
+  }
+  _saGoing = true;
+  const fade = still ? null : mode.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease', fill: 'forwards' });
+  try {
+    if (fade) await fade.finished;
+    if (hidden) { setSolveAllFlagFilter(false, true); syncSolveAllFlagFilter(true); }
+    // The cards around it get their real heights as they are drawn: until it stays put.
+    for (let k = 0, ok = 0; k < 20 && ok < 3; k++) {
+      const before = window.scrollY;
+      if (Math.abs(off()) >= 1) window.scrollBy({ top: off(), behavior: 'instant' });
+      ok = Math.abs(window.scrollY - before) < 1 ? ok + 1 : 0;
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+  } finally {
+    if (fade) { mode.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease' }); fade.cancel(); }
+    _saGoing = false;
+  }
+  light();
+}
+
 function updateStickyScore() {
+  syncSolveAllOverview();
   const total = solveAllProblems.length;
   let nCorrect = 0, nPartial = 0, nWrong = 0;
   for (const v of solveAllChecked.values()) {
@@ -3324,6 +3472,11 @@ function exitAppOrChoiceToLanding() {
   // A solution left hidden under Settings / Manual / the forum (they close
   // straight to here with the logo) is dropped as well — see js/solutions.js.
   if (typeof abandonSolutionScreen === 'function') abandonSolutionScreen();
+  // The same for Settings and the forum left under the Manual, and for the
+  // refreshing of Stats, which its own close would have stopped.
+  if (typeof abandonSettingsScreen === 'function') abandonSettingsScreen();
+  if (typeof abandonForumScreen === 'function') abandonForumScreen();
+  if (typeof stopStatsPanelPolling === 'function') stopStatsPanelPolling();
 
   // Settings > Study > "Full screen for Random N" enters fullscreen the
   // moment an attempt starts (see the requestFullscreen() call above), and
@@ -3450,7 +3603,7 @@ function exitAppOrChoiceToLanding() {
 
 // ─── Version checker ──────────────────────────────────────────────────────────
 // This page's current version. Bump this string whenever you publish an update.
-const CURRENT_VERSION = '9.3.0';
+const CURRENT_VERSION = '9.4.0';
 
 // The manifest is polled every "poll.update" of site-version.json
 // (js/site-config.js), 5 minutes by default, while the tab is visible.

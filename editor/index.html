@@ -3,6 +3,7 @@
 <head data-course="phys161">
 <!-- Change data-course per course site, exactly like the root index.html. -->
 <meta charset="UTF-8">
+<meta name="darkreader-lock">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Impulse | Editorial</title>
@@ -60,7 +61,10 @@
       options: {
         skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
         enableMenu: false,
-        menuOptions: { settings: { assistiveMml: false, collapsible: false, explorer: false, inTabOrder: false } }
+        // No speech or braille from MathJax, our own label instead: see index.html.
+        enableEnrichment: false, enableSpeech: false, enableBraille: false, enableExplorer: false, enableComplexity: false,
+        renderActions: { label: [155, (doc) => { for (const m of doc.math) if (window.labelMath) labelMath(m); }, (m) => { if (window.labelMath) labelMath(m); }] },
+        menuOptions: { settings: { assistiveMml: false, collapsible: false, explorer: false, speech: false, braille: false, enrich: false, inTabOrder: false } }
       },
       // One failed typeset must not fail every later one — see index.html.
       startup: { typeset: false, ready() {
@@ -76,15 +80,17 @@
 </script>
 <script>
   // Same as the site's <head> (index.html): design theme, UI font, colour
-  // correction and reduce motion before the first paint. Keep in step.
+  // correction and reduce motion before the first paint. Keep in step, except
+  // that each theme lists its text font here too: index.html loads those
+  // (Quicksand, Space Mono, IBM Plex) for every theme in its own links.
   (function () {
     var THEMES = [
       { id: 'default',   name: 'Impulse',    fonts: '' },
       { id: 'paper',     name: 'Paper',      fonts: 'family=Literata:wght@400;500;600;700&family=Fraunces:wght@500;600;700' },
-      { id: 'blueprint', name: 'Blueprint',  fonts: '' },
+      { id: 'blueprint', name: 'Blueprint',  fonts: 'family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600;700' },
       { id: 'chalk',     name: 'Chalkboard', fonts: 'family=Nunito:wght@400;600;700;800&family=Patrick+Hand' },
-      { id: 'phosphor',  name: 'Phosphor',   fonts: 'family=VT323' },
-      { id: 'twilight',  name: 'Twilight',   fonts: 'family=Fredoka:wght@400;500;600;700' }
+      { id: 'phosphor',  name: 'Phosphor',   fonts: 'family=Space+Mono:wght@400;700&family=VT323' },
+      { id: 'twilight',  name: 'Twilight',   fonts: 'family=Quicksand:wght@400;500;600;700&family=Fredoka:wght@400;500;600;700' }
     ];
     window.RD_THEMES = THEMES;
     var loaded = {};
@@ -594,6 +600,7 @@
 <script src="/js/db-status.js"></script>
 <script src="/js/theme-colors.js"></script>
 <script src="/js/themes.js"></script>
+<script src="/js/math-speech.js"></script>
 <script src="/js/math-render.js"></script>
 <script src="/vendor/dompurify/purify.min.js"></script>
 <script src="/js/figure.js"></script>

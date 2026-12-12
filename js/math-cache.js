@@ -76,7 +76,9 @@ const MATH_CACHE_DB = 'mathRenderCache';
 // bumped to 11: MathJax now renders with displayOverflow: 'scroll' (see
 // index.html's MathJax config) — cached problem text typeset under the old
 // 'overflow' mode would keep \tag'd equations spilling past the card.
-const MATH_CACHE_SCHEMA = 11;
+// bumped to 12: MathJax's speech/semantic step is off (index.html), so a
+// formula's HTML is 6-7 times smaller and carries js/math-speech.js's label.
+const MATH_CACHE_SCHEMA = 12;
 
 let _mathCacheDB = null;
 let _mathCacheMap = new Map();   // problemId -> { hash, html, css }
@@ -435,49 +437,82 @@ function extractCssForHtml(html) {
   return parts.concat(structural).join('\n');
 }
 
-// Injects the union of several cards' own stored css snippets as one
-// <style> tag, so every currently-restored (cache-hit) card has the
-// glyph rules it needs before/as it's shown. This is recomputed fresh
-// from whatever's actually being displayed each time it's called — not
-// persisted anywhere separately — so it can never drift out of sync with
-// the cards it's serving: there's nothing to keep in sync, it's derived
-// directly from them every time. Dedup is by exact rule text (via the
-// same CSS parser as above) rather than by selector, since several
-// cards sharing a glyph will have stored the identical rule text
-// verbatim — no need to reason about selector forms again here.
+// Puts the union of several cards' own stored css snippets into one <style>
+// tag, so every currently-restored (cache-hit) card has the glyph rules it
+// needs before/as it's shown. It is derived from whatever's being displayed
+// each time it's called — not persisted anywhere separately — so it can't
+// drift out of sync with the cards it's serving. Dedup is by exact rule text
+// rather than by selector: cards sharing a glyph have stored the identical
+// rule text verbatim.
+//
+// A list that only grew since the last call (Solve-All calls this after every
+// batch of cards, the Forum as messages arrive) gets just its new rules added:
+// refilling the tag makes the browser restyle every card already on the page,
+// and on a phone that was a third of the time a set took to open. Any other
+// list starts the tag over. Both ways give the same rules in the same order.
+//
 // targetId: the <style> to fill. Each user keeps its own (Solve-All the
 // default one, the Forum 'mjx-cache-forum-styles'), so one filling never
 // wipes the rules the other's restored cards still need.
+const _restoredStyles = new Map(); // targetId → { snippets, seenSnippets, seenRules }
+
+function _cssRuleTexts(cssText) {
+  if (!cssText) return [];
+  // A sheet that belongs to no page parses without restyling this one.
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(cssText);
+    return [...sheet.cssRules].map(rule => rule.cssText);
+  } catch { /* a browser without constructable sheets: use a <style> */ }
+  const el = document.createElement('style');
+  el.textContent = cssText;
+  document.head.appendChild(el); // must be attached for .sheet to populate
+  try {
+    return [...el.sheet.cssRules].map(rule => rule.cssText);
+  } catch (err) {
+    console.error('CSS rule parse error:', err);
+    return [];
+  } finally {
+    el.remove();
+  }
+}
+
 function injectRestoredStyles(cssSnippets, targetId = 'mjx-cache-preload-styles') {
-  const combined = cssSnippets.filter(Boolean).join('\n');
-  const parts = [];
-  if (combined) {
-    const el = document.createElement('style');
-    el.textContent = combined;
-    document.head.appendChild(el);
+  const snippets = cssSnippets.filter(Boolean);
+  let target = document.getElementById(targetId);
+  let state = _restoredStyles.get(targetId);
+  const grew = target && target.sheet && state
+    && state.snippets.length <= snippets.length
+    && state.snippets.every((css, i) => css === snippets[i]);
+  if (!grew) {
+    if (!target) {
+      target = document.createElement('style');
+      target.id = targetId;
+      document.head.appendChild(target);
+    }
+    target.textContent = '/* filled below */';
+    state = { snippets: [], seenSnippets: new Set(), seenRules: new Set() };
+    _restoredStyles.set(targetId, state);
+  }
+
+  const fresh = [];
+  for (const css of snippets.slice(state.snippets.length)) {
+    if (state.seenSnippets.has(css)) continue;
+    state.seenSnippets.add(css);
+    fresh.push(css);
+  }
+  state.snippets = snippets;
+
+  const sheet = target.sheet;
+  for (const rule of _cssRuleTexts(fresh.join('\n'))) {
+    if (state.seenRules.has(rule)) continue;
+    state.seenRules.add(rule);
     try {
-      const sheet = el.sheet;
-      if (sheet && sheet.cssRules) {
-        const seen = new Set();
-        for (const rule of sheet.cssRules) {
-          if (seen.has(rule.cssText)) continue;
-          seen.add(rule.cssText);
-          parts.push(rule.cssText);
-        }
-      }
+      sheet.insertRule(rule, sheet.cssRules.length);
     } catch (err) {
-      console.error('CSS rule parse error:', err);
-    } finally {
-      el.remove();
+      console.error('CSS rule insert error:', err);
     }
   }
-  let target = document.getElementById(targetId);
-  if (!target) {
-    target = document.createElement('style');
-    target.id = targetId;
-    document.head.appendChild(target);
-  }
-  target.textContent = parts.join('\n');
 }
 
 // Queues a newly-typeset card's HTML + the CSS it needs as one atomic

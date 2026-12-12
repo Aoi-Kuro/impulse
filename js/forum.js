@@ -5434,12 +5434,22 @@ function openForumScreen() {
   const landing = document.getElementById('landingScreen');
   const forum   = document.getElementById('forumScreen');
   if (!landing || !forum) return;
+  if (screenTurn('forum', openForumScreen)) return;   // js/screen-turns.js
+  // Not on the main screen (a tapped notification, the round button over the
+  // Manual or Settings): over the screen that is showing when the forum can
+  // return to it, otherwise through the main menu. Fading out a hidden main
+  // screen instead left the one showing in place, under the forum.
+  if (landing.classList.contains('hidden') && !forum.classList.contains('visible')) {
+    const over = FORUM_FAB_HOSTS.some((h) => { const el = document.getElementById(h.id); return el && h.isVisible(el); });
+    if (over) openForumFromFab();
+    else if (typeof openForumFromAnywhere === 'function') openForumFromAnywhere();
+    return;
+  }
 
   stopForumPolling();
   if (typeof setFieldLinesVisible === 'function') setFieldLinesVisible(false);
 
-  landing.classList.add('fading-out');
-  setTimeout(() => {
+  leaveMenu(landing, () => {   // js/screen-turns.js
     landing.classList.add('hidden');
     landing.classList.remove('fading-out');
     forum.classList.add('visible');
@@ -5465,7 +5475,7 @@ function openForumScreen() {
     loadForumInitial();
     markForumAsRead();
     startForumLivePolling();
-  }, 280);
+  });
 }
 
 // ── Floating button: open the forum from any screen ──────────────────────────
@@ -5545,6 +5555,7 @@ function toggleForumFab() {
 function openForumFromFab() {
   const forum = document.getElementById('forumScreen');
   if (!forum) return;
+  if (screenTurn('forum', openForumFromFab)) return;   // js/screen-turns.js
 
   const host = FORUM_FAB_HOSTS.find((h) => {
     const el = document.getElementById(h.id);
@@ -5581,6 +5592,20 @@ function openForumFromFab() {
   }, 280);
 }
 
+// Going home (exitAppOrChoiceToLanding in js/quiz-engine.js) while the forum
+// sits hidden under the Manual or Settings opened from it: dropped too. It
+// used to stay marked as open, which kept its live updates running and the
+// unread badge still.
+function abandonForumScreen() {
+  if (!forumScreenOpen) return;
+  stopForumLivePolling();
+  exitForumSearch({ silent: true });
+  forumScreenOpen = false;
+  forumFabHostId = null;
+  document.getElementById('forumScreen')?.classList.remove('visible', 'fading-out');
+  if (forumProblemOnlyMode) setForumProblemOnlyMode(false);
+}
+
 // `forceLanding` is true only when goToMainMenu() (quiz-engine.js) closes the
 // forum via the site logo/main-menu action — that's a distinct, more
 // explicit "take me all the way home" than the forum's own ✕ button,
@@ -5588,7 +5613,7 @@ function openForumFromFab() {
 function closeForumScreen(forceLanding) {
   const landing = document.getElementById('landingScreen');
   const forum   = document.getElementById('forumScreen');
-  if (!landing || !forum) return;
+  if (!landing || !forum || forum.classList.contains('fading-out')) return;
 
   stopForumLivePolling();
   exitForumSearch({ silent: true });

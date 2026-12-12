@@ -54,6 +54,7 @@ const SITE_POLL = {
   solutions:   [1800, 60, 86400],    // how long one solutions index fetch is reused (js/solutions.js)
   update:      [900, 60, 1800],      // site-version.json check (js/quiz-engine.js)
   db_status:   [300, 60, 3600],      // database recheck while it is paused or down (js/db-status.js)
+  idle:        [600, 60, 86400],     // without any input for this long, polling stops until the next one (js/site-config.js)
 };
 const SITE_OFF_NAMES = ['realtime', 'forum_posting'];
 const SITE_CONFIG_KEY = STORAGE_PREFIX + '-site-config';
@@ -105,8 +106,34 @@ const _sitePollTimers = new Set();
 function _armSitePoll(t) {
   clearInterval(t.id);
   t.ms = sitePollMs(t.name);
-  t.id = setInterval(t.fn, t.ms);
+  t.id = setInterval(() => { if (!_sitePollRests(t)) t.fn(); }, t.ms);
 }
+
+// ── A window left alone stops polling ──
+// With no input for "poll.idle" (10 min) the polls above skip their ticks, so
+// a window open all day asks the database nothing by itself. Realtime stays
+// connected and what it brings still shows. The first move, key or tap after
+// that runs every poll that is due and dispatches 'site-awake', for the work
+// that isn't a site poll (js/solutions.js, js/offline-account.js,
+// js/offline-mode.js). "update" goes on: site-version.json is a plain file
+// of the site, not the database, and it is how a forced update reaches a
+// window nobody touches.
+let _siteLastInput = Date.now();
+function siteIdle() { return Date.now() - _siteLastInput >= sitePollMs('idle'); }
+function _sitePollRests(t) { return t.name !== 'update' && siteIdle(); }
+// byInput: false on coming back to the tab, where each poll's own
+// visibilitychange listener already catches up.
+function _siteInput(byInput) {
+  const wasIdle = siteIdle();
+  _siteLastInput = Date.now();
+  if (!wasIdle) return;
+  if (byInput) [..._sitePollTimers].forEach((t) => { if (t.name !== 'update') t.fn(); });
+  document.dispatchEvent(new CustomEvent('site-awake'));
+}
+['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach((type) => {
+  window.addEventListener(type, () => _siteInput(true), { passive: true, capture: true });
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) _siteInput(false); });
 function startSitePoll(name, fn) {
   const t = { name, fn, ms: 0, id: null };
   _sitePollTimers.add(t);

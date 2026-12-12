@@ -116,12 +116,12 @@
   const homeOn = () => !landing.classList.contains('hidden') && landing.dataset.view === 'home';
 
   // Measured on screen, while sizes are set in CSS px: .home-view is zoomed
-  // on wider screens (css/redesign.css), so divide by the zoom. The seconds
-  // count at their widest seen, so a fold while resting (js/home.js) never
-  // makes room the seconds need back.
+  // on wider screens (css/redesign.css), so divide by the zoom. The time
+  // and the seconds count at their widest seen: a digit's width differs, and a
+  // fold while resting (js/home.js) never makes room the seconds need back.
   const MAX = 260, MIN = 64;
   let fits = false;
-  let secWidest = 0;
+  let secWidest = 0, timeWidest = 0;
   function fit() {
     if (!homeOn()) return fits;
     const time = view.querySelector('#homeTime');
@@ -134,6 +134,7 @@
     const phone = innerWidth < 600;
     const GAP = phone ? 16 : 32, UP = phone ? 8 : 28;
     const t = time.getBoundingClientRect();
+    timeWidest = Math.max(timeWidest, t.width);
     let secW = 0;
     if (sec && !document.documentElement.classList.contains('settings-hide-clock-seconds')) {
       const r = sec.getBoundingClientRect();
@@ -143,7 +144,7 @@
     const gs = getComputedStyle(greet);
     const lineH = (parseFloat(gs.lineHeight) || parseFloat(gs.fontSize) * 1.2) * z;
     const height = greet.getBoundingClientRect().top + lineH - v.top + UP * z;
-    const size = Math.min(MAX * z, v.right - (t.right + secW) - GAP * z, height);
+    const size = Math.min(MAX * z, v.right - (t.left + timeWidest + secW) - GAP * z, height);
     if (size < MIN * z) return (fits = false);
     box.style.top = -UP + 'px';
     box.style.width = size / z + 'px';
@@ -212,8 +213,20 @@
     if (now !== settingsWere) { settingsWere = now; update(); }
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   let resizeFrame = 0;
-  window.addEventListener('resize', () => { cancelAnimationFrame(resizeFrame); resizeFrame = requestAnimationFrame(update); });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
+  const anew = () => { secWidest = timeWidest = 0; update(); };
+  window.addEventListener('resize', () => { cancelAnimationFrame(resizeFrame); resizeFrame = requestAnimationFrame(anew); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(anew);
+  // The clock got wider (20:33 to 20:34): the drawing gives way.
+  if (window.ResizeObserver) {
+    const clock = new ResizeObserver(() => {
+      if (!homeOn()) return;
+      const time = view.querySelector('#homeTime'), sec = view.querySelector('#homeSec');
+      const ml = sec ? (parseFloat(getComputedStyle(sec).marginLeft) || 0) * (view.currentCSSZoom || 1) : 0;
+      if (time.getBoundingClientRect().width > timeWidest + .5
+        || (sec && sec.getBoundingClientRect().width + ml > secWidest + .5)) update();
+    });
+    view.querySelectorAll('#homeTime, #homeSec').forEach((el) => clock.observe(el));
+  }
   update();
 
   // For checking a holiday's look on another day: holidayArt.preview('nauryz').

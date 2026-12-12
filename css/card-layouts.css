@@ -1,12 +1,11 @@
 /* css/card-layouts.css · The Inline and Tabs problem card layouts, set by
    js/card-layout.js. Only cards it has placed carry these classes, so review
-   cards keep the plain row. Legacy has no rules beyond the three below.
+   cards keep the plain row.
 
    .card-answer-line  both layouts, in Random and in Solve Them All
    .card-self-check   ...in Solve Them All, where a card has its own Check */
 
-/* Holds the result. In Legacy it isn't a box at all, so the feedback line
-   stays a plain block under the field. */
+/* Holds the result. No box until the card is placed (the rules below). */
 .card-result { display: contents; }
 .card-fold, .see-eye { display: none; }
 
@@ -111,7 +110,6 @@
 }
 
 /* The eye: slides in after a wrong answer, opens with the answer */
-.card-self-check .see-label { display: none; }
 .card-self-check .btn-see-answer {
   flex: 0 0 2.4rem; margin-left: .4rem; padding: 0;
   display: flex; align-items: center; justify-content: center;

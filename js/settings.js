@@ -145,7 +145,7 @@ const SETTINGS_DEFAULTS = {
     // 'note' | 'hint' | 'button' | 'off': what a wrong answer matching a
     // common mistake does (js/common-mistakes.js).
     commonMistakes: 'note',
-    // 'inline' | 'tabs' | 'legacy': where a card's controls sit (js/card-layout.js).
+    // 'inline' | 'tabs': where a card's controls sit (js/card-layout.js).
     cardLayout: 'inline',
     // The progress rail that stood beside Entire Set on wide screens; the
     // rail was removed in the redesign (2026-11-29). Kept so saved and
@@ -412,6 +412,7 @@ function openSettingsScreen(initialTab = 'display', focusRowKey = null) {
   const landing  = document.getElementById('landingScreen');
   const settings = document.getElementById('settingsScreen');
   if (!landing || !settings || settingsIsOpen) return;
+  if (screenTurn('settings', () => openSettingsScreen(initialTab, focusRowKey))) return;   // js/screen-turns.js
   settingsIsOpen = true;
   const requestedTab = ['display', 'notifications', 'study', 'offline'].includes(initialTab) ? initialTab : 'display';
   // #stickyScore is position:fixed and independent of whichever screen is
@@ -542,6 +543,19 @@ function closeSettingsScreen(forceLanding) {
   }, 280);
 }
 
+// Going home (exitAppOrChoiceToLanding in js/quiz-engine.js) while Settings
+// sits hidden under the Manual opened from it: the Manual closes straight to
+// the main menu, so Settings is dropped too. It used to stay marked as open,
+// and the Settings link then did nothing.
+function abandonSettingsScreen() {
+  if (!settingsIsOpen) return;
+  settingsIsOpen = false;
+  settingsHostId = null;
+  if (settingsAnimTimer) { clearTimeout(settingsAnimTimer); settingsAnimTimer = null; }
+  document.getElementById('settingsScreen')?.classList.remove('visible', 'fading-out');
+  document.documentElement.classList.remove('settings-screen-open');
+}
+
 // ── Reset all settings ── run from Settings > Sync & Storage's "Reset all
 // settings" row (CACHE_STORAGE_ROWS in js/offline-mode.js), which owns the
 // tap-twice confirmation.
@@ -559,10 +573,14 @@ function closeSettingsScreen(forceLanding) {
 // on this device" switch is the person's choice about syncing itself (a
 // reset used to turn sync back on, then push the defaults to every other
 // device), and offline.until is this device's offline-download state, not
-// a preference. With sync on, the reset still reaches the other devices:
-// on the reload every reset value reads as a change made now
-// (settingsSyncNoteLocalChanges in js/settings-sync.js), which beats the
-// older copies on the server.
+// a preference. The colour theme is reset too: it is on the Display tab,
+// though kept outside this store (js/themes.js).
+//
+// The reset is stamped as changes made now (settingsSyncNoteLocalChanges in
+// js/settings-sync.js) before the reload, so it beats the account's older
+// copies and reaches the other devices. Left to the reload, the difference
+// would count as one nobody made (time 1), and the first sync would put
+// every old value back.
 function doResetAllSettings() {
   const keep = loadSettings().offline;
   settingsCache = null;
@@ -572,6 +590,11 @@ function doResetAllSettings() {
   } catch (e) {
     localStorage.removeItem(SETTINGS_STORAGE_KEY);
   }
+  try {
+    localStorage.setItem(THEME_KEY, DEFAULT_COLOR_THEME);
+    localStorage.setItem('flux_rd_theme', DEFAULT_COLOR_THEME); // the <head> script's copy
+  } catch (e) { /* storage blocked: nothing was saved either */ }
+  if (typeof settingsSyncNoteLocalChanges === 'function') settingsSyncNoteLocalChanges();
   location.reload(true);
 }
 
@@ -1852,9 +1875,9 @@ function renderSettingsStudyTab() {
     <div class="settings-row" data-row-key="cardLayout">
       <div class="settings-row-label">
         <div class="settings-row-title">Layout under each problem</div>
-        <div class="settings-row-desc">Inline joins Check to your answer, with chat, Common mistakes and Solution in a row below. Tabs turns that row into three tabs across the card. Legacy keeps every button in one row.</div>
+        <div class="settings-row-desc">Inline joins Check to your answer, with chat, Common mistakes and Solution in a row below. Tabs turns that row into three tabs across the card.</div>
       </div>
-      <div class="settings-choice-group">${[['inline', 'Inline'], ['tabs', 'Tabs'], ['legacy', 'Legacy']].map(([value, label]) => `
+      <div class="settings-choice-group">${[['inline', 'Inline'], ['tabs', 'Tabs']].map(([value, label]) => `
         <button type="button" class="settings-choice-btn${getCardLayout() === value ? ' active' : ''}" data-card-layout="${value}"
                 onclick="setCardLayout('${value}');">${label}</button>`).join('')}
       </div>

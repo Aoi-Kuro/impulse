@@ -72,7 +72,7 @@ async function page(url: URL, key: string, id: string | null): Promise<Response>
       `<meta property="og:image:type" content="image/jpeg">`
     : "";
 
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="darkreader-lock">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="robots" content="noindex">

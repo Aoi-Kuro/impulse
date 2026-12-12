@@ -115,7 +115,7 @@ html.solution-screen-open #stickyScore.visible {
 .solution-figstage { position: relative; }
 #solutionFigure.zoomed {
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: contain var(--list-end, contain);
   touch-action: pan-x pan-y;          /* finger pans the zoomed figure */
   cursor: grab;
 }
@@ -320,7 +320,19 @@ html.solution-preview #solutionScreen.visible { animation: none; }
 #solutionScreen .solution-figwrap,
 #solutionScreen .solution-main,
 #solutionScreen .solution-pager,
+#solutionScreen .sol-fold-bar,
 #solutionScreen .solution-list { transition: opacity .18s ease; }
+#solutionScreen .sol-fold-bar { transition: opacity .18s ease, background .15s; }
+#solutionScreen .sol-title-row .solution-title { transition: opacity .15s ease; }
+#solutionScreen.sol-leaving :is(.solution-title, .solution-problem, .solution-versions, .solution-stale,
+  .solution-figwrap, .solution-main, .sol-fold-bar, .solution-pager, .solution-list) { opacity: 0; transition: opacity .14s ease; pointer-events: none; }
+/* The solution in the fold on the problem page (toggleProblemSolution): held
+   back until it is ready, then in as the fold opens, and out as it closes. */
+#solutionScreen .sol-fold-bar + .sol-fold-body { transition: opacity .28s ease; }
+#solutionScreen .sol-fold-bar:not([hidden]) + .sol-fold-body { opacity: 0; }
+#solutionScreen .sol-fold.open > .sol-fold-body { opacity: 1; }
+#solutionScreen.sol-fold-pending :is(.solution-versions, .solution-stale, .solution-figwrap, .solution-main) { opacity: 0; transition: none; }
+#solutionScreen.sol-problem-pending .sol-fold-bar,
 #solutionScreen.sol-problem-pending .solution-problem,
 #solutionScreen.sol-problem-pending .solution-versions,
 #solutionScreen.sol-body-pending .solution-stale,

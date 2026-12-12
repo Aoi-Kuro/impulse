@@ -361,7 +361,9 @@ html.lockdown .app-offer { display: none; }
 .rd-top-right #calcToggleBtn,
 .rd-top-right #lockdownExitBtn { margin: 0; }
 
-/* Phones: the links get their own row under the bar. */
+/* Phones and narrow windows: the links do not fit beside the name, so they
+   get their own row under the bar. The same width is in css/forum.css,
+   css/garland.css and js/garland.js. */
 .rd-nav-phone { display: none; }
 @media (max-width: 599px) {
   .site-logo-img { width: 20px; }
@@ -369,9 +371,11 @@ html.lockdown .app-offer { display: none; }
   .site-logo-course { margin-left: 13px; padding-left: 10px; font-size: 12px; }
   #editorQuickLink.editor-quick-word { margin-left: 3px; padding-left: 10px; }
   .theme-toggle-wrap.rd-top-right { gap: 12px; }
-  .rd-nav-wide { display: none; }
   .rd-login-btn { padding: 9px 16px; }
   .rd-account-btn { width: 44px; height: 44px; }
+}
+@media (max-width: 799px) {
+  .rd-nav-wide { display: none; }
   .rd-nav-phone {
     display: flex;
     gap: 28px;
@@ -380,7 +384,7 @@ html.lockdown .app-offer { display: none; }
     top: calc(var(--top-bar-h) + env(safe-area-inset-top, 0px));
     left: 0;
     right: 0;
-    padding: 0 calc(20px + env(safe-area-inset-right, 0px)) 0 calc(20px + env(safe-area-inset-left, 0px));
+    padding: 0 calc(var(--rd-gutter) + env(safe-area-inset-right, 0px)) 0 calc(var(--rd-gutter) + env(safe-area-inset-left, 0px));
     border-bottom: 1px solid var(--rd-line);
     z-index: 5;
   }
@@ -405,7 +409,7 @@ html.lockdown .app-offer { display: none; }
 html.lockdown .rd-nav,
 html.lockdown .rd-login-btn,
 html.lockdown .rd-account-btn { display: none !important; }
-@media (max-width: 599px) {
+@media (max-width: 799px) {
   html.lockdown body { padding-top: calc(var(--top-bar-h) + env(safe-area-inset-top, 0px)); }
 }
 
@@ -475,6 +479,7 @@ html.settings-reduce-motion .home-clock .cd { transition: none; }
 /* Settings > Display > Misc > "Hide seconds on the clock" */
 html.settings-hide-clock-seconds .home-sec { display: none; }
 .home-greeting {
+  overflow-wrap: anywhere;   /* a long nickname in the line */
   margin: 18px 0 0;
   font-family: var(--font-display);
   font-size: 40px;
@@ -880,6 +885,10 @@ html.lockdown #landingScreen .stats-launch-btn.lockdown-only { display: inline-f
   .home-link-chevron { position: absolute; top: 32px; right: 26px; }
   .home-link-text { flex: 0 0 auto; }
   .home-footer { padding-bottom: 28px; }
+}
+/* The row of links under the bar takes 45px. */
+@media (max-width: 799px) {
+  #landingScreen > .landing-box.rd-page { min-height: calc(100vh - var(--top-bar-h) - 45px - 4rem); }
 }
 
 /* ── Phone ── */
@@ -2010,9 +2019,11 @@ body.light {
 #reviewScreen #reviewProblems .answer-row,
 #reviewScreen #reviewProblems .card-result { display: none !important; }
 .rd-rv-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+/* One width for every answer; a long one widens its box until the row is
+   full, then goes on to more lines. */
 .rd-rv-answer {
-  height: 40px;
-  padding: 0 14px;
+  min-height: 40px;
+  padding: 7px 14px;
   box-sizing: border-box;
   border-radius: 10px;
   border: 1.5px solid var(--rd-dash);
@@ -2020,13 +2031,18 @@ body.light {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  min-width: 180px;
+  flex: 0 1 auto;
 }
+.rd-rv-line > :not(.rd-rv-answer) { flex: none; }
+@media (min-width: 521px) { .rd-rv-line { flex-wrap: nowrap; } }
+/* A phone: the points stay beside the box, the correct answer goes below. */
+@media (max-width: 520px) { .rd-rv-answer { max-width: calc(100% - 64px); } }
 .rd-rv-answer.rd-r-c { border-color: var(--rd-good); }
 .rd-rv-answer.rd-r-p { border-color: var(--rd-part); }
 .rd-rv-answer.rd-r-w { border-color: var(--rd-bad); }
-.rd-rv-label { font-size: 11px; color: var(--muted); }
-.rd-rv-typed { font-family: var(--font-math); font-size: 16px; color: var(--text); }
-.rd-rv-blank { font-family: var(--sans); font-size: 13px; color: var(--muted); }
+.rd-rv-typed { min-width: 0; overflow-wrap: anywhere; font-family: var(--font-math); font-size: 16px; line-height: 1.4; color: var(--text); }
+.rd-rv-blank { color: var(--muted); }
 .rd-rv-pts {
   height: 24px;
   padding: 0 10px;
@@ -2067,8 +2083,10 @@ body.light {
 #reviewScreen #reviewProblems .rd-rv-note.rd-r-w { background: var(--rd-bad-bg); }
 
 /* Tools under a checked card (and every Entire set card): Discuss |
-   Common mistakes | Solution. */
-:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row {
+   Common mistakes | Solution. Before Check answers the row is .rq-locked and
+   holds only a disabled Solution, in the same place. */
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row,
+#appPage #quizContainer .card-check-row.rq-locked {
   margin-top: 14px;
   padding: 12px 0 0;
   border-top: 1px solid var(--rd-line);
@@ -2078,7 +2096,8 @@ body.light {
   flex-wrap: wrap;
   gap: 6px;
 }
-:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row > button {
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row > button,
+#appPage #quizContainer .card-check-row.rq-locked > .solution-btn {
   height: 32px;
   margin: 0;
   padding: 0 12px;
@@ -2100,7 +2119,8 @@ body.light {
 :is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row .mistake-btn-long { display: inline; }
 :is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row .mistake-btn { text-transform: none; }
 :is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row .mistake-btn-icon { display: inline-flex; }
-:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row > .solution-btn {
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row > .solution-btn,
+#appPage #quizContainer .card-check-row.rq-locked > .solution-btn {
   margin-left: auto;
   padding: 0 16px;
   background: var(--text);
@@ -2388,7 +2408,52 @@ body.light { --rd-input: #ffffff; --rd-float: #ffffff; --rd-flag: #c73a4a; --rd-
   #appPage .rd-entire-back { position: absolute; right: calc(100% + 14px); top: 18px; margin: 0; }
 }
 
-#solveAllMode > #solveAllContainer { margin: 16px auto 0; gap: 12px; padding-bottom: 24px; }
+#solveAllMode > #solveAllContainer { margin: 12px auto 0; gap: 12px; padding-bottom: 24px; }
+
+/* All problems, above the first card (syncSolveAllOverview, js/quiz-engine.js):
+   the Stats card's grid on this column's own card. It comes in with the cards. */
+.sa-overview {
+  box-sizing: border-box;
+  max-width: 760px;
+  margin: 16px auto 0;
+  padding: 16px 18px 18px;
+  border-radius: 12px;
+  background: var(--surface);
+  font-family: var(--sans);
+  transition: opacity 0.25s ease;
+}
+.sa-overview:has(+ #solveAllContainer[style*="opacity: 0"]) { opacity: 0; transition: none; }
+:is(.sa-overview, .sa-pop) h2 { margin: 0; font-family: var(--sans); font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+:is(.sa-overview, .sa-pop) .problems-overview-legend { margin: 10px 0 12px; padding: 0; gap: 6px 14px; font-family: var(--sans); font-size: 12px; }
+:is(.sa-overview, .sa-pop) .po-legend-item { gap: 6px; }
+:is(.sa-overview, .sa-pop) .po-legend-swatch { border: none; border-radius: 5px; }
+.sa-overview-grid { display: grid; grid-template-columns: repeat(25, minmax(0, 1fr)); gap: 4px; }
+.sa-overview-grid .score-box {
+  aspect-ratio: 1;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.3s ease, color 0.3s ease, filter 0.15s;
+}
+@media (hover: hover) { .sa-overview-grid .score-box:hover { filter: brightness(1.15); } }
+:is(.sa-overview, .sa-pop) .score-box-correct { background: var(--rd-good); color: var(--rd-on-mark); }
+:is(.sa-overview, .sa-pop) .score-box-partial { background: var(--rd-part); color: var(--rd-on-mark); }
+:is(.sa-overview, .sa-pop) .score-box-wrong { background: var(--rd-bad); color: var(--rd-on-mark); }
+:is(.sa-overview, .sa-pop) .score-box-unattempted { background: var(--rd-none); color: var(--muted); border: none; }
+@media (max-width: 599px) {
+  .sa-overview { padding: 14px; }
+  .sa-overview-grid { grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 3px; }
+  .sa-overview-grid .score-box { border-radius: 5px; font-size: 9px; }
+}
 
 /* Cards: the practice exam's card (number, P-label, topic, flag), and on the
    field's line Check (blue), then the result in its place: ✓ on green,
@@ -2581,14 +2646,104 @@ html.settings-reduce-motion #stickyScore.rd-reveal { animation: none; }
   white-space: nowrap;
   gap: 7px;
 }
-#stickyScore .sticky-flag-filter-btn[hidden] { display: none; }
 #stickyScore .sticky-flag-filter-btn:hover { background: color-mix(in srgb, var(--rd-chip) 85%, var(--text)); color: var(--text); }
 #stickyScore .sticky-flag-filter-btn span { margin: 0; }
 #stickyScore .sticky-flag-filter-btn svg { width: 15px; height: 15px; }
 #stickyScore .sticky-flag-filter-btn .problem-flag-cloth { fill: currentColor; }
 #stickyScore .sticky-flag-filter-btn[aria-pressed="true"] { background: var(--rd-flag-bg); color: var(--rd-flag); }
+#stickyScore .sticky-flag-filter-btn svg { flex-shrink: 0; }
+#stickyScore .sticky-flag-filter-btn:focus-visible { outline-offset: -2px; }
+#stickyGridBtn rect, #stickyGridBtn path { fill: none; }
 .rd-flag-showing { display: none; }
 #stickyScore .sticky-flag-filter-btn[aria-pressed="true"] .rd-flag-showing { display: inline; }
+
+/* The line under the counts: nothing, Flagged, All problems, or both, then
+   half each with only the icons and the number. What comes and goes opens
+   and folds; a button that isn't there is out of reach too (visibility). */
+.rd-prog-tools {
+  --tool: 0.26s ease;
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: -10px;           /* the box's own gap, until there is something */
+  transition: grid-template-rows var(--tool), margin-top var(--tool);
+}
+.rd-prog-tools.has-flag, .rd-prog-tools.has-grid { grid-template-rows: 1fr; margin-top: 0; }
+.rd-prog-tools-row { min-width: 0; min-height: 0; overflow: hidden; display: flex; }
+#stickyScore .rd-prog-tools .sticky-flag-filter-btn {
+  flex: 0 1 0;
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition: flex-grow var(--tool), max-width var(--tool), margin var(--tool), padding var(--tool), opacity var(--tool),
+    visibility 0s linear 0.26s, background 0.15s, color 0.15s;
+}
+#stickyScore .has-flag #stickyFlagFilterBtn,
+#stickyScore .has-grid #stickyGridBtn {
+  flex-grow: 1;
+  padding: 0 12px;
+  opacity: 1;
+  visibility: visible;
+  transition: flex-grow var(--tool), max-width var(--tool), margin var(--tool), padding var(--tool), opacity var(--tool),
+    visibility 0s, background 0.15s, color 0.15s;
+}
+#stickyScore .has-flag.has-grid #stickyGridBtn { margin-left: 6px; }
+/* The words fold away when the line is shared. */
+#stickyScore :is(.rd-flag-word, .rd-grid-label, .rd-flag-showing) {
+  display: inline-block;
+  max-width: 7rem;
+  overflow: hidden;
+  white-space: pre;
+  vertical-align: bottom;
+  transition: max-width var(--tool), opacity var(--tool), margin var(--tool);
+}
+#stickyScore .rd-flag-label { display: inline-flex; }
+#stickyScore .sticky-flag-filter-btn[aria-pressed="false"] .rd-flag-showing,
+#stickyScore .has-grid :is(.rd-flag-word, .rd-flag-showing),
+#stickyScore .has-flag .rd-grid-label { max-width: 0; opacity: 0; }
+#stickyScore .has-flag .rd-grid-label { margin-left: -7px; }   /* and the gap before it */
+html.settings-reduce-motion .rd-prog-tools { --tool: 0s; }
+@media (prefers-reduced-motion: reduce) { .rd-prog-tools { --tool: 0s; } }
+
+/* All problems in a window. */
+#saGridModal { background: rgba(0, 0, 0, 0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#saGridModal .modal-box {
+  box-sizing: border-box;
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 20px 22px 22px;
+  overflow-y: auto;
+  border: none;
+  border-radius: 20px;
+  background: var(--surface-2);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+  font-family: var(--sans);
+  transform: scale(0.86);
+  transition: transform 0.24s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+#saGridModal.open .modal-box { transform: none; }
+.sa-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sa-pop-close {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--rd-chip);
+  color: var(--text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sa-pop-close:hover { background: color-mix(in srgb, var(--rd-chip) 85%, var(--text)); }
+.sa-pop-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sa-pop-close svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+@media (max-width: 599px) { #saGridModal .modal-box { padding: 16px; } }
+html.settings-reduce-motion #saGridModal .modal-box { transform: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { #saGridModal .modal-box { transform: none; transition: none; } }
 
 @media (max-width: 599px) {
   #solveAllMode > .rd-entire-head { display: block; padding-top: 8px; }
@@ -2629,7 +2784,7 @@ html.settings-reduce-motion #stickyScore.rd-reveal { animation: none; }
   }
   #stickyScore.visible { flex-direction: row; align-items: center; gap: 14px; min-height: 58px; }
   .rd-prog-top { flex-direction: row-reverse; justify-content: flex-end; }
-  .rd-prog-num { font-size: 22px; font-weight: 400; letter-spacing: -0.01em; }
+  .rd-prog-num { font-size: 22px; font-weight: 400; letter-spacing: -0.01em; white-space: nowrap; }
   .rd-prog-den { font-size: 14px; }
   #stickyScore .sfp-live-dot:not(.sfp-live-dot-syncing):not(.sfp-live-dot-error):not(.sfp-live-dot-hidden) { box-shadow: none; }
   .rd-prog-label,
@@ -2637,13 +2792,31 @@ html.settings-reduce-motion #stickyScore.rd-reveal { animation: none; }
   .rd-prog-counts { flex: 1; justify-content: flex-start; gap: 10px; }
   .rd-prog-count { gap: 4px; }
   .rd-prog-dot { width: 7px; height: 7px; }
-  #stickyScore .sticky-flag-filter-btn { width: auto; height: 40px; padding: 0 14px; font-weight: 600; }
+  /* At the end of the bar, always icons only. */
+  .rd-prog-tools, .rd-prog-tools.has-flag, .rd-prog-tools.has-grid { display: block; margin: 0; }
+  #stickyScore .rd-prog-tools .sticky-flag-filter-btn { flex: none; max-width: 0; height: 40px; font-weight: 600; }
+  #stickyScore .has-flag #stickyFlagFilterBtn,
+  #stickyScore .has-grid #stickyGridBtn { max-width: 90px; padding: 0 14px; }
   #stickyScore .sticky-flag-filter-btn .rd-flag-showing,
   #stickyScore .sticky-flag-filter-btn[aria-pressed="true"] .rd-flag-showing,
-  #stickyScore .sticky-flag-filter-btn .rd-flag-word { display: none; }
+  #stickyScore .sticky-flag-filter-btn .rd-flag-word,
+  #stickyScore .rd-grid-label { display: none; }
   /* The floating Discuss button stands above the progress bar. */
   body:has(#stickyScore.visible) .forum-fab-wrap { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* A usual phone: three-digit counts and both buttons still fit the bar. */
+@media (max-width: 419px) {
+  #stickyScore { padding: 8px 7px 8px 12px; }
+  #stickyScore.visible { gap: 9px; }
+  .rd-prog-counts { gap: 7px; }
+  .rd-prog-num { font-size: 20px; }
+  .rd-prog-den { font-size: 12px; }
+  #stickyScore .has-flag #stickyFlagFilterBtn,
+  #stickyScore .has-grid #stickyGridBtn { padding: 0 10px; }
+}
+/* Narrower still: with both buttons, the total steps aside. */
+@media (max-width: 345px) { #stickyScore:has(.has-flag.has-grid) .rd-prog-den { display: none; } }
 
 /* Almost right: the number is right, so no eye for the answer. */
 #solveAllContainer .card-self-check.partial .btn-see-answer { display: none; }
@@ -2688,6 +2861,12 @@ html.settings-reduce-motion #stickyScore.rd-reveal { animation: none; }
 /* (#appPage and the doubled class outrank the Review tab's shared rules.) */
 #appPage :is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-check-row > button.forum-problem-btn { min-width: 32px; padding: 0 9px; justify-content: center; }
 #appPage :is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-check-row .forum-tab-label.forum-tab-label { display: none; }
+/* A phone: "Mistakes", so Solution stays on the same line. */
+@media (max-width: 520px) {
+  :is(#appPage #solveAllContainer, #appPage #quizContainer, #reviewScreen #reviewProblems) .card-check-row .mistake-btn .mistake-btn-long { display: none; }
+  :is(#appPage #solveAllContainer, #appPage #quizContainer, #reviewScreen #reviewProblems) .card-check-row .mistake-btn-text { display: inline-block; }
+  :is(#appPage #solveAllContainer, #appPage #quizContainer, #reviewScreen #reviewProblems) .card-check-row .mistake-btn-text::first-letter { text-transform: uppercase; }
+}
 
 /* Calmer (user 2026-11-29), for the practice exam's cards too: a line under
    the number and topic; Discuss, Common mistakes and Solution in muted grey
@@ -2711,7 +2890,7 @@ html.settings-reduce-motion #stickyScore.rd-reveal { animation: none; }
   background: transparent;
   color: var(--muted);
 }
-#appPage :is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-check-row > button.solution-btn.solution-btn:hover {
+#appPage :is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-check-row > button.solution-btn.solution-btn:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--text) 16%, transparent);
   background: var(--rd-chip);
   color: var(--text);
@@ -2860,6 +3039,50 @@ body.light { --rd-text2: #3a3a3c; }
   font-size: 13px;
 }
 #solutionScreen .solution-loading { font-size: 13px; }
+
+/* The problem page (openProblemPage, js/solutions.js): the chance line on
+   the problem's card, and the bar its solution is folded under. */
+.sol-problem-facts {
+  --am-n: color-mix(in oklab, var(--text) 10%, var(--surface));
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rd-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sol-problem-facts[hidden] { display: none; }
+.sol-problem-facts > span { display: inline-flex; align-items: center; gap: 6px; }
+.sol-problem-facts b { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.sol-fold, .sol-fold-body { display: flex; flex-direction: column; gap: 16px; }
+.sol-fold[hidden], .sol-fold-body[hidden] { display: none; }
+.sol-fold-bar {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 0.93rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+.sol-fold-bar[hidden] { display: none; }
+.sol-fold-bar:hover:not(:disabled) { background: color-mix(in srgb, var(--surface) 93%, var(--text)); }
+.sol-fold-bar:disabled { color: var(--muted); cursor: default; }
+.sol-fold-bar:disabled .sol-list-chev { display: none; }
+.sol-fold-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sol-fold-bar .sol-list-chev { width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sol-fold-bar[aria-expanded="true"] .sol-list-chev { transform: rotate(180deg); }
 
 /* Figure beside the text; one under the other below 1024px. */
 .sol-columns { display: flex; flex-direction: column; gap: 16px; }
@@ -3121,7 +3344,8 @@ body.light { --rd-text2: #3a3a3c; }
   #solutionScreen .solution-title { font-size: 22px; }
   /* One line with Share: Share is just its icon here. */
   .sol-share { width: 32px; padding: 0; justify-content: center; flex-shrink: 0; }
-  #solutionShareLabel { display: none; }
+  .sol-share > span { display: none; }
+  .sol-fold, .sol-fold-body { gap: 14px; }
   #solutionScreen .solution-problem { padding: 12px 14px; }
   #solutionScreen .solution-list { padding: 14px; }
   #solutionScreen .solution-list-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -3138,7 +3362,7 @@ body.light { --rd-text2: #3a3a3c; }
    is typeset, which fills the line when it is done ('colliding'), then the
    screen fades ('leaving'). */
 #solveAllLoadingScreen { top: calc(var(--top-bar-h) + env(safe-area-inset-top, 0px)); }
-@media (max-width: 599px) {
+@media (max-width: 799px) {
   html:not(.lockdown) #solveAllLoadingScreen { top: calc(var(--top-bar-h) + 45px + env(safe-area-inset-top, 0px)); }
 }
 .rd-load { margin-top: -8vh; display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -3511,6 +3735,7 @@ body.light { --rd-pop: #ffffff; --rd-none: #ececf0; --rd-on-mark: #ffffff; }
   border-radius: 14px;
   background: var(--rd-pop);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  transform-origin: top right;
 }
 #statsScreen .sfp-settings-item {
   height: 40px;
@@ -3823,12 +4048,13 @@ body.light #statsScreen .am-b2.am-missed::after { border-color: var(--text); }
 }
 
 /* Top bar on tablets: the running line has no room between the logo and
-   the links, and below 720px the course code makes way for them. */
+   the links, and for editors the course code makes way for the Editorial
+   link. */
 @media (max-width: 1023px) {
   .top-bar-tip { display: none !important; }
 }
-@media (min-width: 600px) and (max-width: 719px) {
-  .site-logo-course { display: none; }
+@media (min-width: 800px) and (max-width: 939px) {
+  body:has(#editorQuickLink) .site-logo-course { display: none; }
 }
 
 /* Your avatar: the whole identicon square inside the circle, not cut by
@@ -4692,3 +4918,7 @@ body.light .fig-attr-tip { box-shadow: 0 14px 44px rgba(0, 0, 0, 0.12); }
 .fig-attr:hover .fig-attr-tip,
 .fig-attr:focus-within .fig-attr-tip,
 .fig-attr.is-open .fig-attr-tip { transform: none; }
+
+/* On the way from one screen to another through the main menu, which is
+   only passed through (screensPassing, js/screen-turns.js). */
+html.screens-passing :is(#landingScreen, #landingScreen *) { visibility: hidden !important; }

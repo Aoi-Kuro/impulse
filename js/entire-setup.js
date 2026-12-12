@@ -26,12 +26,7 @@
     { id: 'adaptive', name: 'ML guidance', desc: 'The most useful problems for you first.' },
   ];
   const ML_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H4v16h3"></path><path d="M17 4h3v16h-3"></path><circle cx="9.5" cy="9.5" r="1.3"></circle><circle cx="14.5" cy="9.5" r="1.3"></circle><circle cx="9.5" cy="14.5" r="1.3"></circle><circle cx="14.5" cy="14.5" r="1.3"></circle></svg>';
-  const PICK_KEY = STORAGE_PREFIX + '-entire-order';
 
-  const store = {
-    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* not remembered */ } },
-  };
   function study(key, fallback) {
     if (typeof getSetting === 'function') {
       const v = getSetting('study', key);
@@ -47,11 +42,11 @@
   }
   function locked() { return study('lockSolveAllOrder', false) === true; }
 
-  // The order picked: the locked one while "Always use this order" is on,
-  // else the last one picked here.
+  // The order picked. The page opens on the locked one while "Always use this
+  // order" is on, else on In order every time; a pick holds until it is left.
   let order = 'ordered';
   function loadOrder() {
-    const saved = locked() ? study('solveAllLockedOrder', 'ordered') : store.get(PICK_KEY);
+    const saved = locked() ? study('solveAllLockedOrder', 'ordered') : 'ordered';
     order = ORDERS.some((o) => o.id === saved) ? saved : 'ordered';
   }
   function currentOrder() {
@@ -171,7 +166,6 @@
     } else if (what === 'order') {
       if (!orders().some((o) => o.id === value)) return;
       order = value;
-      store.set(PICK_KEY, value);
       if (locked() && typeof setSetting === 'function') setSetting('study', 'solveAllLockedOrder', value);
     }
     render();
@@ -186,8 +180,12 @@
   };
 
   // Called when the page opens (js/home.js) and when it comes back into view.
+  // The order starts over only on opening, not on a redraw while it is open
+  // (the page's own fade-out is one, after Start).
+  let open = false;
   window.renderEntireSetup = function () {
-    loadOrder();
+    if (!open || locked()) loadOrder();
+    open = true;
     render();
     runSample();
   };
@@ -203,7 +201,7 @@
   // the sample moving again.
   new MutationObserver(() => {
     if (landing.dataset.view === 'entire' && !landing.classList.contains('hidden')) window.renderEntireSetup();
-    else runSample();
+    else { open = false; runSample(); }
   }).observe(landing, { attributes: true, attributeFilter: ['class', 'data-view'] });
   document.addEventListener('visibilitychange', runSample);
   window.addEventListener('storage', (e) => {

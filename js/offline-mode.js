@@ -93,6 +93,7 @@ const OFFLINE_CORE_FILES = [
   'js/attempts-sync.js',
   'js/solve-all-sync.js',
   'js/adaptive.js',
+  'js/math-speech.js',
   'js/math-cache.js',
   'js/math-render.js',
   'js/figure.js',
@@ -100,6 +101,7 @@ const OFFLINE_CORE_FILES = [
   'js/solutions.js',
   'js/problem-flags.js',
   'js/handout.js',
+  'js/screen-turns.js',
   'js/cabinet-link.js',
   'js/top-nav.js',
   'js/home.js',
@@ -169,7 +171,10 @@ const OFFLINE_CORE_FILES = [
   'favicon/web-app-manifest-192x192.png',
   'favicon/web-app-manifest-512x512.png',
   'favicon/site.webmanifest',
-  'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@300;400;600&family=Bangers&family=STIX+Two+Text:ital,wght@0,400;1,400&family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&family=Quicksand:wght@400;500;700&family=Kanit:ital,wght@1,900&display=swap'
+  'vendor/fonts/fredoka-extra/FredokaExtra-400.woff',
+  'vendor/fonts/fredoka-extra/FredokaExtra-500.woff',
+  'vendor/fonts/fredoka-extra/FredokaExtra-600.woff',
+  'vendor/fonts/fredoka-extra/FredokaExtra-700.woff',
 ];
 
 // Same MathJax vendor list sw.js already precaches for offline.html — one
@@ -373,6 +378,56 @@ async function discoverSolutionFontUrls(rows) {
   return urls;
 }
 
+// ── Fonts ──
+// Every face a reader can switch to comes from Google Fonts: the page's own
+// links, each colour theme's and each one in Settings > Font. Their
+// stylesheets and the font files those name are stored in the same cache,
+// under their own addresses, and sw.js answers from there
+// (respondStoredFont). Only the alphabets the site shows are kept. Google
+// writes the stylesheet for the browser asking, which here is the browser
+// that will use it.
+const OFFLINE_FONT_SUBSETS = ['latin', 'latin-ext', 'cyrillic', 'cyrillic-ext', 'greek', 'math', 'symbols', 'symbols2'];
+const OFFLINE_FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+
+function offlineFontSheets() {
+  const sheets = new Set([...document.querySelectorAll('link[rel="stylesheet"][href^="https://fonts.googleapis.com/"]')].map((l) => l.href));
+  (window.RD_THEMES || []).forEach((t) => { if (t.fonts) sheets.add(new URL(window.rdThemeFontHref(t)).href); });
+  (window.UI_FONT_OPTIONS || []).forEach((f) => { if (f.family) sheets.add(new URL(window.uiFontHref(f)).href); });
+  return [...sheets];
+}
+
+// Resolves { ok, urls }: what is stored, and whether that is everything. A
+// font that can't be had never stops an offline copy: the page falls back
+// to another face, as before. A font file's address changes with its
+// content, so one already stored is kept.
+async function storeOfflineFonts(cache) {
+  const urls = [], files = new Set();
+  let ok = true;
+  await runWithConcurrency(offlineFontSheets(), 3, async (sheet) => {
+    try {
+      const res = await fetch(sheet);
+      if (!res.ok) { ok = false; return; }
+      const css = await res.clone().text();
+      await cache.put(sheet, res);
+      urls.push(sheet);
+      for (const m of css.matchAll(/(?:\/\*\s*([^*]*?)\s*\*\/\s*)?@font-face\s*\{[^}]*?url\(["']?([^)"']+)/g)) {
+        if (!m[1] || OFFLINE_FONT_SUBSETS.includes(m[1])) files.add(m[2]);
+      }
+    } catch (e) { ok = false; }
+  });
+  await runWithConcurrency([...files], 4, async (url) => {
+    try {
+      if (!(await cache.match(url, { ignoreVary: true }))) {
+        const res = await fetch(url);
+        if (!res.ok) { ok = false; return; }
+        await cache.put(url, res);
+      }
+      urls.push(url);
+    } catch (e) { ok = false; }
+  });
+  return { ok, urls };
+}
+
 // { files, optional }: `optional` holds the paths found only by
 // discoverIndexHtmlAssets(). One of those answering 404 is skipped instead
 // of failing the download, so a stray path in index.html can never keep
@@ -555,6 +610,8 @@ async function _runGoOffline() {
     offlineDownloadState.done++;
     _refreshOfflineTabIfOpen();
   });
+
+  if (offlineDownloadState.failed.length === 0) await storeOfflineFonts(cache);
 
   if (offlineDownloadState.failed.length === 0) {
     const until = Date.now() + 24 * 60 * 60 * 1000;
@@ -755,7 +812,7 @@ const CACHE_STORAGE_ROWS = [
     id: 'resetSettingsBtn',
     icon: '↺',
     title: 'Reset all settings',
-    desc: 'Puts every setting on every tab back to its default, then reloads. With settings sync on, your other synced devices are reset too.',
+    desc: 'Puts every setting on every tab back to its default, the theme included, then reloads. With settings sync on, your other synced devices are reset too.',
     ariaLabel: 'Reset all settings',
     handler: 'doResetAllSettings',
   },
@@ -884,7 +941,7 @@ function _renderSettingsOfflineSections() {
 // from it only when the network can't (respondApp). Once a full copy is in,
 // the app is told (offlineReady), and from then on it opens straight into
 // the site, connection or not. Browsers never run any of this.
-const APP_COPY_KEY = STORAGE_PREFIX + '-app-offline-copy';   // { version, at }
+const APP_COPY_KEY = STORAGE_PREFIX + '-app-offline-copy';   // { version, at, fonts: all of them are in }
 const APP_COPY_MAX_AGE = 24 * 60 * 60 * 1000;
 const APP_COPY_DELAY = 15 * 1000;                             // after the page has settled
 let _appCopyRunning = false;
@@ -900,6 +957,7 @@ function _appCopyTellApp() {
 async function refreshAppOfflineCopy() {
   if (!inDesktopApp() || _appCopyRunning || typeof caches === 'undefined') return;
   if (!navigator.onLine || isOfflineModeActive() || offlineDownloadState.status === 'downloading') return;
+  if (siteIdle()) return;   // left alone: the solutions come from the database ('site-awake' below)
   let rec = {};
   try { rec = JSON.parse(localStorage.getItem(APP_COPY_KEY) || '{}') || {}; } catch (e) { /* none yet */ }
   const version = typeof CURRENT_VERSION === 'string' ? CURRENT_VERSION : '';
@@ -907,6 +965,13 @@ async function refreshAppOfflineCopy() {
   if (have && rec.version === version && Date.now() - (rec.at || 0) < APP_COPY_MAX_AGE) {
     writeOfflineFlag('app', true);
     _appCopyTellApp();
+    if (rec.fonts) return;
+    // A copy from before fonts were kept, or some couldn't be had.
+    _appCopyRunning = true;
+    try {
+      const { ok } = await storeOfflineFonts(await caches.open(OFFLINE_MODE_CACHE_NAME));
+      if (ok) localStorage.setItem(APP_COPY_KEY, JSON.stringify({ ...rec, fonts: true }));
+    } catch (e) { /* next time */ } finally { _appCopyRunning = false; }
     return;
   }
 
@@ -942,12 +1007,14 @@ async function refreshAppOfflineCopy() {
         headers: { 'Content-Type': 'application/json' },
       })).catch(() => {});
     }
-    // Files of builds gone by.
-    const keep = new Set([...files, OFFLINE_SOLUTIONS_URL].map((f) => new URL(f, document.baseURI).href));
+    const fontFiles = await storeOfflineFonts(cache);
+    // Files of builds gone by (fonts only when all the current ones are in).
+    const keep = new Set([...files, ...fontFiles.urls, OFFLINE_SOLUTIONS_URL].map((f) => new URL(f, document.baseURI).href));
     for (const req of await cache.keys()) {
+      if (!fontFiles.ok && OFFLINE_FONT_HOSTS.includes(new URL(req.url).hostname)) continue;
       if (!keep.has(new URL(req.url).href.split('?')[0]) && !keep.has(req.url)) await cache.delete(req);
     }
-    localStorage.setItem(APP_COPY_KEY, JSON.stringify({ version, at: Date.now() }));
+    localStorage.setItem(APP_COPY_KEY, JSON.stringify({ version, at: Date.now(), fonts: fontFiles.ok }));
     writeOfflineFlag('app', true);
     _appCopyTellApp();
   } catch (e) {
@@ -961,4 +1028,5 @@ if (inDesktopApp()) {
   setTimeout(refreshAppOfflineCopy, APP_COPY_DELAY);
   window.addEventListener('online', () => setTimeout(refreshAppOfflineCopy, 3000));
   setInterval(refreshAppOfflineCopy, 6 * 60 * 60 * 1000);
+  document.addEventListener('site-awake', () => setTimeout(refreshAppOfflineCopy, 3000));
 }

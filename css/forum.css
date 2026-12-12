@@ -1787,7 +1787,7 @@ html:has(#forumScreen.visible) { overflow: hidden; }
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: contain var(--list-end, contain);
   display: flex;
   flex-direction: column-reverse;
 }
@@ -2197,8 +2197,11 @@ html:has(#forumScreen.visible) { overflow: hidden; }
 #forumScreen .forum-composer-status { margin: 0; font-family: var(--sans); font-size: 13px; color: var(--muted); }
 #forumScreen .forum-composer-status:empty { display: none; }
 
-@media (max-width: 599px) {
+/* The row of links under the top bar (.rd-nav-phone, css/redesign.css). */
+@media (max-width: 799px) {
   #forumScreen .forum-wrap { height: calc(100dvh - var(--top-bar-h) - 45px - env(safe-area-inset-top, 0px)); }
+}
+@media (max-width: 599px) {
   #forumScreen .forum-message-body,
   #forumScreen .forum-problem-context-body { font-size: 17px; }
   #forumScreen .forum-problem-context-body { max-height: 230px; }

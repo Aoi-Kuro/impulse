@@ -843,8 +843,8 @@ function adaptiveProblemMapHtml(quizNum) {
         const all = pr.firstShare != null ? pct(pr.firstShare) : '';
         const label = `P${num}, ${pr.topic}: ${ADAPTIVE_BINS[bin].label}, your chance ${pct(pr.chance)}`
           + (all ? `, students overall ${all}` : '') + `. ${statusWords[st]}`;
-        return `<span class="am-cell am-b${bin}${st === 'solved' || st === 'missed' ? ' am-' + st : ''}" role="img"`
-          + ` aria-label="${_adaptiveEsc(label)}" data-num="${num}" data-topic="${_adaptiveEsc(pr.topic)}" data-group="${ADAPTIVE_BINS[bin].label}"`
+        return `<span class="am-cell am-b${bin}${st === 'solved' || st === 'missed' ? ' am-' + st : ''}" role="button"`
+          + ` aria-label="${_adaptiveEsc(label)}" data-quiz="${quizNum}" data-pid="${_adaptiveEsc(pr.p.id)}" data-num="${num}" data-topic="${_adaptiveEsc(pr.topic)}" data-group="${ADAPTIVE_BINS[bin].label}"`
           + ` data-you="${pct(pr.chance)}" data-all="${all}" data-status="${statusWords[st]}"></span>`;
       }).join('');
       return `<div class="am-row"><div class="am-name">${_adaptiveEsc(topic)}</div><div class="am-cells">${cells}</div></div>`;
@@ -884,6 +884,21 @@ function adaptiveProblemMapHtml(quizNum) {
     </div>`;
 }
 
+// The same for one problem, as the line under it on its own page
+// (openProblemPage, js/solutions.js): "Likely | Your chance 62% | Students
+// overall 55%". '' when the model has nothing on it.
+function adaptiveProblemFactsHtml(quizNum, problemId) {
+  if (!adaptiveAvailable(quizNum)) return '';
+  const p = QUIZZES[quizNum - 1].problems.find(q => q.id === problemId);
+  const pr = p && _adaptivePredict(_adaptiveContext(quizNum), p);
+  if (!pr) return '';
+  const pct = x => Math.round(x * 100) + '%';
+  const bin = _adaptiveBin(pr.chance);
+  return `<span><i class="am-key am-b${bin}"></i>${ADAPTIVE_BINS[bin].label.replace(' for you', '')}</span>`
+    + `<span>Your chance <b>${pct(pr.chance)}</b></span>`
+    + (pr.firstShare != null ? `<span>Students overall <b>${pct(pr.firstShare)}</b></span>` : '');
+}
+
 // The chip on a card picked by Adaptive ML: its group on the chance map
 // (Hard ... Very likely), in the map's colours. Tapping it opens the reason
 // line under the header (adaptiveWhyHtml); a chip with no reason is a label.
@@ -911,8 +926,9 @@ document.addEventListener('click', (e) => {
 
 // The hover box of the chance map: problem and topic, its group, your chance
 // and that of students overall (share solving it the first time), and what
-// you did with it. Follows a mouse pointer; a tap shows it on touch screens
-// and the next tap elsewhere hides it.
+// you did with it. Follows a mouse pointer. A click or tap opens the problem
+// (openProblemPage, js/solutions.js), where touch screens, which have no
+// hover, read the chance under it.
 let _adaptiveMapTip = null;
 function _adaptiveMapTipShow(cell, x, y) {
   if (!_adaptiveMapTip) {
@@ -942,12 +958,10 @@ document.addEventListener('pointermove', (e) => {
   const cell = e.target.closest && e.target.closest('.am-cell');
   if (cell) _adaptiveMapTipShow(cell, e.clientX, e.clientY); else _adaptiveMapTipHide();
 }, { passive: true });
-document.addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'touch') return;
-  const cell = e.target.closest && e.target.closest('.am-cell');
-  if (cell) {
-    const r = cell.getBoundingClientRect();
-    _adaptiveMapTipShow(cell, r.right, r.bottom);
-  } else _adaptiveMapTipHide();
-}, { passive: true });
+document.addEventListener('click', (e) => {
+  const cell = e.target.closest && e.target.closest('.am-cell[data-pid]');
+  if (!cell || typeof openProblemPage !== 'function') return;
+  _adaptiveMapTipHide();
+  openProblemPage(+cell.dataset.quiz, cell.dataset.pid, true);
+});
 window.addEventListener('scroll', () => { _adaptiveMapTipHide(); }, { passive: true });

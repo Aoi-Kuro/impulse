@@ -222,7 +222,9 @@ function _finishPendingAccount(nickname, pin) {
 // fallback: each is a no-op without a pending account.
 document.addEventListener('db-status-changed', () => { if (!dbOffline()) syncPendingAccount(); });
 window.addEventListener('online', () => syncPendingAccount());
-setInterval(() => { if (!document.hidden && getPendingAccount()) syncPendingAccount(); }, PENDING_SYNC_RETRY_MS);
+const _retryPendingAccount = () => { if (!document.hidden && !siteIdle() && getPendingAccount()) syncPendingAccount(); };
+setInterval(_retryPendingAccount, PENDING_SYNC_RETRY_MS);
+document.addEventListener('site-awake', _retryPendingAccount);
 window.addEventListener('storage', (e) => { if (e.key === PENDING_ACCOUNT_KEY) _pendingAccountChanged(); });
 if (getPendingAccount()) setTimeout(syncPendingAccount, 0);
 

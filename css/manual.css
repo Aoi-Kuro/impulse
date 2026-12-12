@@ -981,6 +981,11 @@ body.light .manual-github-demo {
   margin: 0;
   padding: 18px var(--rd-gutter) calc(64px + env(safe-area-inset-bottom, 0px));
 }
+/* On a short window the gap above the footer gives way first, so a page that
+   can fit does. */
+@media (hover: hover) and (pointer: fine) {
+  #manualScreen .manual-wrap { padding-bottom: clamp(20px, calc(100dvh - 730px), 64px); }
+}
 #manualScreen .manual-header { display: none; }
 #manualScreen .man-title-row { position: relative; gap: 14px; margin-bottom: 20px; align-items: center; }
 #manualScreen .man-title-row .rd-back { width: 34px; height: 34px; }
@@ -1022,12 +1027,10 @@ body.light .manual-github-demo {
   flex: 0 0 250px;
   position: sticky;
   top: calc(var(--top-bar-h) + 18px);
-  /* --man-side-max: set by js/manual.js to the space really left below the
-     list's top (it starts under the title until the page scrolls), so its
-     end is always on screen. Its scroll never passes on to the page. */
-  max-height: var(--man-side-max, calc(100vh - var(--top-bar-h) - 36px));
+  /* Its scroll never passes on to the page. */
+  max-height: calc(100vh - var(--top-bar-h) - 36px);
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: contain var(--list-end, contain);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1254,6 +1257,35 @@ body.light .manual-github-demo {
 @media (max-width: 1279px) {
   .man-toc { display: none; }
   .man-chips:not(:empty) { display: flex; }
+}
+
+/* Wide: the title, the chapters and "On this page" stay exactly where they
+   are while the page scrolls beside them. Each sticks at the very spot it
+   starts from (--man-pin), and the negative bottom margin lets them run past
+   the end of the body, so the footer slides by instead of pushing them up.
+   The site only: the editor's manual scrolls inside its own layer. */
+@media (min-width: 1024px) {
+  body > #manualScreen {
+    --man-head-h: 34px;                       /* the title row: its back button */
+    --man-pin: calc(var(--top-bar-h) + 18px + var(--man-head-h) + 20px);
+  }
+  body > #manualScreen .man-title-row {
+    position: sticky;
+    top: calc(var(--top-bar-h) + 18px);
+    z-index: 1;
+    box-sizing: border-box;
+    width: 250px;                             /* over the chapters, not the page */
+    height: var(--man-head-h);
+  }
+  body > #manualScreen .man-side {
+    top: var(--man-pin);
+    max-height: calc(100vh - var(--man-pin) - 18px);
+    margin-bottom: -140px;
+  }
+  body > #manualScreen .man-toc { top: var(--man-pin); margin-bottom: -140px; }
+}
+@media (min-width: 1280px) {
+  body > #manualScreen { --man-head-h: 30px; }   /* the button hangs outside */
 }
 
 /* Phones and tablets: Contents and its sheet */

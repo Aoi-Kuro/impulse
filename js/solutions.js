@@ -389,6 +389,7 @@ function refreshSolutionButtons() {
 function refreshSolutionsUi() {
   refreshSolutionButtons();
   if (!isSolutionScreenOpen() || !solutionCurrent || solutionPreviewMode) return;
+  if (problemPage) syncProblemFold();
   renderSolutionPager(solutionCurrent.quizNum, solutionCurrent.problemId);
 }
 
@@ -408,8 +409,10 @@ function initSolutions() {
   // Coming back to a tab, and every few minutes while one stays in front,
   // pick up the newest copy: usually another tab's, read from localStorage
   // without a request; a fetch only once the 30 minutes are up.
-  const recheck = () => { if (!document.hidden) loadSolutionsIndex().then(refreshSolutionsUi); };
+  // Not in a window left alone (siteIdle, js/site-config.js), until it is used again.
+  const recheck = () => { if (!document.hidden && !siteIdle()) loadSolutionsIndex().then(refreshSolutionsUi); };
   document.addEventListener('visibilitychange', recheck);
+  document.addEventListener('site-awake', recheck);
   setInterval(recheck, SOLUTIONS_INDEX_CHECK_MS);
 }
 
@@ -746,6 +749,8 @@ function openSolutionBrowser(quizNum) {
   solutionCurrent = { quizNum, problemId: null, solutionId: null };
   solutionRows = null;
   setSolutionPreviewMode(false);
+  setProblemPage(false);
+  document.getElementById('solutionFold').hidden = true;
   screen.classList.remove('sol-problem-pending', 'sol-body-pending');
   resetSolutionFigTools();
   document.getElementById('solutionTitle').textContent = 'Solutions';
@@ -867,13 +872,34 @@ async function openSolution(quizNum, problemId, previewRow, solutionId) {
     stopGuestAtSolutionLimit(quizNum, problemId, solutionId);
     return;
   }
+  const page = startSolutionPage(quizNum, problemId, { preview: !!previewRow });
+  if (page) await loadSolutionPage(page, previewRow, solutionId);
+}
+
+// MathJax sizes formulas to the text around them, so the text's font has to
+// be in first: measured on the stand-in font, the first page opened had its
+// formulas about 15% too large. A font that won't load holds nothing up.
+function solutionFontReady(el) {
+  if (!document.fonts || !document.fonts.load) return Promise.resolve();
+  const cs = getComputedStyle(el);
+  return Promise.race([
+    document.fonts.load(`${cs.fontSize} ${cs.fontFamily}`).catch(() => {}),
+    new Promise((done) => setTimeout(done, 1500)),
+  ]);
+}
+
+// The page of one problem, its solution still to come: title, problem,
+// Previous/Next. asProblem: the problem page (below), its solution folded.
+// Returns what loadSolutionPage needs to go on, or null without the screen.
+function startSolutionPage(quizNum, problemId, { preview = false, asProblem = false } = {}) {
   const screen = solutionScreenEl();
-  if (!screen) return;
+  if (!screen) return null;
   const token = ++solutionOpenToken;
   const stale = () => token !== solutionOpenToken || !solutionOpen;
   solutionCurrent = { quizNum, problemId, solutionId: null };
   solutionRows = null;
-  setSolutionPreviewMode(!!previewRow);
+  setSolutionPreviewMode(preview);
+  setProblemPage(asProblem);
   // Invisible until built (see "Building without jumps" above).
   screen.classList.add('sol-problem-pending', 'sol-body-pending');
   const reveal = () => {
@@ -890,20 +916,21 @@ async function openSolution(quizNum, problemId, previewRow, solutionId) {
   // leaving the page. The accepted answer is deliberately NOT shown: in
   // Solve-them-all the solution is reachable before an attempt.
   const p = getQuizProblem(quizNum, problemId);
-  // "Solution | P23 Set #2", the set muted.
+  // "Solution | P23 Set #2" ("Problem | ..." on the problem page), the set muted.
   const title = document.getElementById('solutionTitle');
   const setName = document.createElement('span');
   setName.className = 'sol-title-set';
   setName.textContent = ` Set #${quizNum}`;
-  title.replaceChildren(`${solutionPreviewMode ? 'Solution preview' : 'Solution'} | ${label}`, setName);
-  if (!solutionPreviewMode) document.getElementById('solutionShareBtn').hidden = false;
+  title.replaceChildren(`${asProblem ? 'Problem' : preview ? 'Solution preview' : 'Solution'} | ${label}`, setName);
+  document.getElementById('solutionShareBtn').hidden = preview || asProblem;
   const probBox = document.getElementById('solutionProblem');
+  const fontReady = solutionFontReady(document.getElementById('solutionProblemText'));
   let probReady = Promise.resolve();  // its math typeset and pictures loaded
   if (p) {
     const pt = document.getElementById('solutionProblemText');
     pt.innerHTML = p.text;            // the site's own trusted problem text
     probBox.hidden = false;
-    probReady = Promise.all([renderMathIn(pt), solutionImagesSettled(pt)]);
+    probReady = Promise.all([fontReady.then(() => (stale() ? null : renderMathIn(pt))), solutionImagesSettled(pt)]);
   } else {
     probBox.hidden = true;
   }
@@ -914,19 +941,24 @@ async function openSolution(quizNum, problemId, previewRow, solutionId) {
 
   // Blank the rest while loading.
   blankSolutionContent();
-  const body = document.getElementById('solutionBody');
   document.getElementById('solutionTabs').hidden = true;
   document.getElementById('solutionList').hidden = true;   // picked from it, or a new solution
   renderSolutionPager(quizNum, problemId);
-  if (!previewRow && solutionListKeptOpen) showSolutionList(false);
-  const loading = document.getElementById('solutionLoading');
-  loading.hidden = false;
+  if (!preview && !asProblem && solutionListKeptOpen) showSolutionList(false);
+  document.getElementById('solutionLoading').hidden = asProblem;
 
   showSolutionScreen(screen);
+  return { quizNum, problemId, p, fontReady, probReady, stale, reveal };
+}
 
+// The solution of the page startSolutionPage began.
+async function loadSolutionPage({ quizNum, problemId, p, fontReady, probReady, stale, reveal }, previewRow, solutionId) {
+  const body = document.getElementById('solutionBody');
+  const loading = document.getElementById('solutionLoading');
   let rows;
   try {
-    rows = previewRow ? [previewRow] : await fetchSolutions(key);
+    rows = previewRow ? [previewRow] : await fetchSolutions(solutionKeyFor(quizNum, problemId));
+    await fontReady;
   } catch (e) {
     const failure = await dbFailureText('Could not load this solution. Check your connection and try again.');
     if (stale()) return;
@@ -970,6 +1002,174 @@ async function openSolution(quizNum, problemId, previewRow, solutionId) {
     await loadSolutionsIndex();
     if (!stale()) renderSolutionPager(quizNum, problemId);
   }
+}
+
+/* ── The problem page ─────────────────────────────────────────────────
+   A tap on a problem in Stats (the ML guidance map, All problems): the same
+   page with the problem alone ("Problem | P7 Set #4") and its solution
+   folded under a Solution bar, which loads it when first opened. Previous
+   and Next go through every problem of the set, each folded again; Forum
+   opens the problem's thread; the back button returns to the same place in
+   Stats. Reading problems never counts towards the guests' five solutions,
+   only opening the bar does. */
+let problemPage = false;       // this kind of page is the one showing
+let problemFacts = false;      // opened from the ML guidance map: with its chance line
+let problemLoad = null;        // startSolutionPage's result, until the solution is asked for
+let problemBuilt = false;      // the solution is in the fold, ready to show again
+let problemFoldOpen = false;   // the fold is open, or on its way there
+
+function setProblemPage(on) {
+  problemPage = on;
+  problemLoad = null;
+  problemBuilt = false;
+  problemFoldOpen = false;
+  stopProblemFold();
+  solutionScreenEl().classList.remove('sol-fold-pending');
+  document.getElementById('solutionFold').hidden = false;
+  document.getElementById('solutionFoldBar').hidden = !on;
+  document.getElementById('solutionFoldBody').hidden = on;
+  document.getElementById('problemForumBtn').hidden = !on;
+  document.getElementById('solutionListBtn').hidden = on;
+  document.getElementById('solutionProblemFacts').hidden = true;
+  if (on) syncProblemFold();
+}
+
+// The bar: open, folded, or "No solution yet" for a problem without one
+// (known only once the list of published ones is here; empty, it couldn't load).
+function syncProblemFold() {
+  const bar = document.getElementById('solutionFoldBar');
+  const open = problemFoldOpen;
+  document.getElementById('solutionFold').classList.toggle('open', open);
+  const none = !open && !!solutionsIndex && solutionsIndex.size > 0 && !hasPublishedSolution(solutionCurrent.quizNum, solutionCurrent.problemId);
+  bar.disabled = none;
+  bar.setAttribute('aria-expanded', String(open));
+  document.getElementById('solutionFoldLabel').textContent = none ? 'No solution yet' : 'Solution';
+}
+
+// facts: opened from the ML guidance map. Stats fades out first, like any
+// other change of screen (js/screen-turns.js).
+function openProblemPage(quizNum, problemId, facts) {
+  const stats = document.getElementById('statsScreen');
+  if (!solutionOpen && stats && stats.classList.contains('visible')) {
+    if (screenTurn('problem', () => openProblemPage(quizNum, problemId, facts))) return;
+    solutionFontReady(document.getElementById('solutionProblemText'));
+    stats.classList.add('fading-out');
+    setTimeout(() => showProblemPage(quizNum, problemId, facts), 280);
+    return;
+  }
+  showProblemPage(quizNum, problemId, facts);
+}
+
+function showProblemPage(quizNum, problemId, facts) {
+  const page = startSolutionPage(quizNum, problemId, { asProblem: true });
+  if (!page) return;
+  problemLoad = page;
+  problemFacts = !!facts;
+  const line = document.getElementById('solutionProblemFacts');
+  const html = problemFacts && typeof adaptiveProblemFactsHtml === 'function' ? adaptiveProblemFactsHtml(quizNum, problemId) : '';
+  line.innerHTML = html;
+  line.hidden = !html;
+  solutionSettled(page.probReady).then(page.reveal);
+}
+
+// The fold's height, eased from where it is now to what `change` makes it;
+// `done` runs at the end. Taken over in mid-move by the next one.
+// clip, not hidden: hidden would unpin the sticky figure while it moves.
+let problemFoldAnim = null;
+const solutionMotionOff = () => document.documentElement.classList.contains('settings-reduce-motion') ||
+  (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function easeProblemFold(change, to, done) {
+  const fold = document.getElementById('solutionFold');
+  const from = fold.getBoundingClientRect().height;
+  if (problemFoldAnim) { problemFoldAnim.onfinish = null; problemFoldAnim.cancel(); problemFoldAnim = null; }
+  fold.style.height = '';
+  change();
+  const end = to ? to() : fold.getBoundingClientRect().height;
+  const rest = () => {
+    problemFoldAnim = null;
+    fold.style.overflow = '';
+    if (done) done();
+  };
+  if (solutionMotionOff() || Math.abs(end - from) < 1) { rest(); return; }
+  fold.style.overflow = 'clip';
+  problemFoldAnim = fold.animate([{ height: from + 'px' }, { height: end + 'px' }], { duration: 320, easing: 'ease', fill: 'forwards' });
+  problemFoldAnim.onfinish = () => { const a = problemFoldAnim; rest(); a.cancel(); };
+}
+function stopProblemFold() {
+  if (problemFoldAnim) { problemFoldAnim.onfinish = null; problemFoldAnim.cancel(); problemFoldAnim = null; }
+  const fold = document.getElementById('solutionFold');
+  fold.style.overflow = '';
+  fold.style.height = '';
+}
+
+async function toggleProblemSolution() {
+  if (!problemPage || !solutionCurrent) return;
+  const { quizNum, problemId } = solutionCurrent;
+  const screen = solutionScreenEl();
+  const bar = document.getElementById('solutionFoldBar');
+  const body = document.getElementById('solutionFoldBody');
+  if (problemFoldOpen) {
+    stopSolutionAutoplay();
+    problemFoldOpen = false;
+    const built = problemBuilt;
+    // Folded while still loading: that load is dropped, and the next tap
+    // starts a new one.
+    if (!built) ++solutionOpenToken;
+    // The text stays, fading, while the fold closes over it.
+    easeProblemFold(syncProblemFold, () => bar.offsetHeight, () => {
+      body.hidden = true;
+      if (built) return;
+      releaseSolutionContent();
+      blankSolutionContent();
+      screen.classList.remove('sol-fold-pending');
+    });
+    return;
+  }
+  if (problemBuilt) {
+    problemFoldOpen = true;
+    easeProblemFold(() => { body.hidden = false; syncProblemFold(); });
+    return;
+  }
+  if (!guestMayOpenSolution(solutionKeyFor(quizNum, problemId))) {
+    stopGuestAtSolutionLimit(quizNum, problemId);
+    return;
+  }
+  const token = ++solutionOpenToken;
+  const stale = () => token !== solutionOpenToken || !solutionOpen;
+  stopProblemFold();                     // still closing over a dropped load
+  releaseSolutionContent();
+  blankSolutionContent();
+  const fold = document.getElementById('solutionFold');
+  const loading = document.getElementById('solutionLoading');
+  const closed = bar.offsetHeight;
+  problemFoldOpen = true;
+  // Built unseen in a fold still closed, so nothing below it moves until the
+  // solution is ready; a load that takes a while opens it for "Loading…".
+  fold.style.height = closed + 'px';
+  fold.style.overflow = 'clip';
+  loading.hidden = false;
+  body.hidden = false;
+  screen.classList.add('sol-fold-pending');
+  syncProblemFold();
+  const slow = setTimeout(() => {
+    if (stale()) return;
+    const room = closed + 16 + loading.offsetHeight;
+    easeProblemFold(() => { fold.style.height = room + 'px'; }, null, () => { fold.style.overflow = 'clip'; });
+  }, 300);
+  await loadSolutionPage({ ...problemLoad, stale, reveal: () => {
+    clearTimeout(slow);
+    if (token !== solutionOpenToken) return;
+    problemBuilt = !!solutionRows;       // not when it couldn't load: the next tap tries again
+    // Two frames on, once the new solution is laid out: that work would
+    // otherwise swallow the start of the move.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (token === solutionOpenToken) easeProblemFold(() => screen.classList.remove('sol-fold-pending'));
+    }));
+  } });
+}
+
+function openProblemForum() {
+  if (solutionCurrent && typeof openForumForProblem === 'function') openForumForProblem(solutionCurrent.quizNum, solutionCurrent.problemId);
 }
 
 // Empties the figure, solution and credit (kept in place, hidden).
@@ -1161,16 +1361,30 @@ function formatSolutionDate(iso) {
 /* ── Previous / Next solution ─────────────────────────────────────────
    Steps through the problems of the same quiz that have a published
    solution, in the order students see them (active problems only, so a
-   retired one has no neighbours and the buttons stay hidden). */
+   retired one has no neighbours and the buttons stay hidden). On the
+   problem page: through every one of them. */
 function solutionNeighbours(quizNum, problemId) {
   const quiz = typeof QUIZZES !== 'undefined' ? QUIZZES[quizNum - 1] : null;
   if (!quiz) return { prev: null, next: null };
   const ids = (quiz.problems || [])
     .map((q) => q.id)
-    .filter((id) => id === problemId || hasPublishedSolution(quizNum, id));
+    .filter((id) => problemPage || id === problemId || hasPublishedSolution(quizNum, id));
   const i = ids.indexOf(problemId);
   if (i < 0) return { prev: null, next: null };
   return { prev: ids[i - 1] || null, next: ids[i + 1] || null };
+}
+
+// Previous/Next: what is on the page fades out, then the next one is built
+// and fades in, so nothing is seen jumping to its new place.
+let solutionLeaving = 0;
+function leaveSolution(next) {
+  const screen = solutionScreenEl();
+  clearTimeout(solutionLeaving);
+  screen.classList.add('sol-leaving');
+  solutionLeaving = setTimeout(() => {
+    if (isSolutionScreenOpen()) next();
+    screen.classList.remove('sol-leaving');
+  }, solutionMotionOff() ? 0 : 150);
 }
 
 function renderSolutionPager(quizNum, problemId) {
@@ -1192,8 +1406,9 @@ function renderSolutionPager(quizNum, problemId) {
       // visibility, not display: the other button keeps its side.
       btn.style.visibility = target ? '' : 'hidden';
       btn.innerHTML = target ? html(problemLabel(quizNum, target)) : '';
-      btn.onclick = target ? () => openSolution(quizNum, target) : null;
-      btn.title = target ? (id === 'solutionPrevProblem' ? 'Previous solution' : 'Next solution') : '';
+      btn.onclick = !target ? null
+        : () => leaveSolution(() => (problemPage ? openProblemPage(quizNum, target, problemFacts) : openSolution(quizNum, target)));
+      btn.title = target ? (id === 'solutionPrevProblem' ? 'Previous ' : 'Next ') + (problemPage ? 'problem' : 'solution') : '';
     });
   const listBtn = document.getElementById('solutionListBtn');
   if (listBtn) listBtn.setAttribute('aria-expanded', String(listOpen));

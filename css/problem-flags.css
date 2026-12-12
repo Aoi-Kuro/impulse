@@ -65,11 +65,8 @@
 .problem-flag-choice:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
 .problem-flag-choice[aria-pressed="true"] { border-color: currentColor; }
 
-/* Solve them all, flagged only (setSolveAllFlagFilter in
-   js/problem-flags.js): a card disappears as soon as it is unflagged. */
-#solveAllContainer.flags-only > .problem-card:not(:has(.problem-flag-btn:not([data-flag="0"]))) {
-  display: none;
-}
+/* Solve them all, flagged only (settleFlagFilter in js/problem-flags.js). */
+#solveAllContainer > .problem-card.flag-hidden { display: none; }
 
 /* Its button in the floating score box (#stickyScore, css/style.css). */
 .sticky-flag-filter-btn {

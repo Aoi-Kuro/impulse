@@ -5,22 +5,40 @@
 // moment after. The fade is stepped here frame by frame: a CSS transition
 // doesn't repaint scrollbars in Chrome, a plain style change does.
 //
-// The page's own bar is tracked as <html> (document.scrollingElement), but
-// its value is written to <body> too: Chrome styles the page bar from
-// <body>'s ::-webkit-scrollbar when it has one (and the universal one in
-// style.css gives it one), Firefox from <html>'s scrollbar-color.
+// The page's own bar is tracked as <html> (document.scrollingElement). In
+// Chrome and Safari its fade is PAGE_STEPS rules written once, for <body>'s
+// own ::-webkit-scrollbar-thumb (the one that counts for the page bar), and
+// <body data-sb> picks one. Never a style on <html> or <body>: that makes the
+// browser restyle everything on the page, about 20 ms a time with a whole set
+// open, so each first scroll ran at 20 to 30 frames a second while the bar
+// faded in (user 2026-12-12). Rewriting one rule took 4 ms, picking one 0.3.
+// Firefox has no such parts: <html>'s scrollbar-color.
 (function () {
-  const HIDE_MS = 900, FADE_MS = 300;
+  const HIDE_MS = 900, FADE_MS = 300, PAGE_STEPS = 10;
   const timers = new WeakMap(), fades = new WeakMap();
   let hovered = null;
 
   const root = document.documentElement;
   const barOwner = (el) => (el === document.body ? root : el);
-  const setAlpha = (el, a) => {
-    for (const x of el === root && document.body ? [el, document.body] : [el]) {
-      if (a === null) x.style.removeProperty('--sb-a');
-      else x.style.setProperty('--sb-a', a);
+  const pageBar = !!(document.body && window.CSS && CSS.supports && CSS.supports('selector(::-webkit-scrollbar)'));
+  if (pageBar) {
+    const style = document.createElement('style');
+    for (let i = 1; i <= PAGE_STEPS; i++) {
+      style.textContent += `body[data-sb="${i}"]::-webkit-scrollbar-thumb { --sb-a: ${i / PAGE_STEPS}; }\n`;
     }
+    document.head.appendChild(style);
+  }
+  let pageStep = 0;
+  const setAlpha = (el, a) => {
+    if (el === root && pageBar) {
+      const step = Math.round((a || 0) * PAGE_STEPS);
+      if (step === pageStep) return;
+      pageStep = step;
+      if (step) document.body.dataset.sb = step;
+      else delete document.body.dataset.sb;
+    }
+    else if (a === null) el.style.removeProperty('--sb-a');
+    else el.style.setProperty('--sb-a', a);
   };
 
   const fadeTo = (el, target) => {

@@ -67,7 +67,7 @@ function announceLockdownOpened(ticket, tries = 20) {
 
 // After Check answers: a card over the page, under the top bar. Saving (a
 // spinner), saved (a green tick), or failed (the amber tile and why). Exit
-// lockdown is its button; "See your results" puts it away.
+// lockdown and New attempt are its buttons; "See your results" puts it away.
 const LOCKDOWN_SAVE_TITLES = { saving: 'Saving your attempt…', saved: 'Attempt saved', failed: 'Not saved' };
 
 function setLockdownSaveState(state, text) {
@@ -88,6 +88,17 @@ function closeLockdownSaveCard() {
   const layer = document.getElementById('lockdownSaveLayer');
   if (layer) layer.hidden = true;
   document.documentElement.classList.remove('ld-saving-shown');
+}
+
+// New attempt: the next exam is drawn under the card, which then fades off it.
+function newLockdownAttempt() {
+  const layer = document.getElementById('lockdownSaveLayer');
+  if (layer.dataset.leaving) return;
+  newQuiz();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { closeLockdownSaveCard(); return; }
+  layer.dataset.leaving = '1';
+  const done = () => { delete layer.dataset.leaving; closeLockdownSaveCard(); };
+  layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease' }).finished.then(done, done);
 }
 
 let _lockdownSaving = Promise.resolve();

@@ -17,7 +17,7 @@
 const Quiz_1_Mistakes = {
   // P2
   P2: [
-    { v: 0.00546415, s: "$0.005464$", n: "That is in kg/cm³. Use the mass in grams", c: 2 },
+    { v: 0.00546415, s: "$0.005464$", n: "That is in kg cm$^{-3}$. Use the mass in grams", c: 2 },
     { v: 5.46415e-06, s: "$5.46\\times10^{-6}$", n: "The digits are right, but the power of ten is off", c: 2 },
   ],
   // P4
@@ -69,11 +69,11 @@ const Quiz_1_Mistakes = {
   ],
   // P33
   P33: [
-    { v: 31.8622, s: "$31.86$", n: "Mixed units: convert 32 km/h to m/s first", c: 3 },
+    { v: 31.8622, s: "$31.86$", n: "Mixed units: convert 32 km h$^{-1}$ to m s$^{-1}$ first", c: 3 },
   ],
   // P35
   P35: [
-    { v: 105.672, s: "$105.7$", n: "The speed is in km/h. Convert it to m/s first", c: 2 },
+    { v: 105.672, s: "$105.7$", n: "The speed is in km h$^{-1}$. Convert it to m s$^{-1}$ first", c: 2 },
   ],
   // P36
   P36: [

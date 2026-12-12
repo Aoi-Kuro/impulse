@@ -155,7 +155,7 @@ const Quiz_4_Mistakes = {
   // P34
   P34: [
     { v: 48.1481, s: "$48.15$", n: "$L_v$ is 2.430 kJ = 2430 J per gram. This divides by 2.430", c: 8 },
-    { v: 4.81481e-05, s: "$4.815\\times10^{-5}$", n: "This is in kg/s. The answer is in g/s", c: 4 },
+    { v: 4.81481e-05, s: "$4.815\\times10^{-5}$", n: "This is in kg s$^{-1}$. The answer is in g s$^{-1}$", c: 4 },
     { v: 20.7692, s: "$20.77$", n: "Upside down: grams per second is $P/L_v$. This is $L_v/P$", c: 3 },
   ],
   // P35
@@ -199,9 +199,9 @@ const Quiz_4_Mistakes = {
   ],
   // P44
   P44: [
-    { v: 339.675, s: "$339.7$", n: "This uses 36 g/mol, helium plus oxygen. The 485 m/s is the O₂ speed, so use oxygen's 32 g/mol alone", c: 4 },
-    { v: 37.7417, s: "$37.74$", n: "This uses helium's 4 g/mol. The 485 m/s is the O₂ speed, so use 32 g/mol", c: 3 },
-    { v: 301933, s: "$301933$", n: "Molar mass must be in kg/mol: 0.032, not 32", c: 2 },
+    { v: 339.675, s: "$339.7$", n: "This uses 36 g mol$^{-1}$, helium plus oxygen. The 485 m s$^{-1}$ is the O₂ speed, so use oxygen's 32 g mol$^{-1}$ alone", c: 4 },
+    { v: 37.7417, s: "$37.74$", n: "This uses helium's 4 g mol$^{-1}$. The 485 m s$^{-1}$ is the O₂ speed, so use 32 g mol$^{-1}$", c: 3 },
+    { v: 301933, s: "$301933$", n: "Molar mass must be in kg mol$^{-1}$: 0.032, not 32", c: 2 },
   ],
   // P45
   P45: [
@@ -210,7 +210,7 @@ const Quiz_4_Mistakes = {
   ],
   // P47
   P47: [
-    { v: 13.4556, s: "$13.46$", n: "Molar mass must be in kg/mol: 0.039948, not 39.948", c: 4 },
+    { v: 13.4556, s: "$13.46$", n: "Molar mass must be in kg mol$^{-1}$: 0.039948, not 39.948", c: 4 },
   ],
   // P49
   P49: [
@@ -220,14 +220,14 @@ const Quiz_4_Mistakes = {
   ],
   // P51
   P51: [
-    { v: 546657.0, s: "$5.467\\times10^{5}$", n: "Molar mass must be in kg/mol: 0.002016, not 2.016", c: 3 },
+    { v: 546657.0, s: "$5.467\\times10^{5}$", n: "Molar mass must be in kg mol$^{-1}$: 0.002016, not 2.016", c: 3 },
     { v: 819.986, s: "$820$", n: "$v_{\\text{rms}}^2=3RT/M$. Dividing by $2R$ instead of $3R$ gives 1.5 times too much", c: 2 },
   ],
   // P52
   P52: [
     { v: 5.7339e+06, s: "$5.734\\times10^{6}$", n: "This is $v^2$. Take the square root", c: 3 },
-    { v: 75.7225, s: "$75.72$", n: "Molar mass must be in kg/mol: 0.002, not 2", c: 2 },
-    { v: 757.225, s: "$757.2$", n: "2 g/mol is 0.002 kg/mol. This uses 0.02", c: 2 },
+    { v: 75.7225, s: "$75.72$", n: "Molar mass must be in kg mol$^{-1}$: 0.002, not 2", c: 2 },
+    { v: 757.225, s: "$757.2$", n: "2 g mol$^{-1}$ is 0.002 kg mol$^{-1}$. This uses 0.02", c: 2 },
   ],
   // P53
   P53: [
@@ -271,11 +271,11 @@ const Quiz_4_Mistakes = {
   P62: [
     { v: 1.29275, s: "$1.293$", n: "This is air at 1 atm. The pressure here is 1.04 atm", c: 3 },
     { v: 56.7843, s: "$56.78$", n: "This is the molar mass divided by the volume. Density needs the mass of the gas, from $n=PV/RT$", c: 3 },
-    { v: 1344.46, s: "$1344$", n: "Molar mass must be in kg/mol. In g/mol the density comes out 1000 times too big", c: 2 },
+    { v: 1344.46, s: "$1344$", n: "Molar mass must be in kg mol$^{-1}$. In g mol$^{-1}$ the density comes out 1000 times too big", c: 2 },
   ],
   // P63
   P63: [
-    { v: 0.0294, s: "$0.0294$", n: "This is in kg/mol. The answer is in g/mol", c: 5 },
+    { v: 0.0294, s: "$0.0294$", n: "This is in kg mol$^{-1}$. The answer is in g mol$^{-1}$", c: 5 },
   ],
   // P64
   P64: [
@@ -286,7 +286,7 @@ const Quiz_4_Mistakes = {
   // P66
   P66: [
     { v: 21.5875, s: "$21.59$", n: "Divided instead of multiplied: the molar mass is $mN_A$", c: 4 },
-    { v: 0.78286, s: "$0.7829$", n: "The molecule's mass is in kg, so $mN_A$ comes out in kg/mol. Labelled g/mol, it is 1000 times too small", c: 3 },
+    { v: 0.78286, s: "$0.7829$", n: "The molecule's mass is in kg, so $mN_A$ comes out in kg mol$^{-1}$. Labelled g mol$^{-1}$, it is 1000 times too small", c: 3 },
   ],
   // P67
   P67: [
@@ -295,7 +295,7 @@ const Quiz_4_Mistakes = {
   // P69
   P69: [
     { v: 19.0686, s: "$19.07$", n: "617 L is 0.617 m³. This uses the volume in litres", c: 2 },
-    { v: 1.90686e+07, s: "$1.907\\times10^{7}$", n: "Molar mass must be in kg/mol: 0.032, not 32", c: 2 },
+    { v: 1.90686e+07, s: "$1.907\\times10^{7}$", n: "Molar mass must be in kg mol$^{-1}$: 0.032, not 32", c: 2 },
   ],
   // P70
   P70: [
@@ -304,7 +304,7 @@ const Quiz_4_Mistakes = {
   ],
   // P71
   P71: [
-    { v: 858.835, s: "$858.8$", n: "This is the added amount in moles. Multiply by 0.028 kg/mol for kilograms", c: 2 },
+    { v: 858.835, s: "$858.8$", n: "This is the added amount in moles. Multiply by 0.028 kg mol$^{-1}$ for kilograms", c: 2 },
   ],
   // P72
   P72: [
@@ -320,7 +320,7 @@ const Quiz_4_Mistakes = {
   ],
   // P74
   P74: [
-    { v: 16.1023, s: "$16.1$", n: "Molar mass must be in kg/mol: 0.032, not 32", c: 2 },
+    { v: 16.1023, s: "$16.1$", n: "Molar mass must be in kg mol$^{-1}$: 0.032, not 32", c: 2 },
     { v: 1.01840002034831, s: "$1.018$", n: "40 trips across 6 m really make 480 m, but the problem says to use 240 m in total", c: 0 },
   ],
   // P77
@@ -328,7 +328,7 @@ const Quiz_4_Mistakes = {
     { v: 89.6925, s: "$89.69$", n: "This is $C_p$: all the heat over $n\\Delta T$. $C_V$ uses only the part that raises $U$, $\\Delta U=Q-P\\Delta V$", c: 12 },
     { v: 12.465, s: "$12.46$", n: "It is a real gas, so $C_V$ comes from the data, not from $\\frac32R$", c: 3 },
     { v: 10.7933, s: "$10.79$", n: "$R$ is missing: $n\\Delta T=P\\Delta V/R$", c: 2 },
-    { v: 9.79332, s: "$9.793$", n: "This is $C_V/R$, a pure number. Multiply by $R$ for J/(mol K)", c: 2 },
+    { v: 9.79332, s: "$9.793$", n: "This is $C_V/R$, a pure number. Multiply by $R$ for J mol$^{-1}$ K$^{-1}$", c: 2 },
   ],
   // P78
   P78: [
@@ -466,7 +466,7 @@ const Quiz_4_Mistakes = {
   // P113
   P113: [
     { v: 3.6096e+06, s: "$3.610\\times10^{6}$", n: "This is only the heat $mL_v$. Part of it is the work of pushing back the atmosphere, $P\\Delta V$, which does not stay in the water as internal energy", c: 4 },
-    { v: 159058.0, s: "$1.591\\times10^{5}$", n: "$L_v$ is in kJ/kg, so the heat is 3609.6 kJ. This subtracts the work in joules from the heat in kJ", c: 3 },
+    { v: 159058.0, s: "$1.591\\times10^{5}$", n: "$L_v$ is in kJ kg$^{-1}$, so the heat is 3609.6 kJ. This subtracts the work in joules from the heat in kJ", c: 3 },
   ],
   // P115
   P115: [
@@ -509,8 +509,8 @@ const Quiz_4_Mistakes = {
   ],
   // P125
   P125: [
-    { v: 561.159, s: "$561.2$", n: "This is the lead's entropy change in J/K. The question asks for the heat, $mc\\Delta T$", c: 3 },
-    { v: 395.091, s: "$395.1$", n: "This is the heat divided by the lead's starting temperature, an entropy in J/K. The question asks for the heat itself", c: 2 },
+    { v: 561.159, s: "$561.2$", n: "This is the lead's entropy change in J K$^{-1}$. The question asks for the heat, $mc\\Delta T$", c: 3 },
+    { v: 395.091, s: "$395.1$", n: "This is the heat divided by the lead's starting temperature, an entropy in J K$^{-1}$. The question asks for the heat itself", c: 2 },
   ],
   // P126
   P126: [

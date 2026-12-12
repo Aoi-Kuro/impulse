@@ -2,6 +2,13 @@
    Design themes, each with a dark and a light version. Impulse (the
    default) is css/redesign.css itself and has no block here. */
 
+/* The Kazakh letters Fredoka (Twilight's title font) lacks, built from its own
+   shapes by tools/fonts/build_fredoka_extra.py. */
+@font-face { font-family: 'Fredoka Extra'; font-weight: 400; font-display: swap; src: url('/vendor/fonts/fredoka-extra/FredokaExtra-400.woff') format('woff'); unicode-range: U+011E-011F, U+0130, U+015E-015F, U+016A-016B; }
+@font-face { font-family: 'Fredoka Extra'; font-weight: 500; font-display: swap; src: url('/vendor/fonts/fredoka-extra/FredokaExtra-500.woff') format('woff'); unicode-range: U+011E-011F, U+0130, U+015E-015F, U+016A-016B; }
+@font-face { font-family: 'Fredoka Extra'; font-weight: 600; font-display: swap; src: url('/vendor/fonts/fredoka-extra/FredokaExtra-600.woff') format('woff'); unicode-range: U+011E-011F, U+0130, U+015E-015F, U+016A-016B; }
+@font-face { font-family: 'Fredoka Extra'; font-weight: 700; font-display: swap; src: url('/vendor/fonts/fredoka-extra/FredokaExtra-700.woff') format('woff'); unicode-range: U+011E-011F, U+0130, U+015E-015F, U+016A-016B; }
+
 /* What every theme derives from its palette (both versions). html carries
    data-rd-theme (set in index.html's <head>, so the first paint is right);
    html[...] body outranks redesign.css's body / body.light blocks. */
@@ -447,7 +454,7 @@ html[data-rd-theme="twilight"] body {
   --rd-set4: #ff9fd0 !important;
   --sans: 'Quicksand', system-ui, sans-serif !important;
   --mono: 'Roboto Mono', 'Space Mono', monospace !important;
-  --rd-theme-display: 'Fredoka', 'Quicksand', sans-serif !important;
+  --rd-theme-display: 'Fredoka', 'Fredoka Extra', 'Quicksand', sans-serif !important;
 }
 html[data-rd-theme="twilight"] body.light {
   --bg: #efe4f4 !important;

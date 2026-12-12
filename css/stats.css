@@ -201,7 +201,7 @@
 }
 .sfp-settings-btn:hover { color: var(--accent); background: rgba(var(--accent-rgb),0.1); }
 .sfp-settings-menu {
-  display: none;
+  display: flex;
   position: absolute;
   top: calc(100% + 0.3rem);
   left: 0;
@@ -213,8 +213,11 @@
   border-radius: calc(7px * var(--radius-mult));
   box-shadow: 0 4px 24px color-mix(in srgb, var(--shadow) 45%, transparent);
   padding: 0.3rem;
+  transform-origin: top left;
+  transition: opacity .18s ease, transform .18s cubic-bezier(.2,.7,.3,1), visibility .18s;
 }
-.sfp-settings-menu.open { display: flex; }
+/* Drops from the gear, as the site's other small cards; closes a little faster. */
+.sfp-settings-menu:not(.open) { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-4px) scale(.98); transition-duration: .12s; }
 .sfp-settings-item {
   text-align: left;
   background: none;
@@ -1045,7 +1048,7 @@ body.light .tp-section, body.light .attempt-topics-panel { --tp-ci-color: #000; 
 .am-row { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 0.8rem; align-items: center; }
 .am-name { font-size: 0.8rem; line-height: 1.25; }
 .am-cells { display: flex; flex-wrap: wrap; gap: 3px; }
-.am-cell { width: 16px; height: 16px; border-radius: 4px; position: relative; cursor: default; }
+.am-cell { width: 16px; height: 16px; border-radius: 4px; position: relative; cursor: pointer; }
 .am-solved::after, .am-mark-solved::after {
   content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--text); opacity: 0.85;
 }

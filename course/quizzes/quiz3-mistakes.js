@@ -216,7 +216,7 @@ const Quiz_3_Mistakes = {
   ],
   // P52
   P36i: [
-    { v: 2698.24, s: "$2698$", n: "This is $\\omega$ in rad/s. The question asks for $f=\\omega/2\\pi$", c: 3 },
+    { v: 2698.24, s: "$2698$", n: "This is $\\omega$ in rad s$^{-1}$. The question asks for $f=\\omega/2\\pi$", c: 3 },
     { v: 1349.12, s: "$1349$", n: "Missing the $\\pi$: $v_{\\max}=2\\pi fA$", c: 3 },
   ],
   // P53
@@ -243,7 +243,7 @@ const Quiz_3_Mistakes = {
   ],
   // P60
   P42i: [
-    { v: 0.0918367, s: "$0.092$", n: "0.3 m/s is the speed at $x=0.06$ m, not the maximum. Find $\\omega$ from $v^2=\\omega^2(A^2-x^2)$", c: 4 },
+    { v: 0.0918367, s: "$0.092$", n: "0.3 m s$^{-1}$ is the speed at $x=0.06$ m, not the maximum. Find $\\omega$ from $v^2=\\omega^2(A^2-x^2)$", c: 4 },
   ],
   // P61
   P43i: [
@@ -279,11 +279,11 @@ const Quiz_3_Mistakes = {
   // P68
   P125i: [
     { v: 4622.22, s: "$4622$", n: "This is the time for all the water to leak. Half full means half of that mass", c: 5 },
-    { v: 2.31111, s: "$2.311$", n: "The rate is in g/s. Convert it to kg/s, or the mass to grams", c: 4 },
+    { v: 2.31111, s: "$2.311$", n: "The rate is in g s$^{-1}$. Convert it to kg s$^{-1}$, or the mass to grams", c: 4 },
   ],
   // P69
   P49i: [
-    { v: 0.2216, s: "$0.2216$", n: "The rate is in g/s. Convert it to kg/s", c: 3 },
+    { v: 0.2216, s: "$0.2216$", n: "The rate is in g s$^{-1}$. Convert it to kg s$^{-1}$", c: 3 },
     { v: 0.00018589, s: "$1.86\\times10^{-4}$", n: "Use the bucket plus half the water, not the full 10.8 kg", c: 2 },
   ],
   // P70
@@ -301,7 +301,7 @@ const Quiz_3_Mistakes = {
   ],
   // P73
   P52i: [
-    { v: 43.9766, s: "$43.98$", n: "This is the angular frequency $\\omega$ in rad/s. The question asks for $f=\\omega/2\\pi$ in Hz", c: 6 },
+    { v: 43.9766, s: "$43.98$", n: "This is the angular frequency $\\omega$ in rad s$^{-1}$. The question asks for $f=\\omega/2\\pi$ in Hz", c: 6 },
   ],
   // P74
   P127i: [
@@ -313,7 +313,7 @@ const Quiz_3_Mistakes = {
   ],
   // P77
   P54i: [
-    { v: 9.16717, s: "$9.167$", n: "This is $\\omega$ in rad/s. The question asks for $f=\\omega/2\\pi$", c: 3 },
+    { v: 9.16717, s: "$9.167$", n: "This is $\\omega$ in rad s$^{-1}$. The question asks for $f=\\omega/2\\pi$", c: 3 },
     { v: 0.410936, s: "$0.4109$", n: "Above resonance the terms add: $\\omega^2=\\omega_0^2+F/mA$", c: 2 },
   ],
   // P78
@@ -388,17 +388,17 @@ const Quiz_3_Mistakes = {
   // P101
   P71i: [
     { v: 191.425, s: "$191.4$", n: "The second overtone has $\\lambda=2L/3$ on the string, not $2L$", c: 3 },
-    { v: 1828.83, s: "$1829$", n: "344 m/s is the speed in air, not on the string", c: 2 },
+    { v: 1828.83, s: "$1829$", n: "344 m s$^{-1}$ is the speed in air, not on the string", c: 2 },
   ],
   // P103
   P72i: [
-    { v: 286.667, s: "$286.7$", n: "344 m/s is the speed in air, not on the string. Use it with the sound wavelength to find $f$", c: 5 },
-    { v: 860.0, s: "$860$", n: "344 m/s is the speed in air, so it cannot be used with the wavelength on the string", c: 3 },
+    { v: 286.667, s: "$286.7$", n: "344 m s$^{-1}$ is the speed in air, not on the string. Use it with the sound wavelength to find $f$", c: 5 },
+    { v: 860.0, s: "$860$", n: "344 m s$^{-1}$ is the speed in air, so it cannot be used with the wavelength on the string", c: 3 },
     { v: 30.991, s: "$30.99$", n: "The sound wavelength is 3.7 cm, which is 0.037 m", c: 3 },
   ],
   // P104
   P73i: [
-    { v: 0.00563938, s: "$0.00564$", n: "The mass density is in kg/cm. Convert it to kg/m before $v=\\sqrt{F/\\mu}$", c: 12 },
+    { v: 0.00563938, s: "$0.00564$", n: "The mass density is in kg cm$^{-1}$. Convert it to kg m$^{-1}$ before $v=\\sqrt{F/\\mu}$", c: 12 },
     { v: 0.16917, s: "$0.1692$", n: "Each piece is 58 cm long. Use that for each piece, not the whole 174 cm", c: 6 },
   ],
   // P107

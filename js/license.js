@@ -40,6 +40,7 @@ function isLicenseScreenOpen() {
 }
 
 function openLicenseScreen() {
+  if (screenTurn('license', openLicenseScreen)) return;   // js/screen-turns.js
   const landing = document.getElementById('landingScreen');
   const screen  = document.getElementById('licenseScreen');
   if (!landing || !screen || isLicenseScreenOpen()) return;

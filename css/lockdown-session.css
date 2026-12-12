@@ -159,8 +159,9 @@ html.lockdown .ld-save-layer:not([hidden]) { display: flex; }
   line-height: 1.15;
   color: var(--text);
 }
-.ld-save-actions { margin-top: 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.ld-save-actions .ld-btn { padding: 0 30px; }
+.ld-save-actions { align-self: stretch; margin-top: 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ld-save-buttons { align-self: stretch; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ld-save-actions .ld-btn { flex: 1 1 130px; padding: 0 10px; white-space: nowrap; }
 .ld-save-review {
   height: 34px;
   padding: 0 10px;

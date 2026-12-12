@@ -170,7 +170,7 @@
   }
 
   function eligible () {
-    return splashes.filter(([, cond]) => !cond || (COND_ACTIVE[cond] && COND_ACTIVE[cond]()));
+    return splashes.filter(([text, cond]) => (!cond || (COND_ACTIVE[cond] && COND_ACTIVE[cond]())) && canSay(text));
   }
 
   /* ── No-repeat picker (rolling window) ────────────────────────────
@@ -218,6 +218,7 @@
       "A new day, a clean slate. Let's begin.", "Mornings are for momentum. Let's build some.",
       'Ready when you are.', 'Start small: one problem, then another.', "The day is at t = 0. Let's set it in motion.",
       'Good to see you again. Shall we start?', 'Warm up with a few problems.',
+      "You're up, {name}. Let's begin.",
     ],
     afternoon: [
       'Welcome back. Pick up where you left off.', 'Afternoon slump? A few problems will wake you up.',
@@ -225,6 +226,7 @@
       "Back again? Let's keep going.", "Lunch done, brain on. Let's start.",
       'A short session now beats a long one later.', 'Ready for a few problems?',
       "Let's turn this afternoon into progress.", 'Nice to see you. Shall we begin?',
+      "Good to have you back, {name}. Let's keep going.",
     ],
     evening: [
       'Welcome back. One more session before the day ends?', 'Evenings are quiet. Good for thinking.',
@@ -232,12 +234,14 @@
       'Still time to get something done today.', "Good to see you. Let's start.",
       "A calm evening, a clear head. Let's begin.", "Let's close the day on a solved problem.",
       "Back for more? Let's go.", 'One set, then rest.',
+      '{name}, one more problem before the day ends?',
     ],
     night: [
       'Late, but you can still start.', "Night owl mode on. Let's begin.", 'Quiet hours are good for focus.',
       'A few problems, then sleep.', "It's late, so keep it short and sharp.",
       "Ideas come at night. Let's find one.", 'A late start is still a start.',
       "Moonlight session? Let's go.", 'A short session, then get some rest.', 'Late, but welcome back.',
+      "You too, {name}? Let's make it count.",
     ],
   };
   function dayPart () {
@@ -246,11 +250,12 @@
   }
   // Plain pick from a list of strings, kept out of the recent window.
   function pickFresh (list) {
+    list = list.filter(canSay);
     const seen = loadSeen();
     const fresh = list.filter((t) => !seen.includes(t));
     const choice = (fresh.length ? fresh : list)[(Math.random() * (fresh.length || list.length)) | 0];
     rememberShown(choice);
-    return choice;
+    return fillName(choice);
   }
 
   // Away for more than two hours: the time-of-day line comes first. The
@@ -319,8 +324,23 @@
      percent, {p} an upper bound rounded up to 3 decimals. {count} is
      every line the main screen can ever show: course/splashes.json, the
      first-visit and welcome-back greetings, and the demon's lines and
-     minute events. Filled in on the way out, so the no-repeat window
-     still keys on the raw text. */
+     minute events. {name} is the visitor's nickname; a line with it is
+     never picked for someone without one. Filled in on the way out, so
+     the no-repeat window still keys on the raw text. */
+  // Claimed, or made offline and waiting to register; '' for a guest. Read
+  // straight from storage, like isNewVisitor above.
+  function visitorName () {
+    try {
+      const ls = localStorage;
+      const name = ls.getItem(STORAGE_PREFIX + '_forum_nickname');
+      if (name) return name;
+      const pending = JSON.parse(ls.getItem(STORAGE_PREFIX + '_pending_account') || 'null');
+      return (pending && pending.nickname) || '';
+    } catch (e) { return ''; }
+  }
+  const canSay = (text) => text.indexOf('{name}') === -1 || !!visitorName();
+  // A function as the replacement: a $ in a name stays a $.
+  const fillName = (text) => text.replace('{name}', () => visitorName());
   function splashCount () {
     const welcome = Object.values(WELCOME_BACK_SPLASHES).reduce((n, list) => n + list.length, 0);
     return splashes.length + FIRST_VISIT_SPLASHES.length + welcome + DEMON_SPLASHES.length + DEMON_EVENTS.length;
@@ -328,7 +348,7 @@
   function fillPlaceholders (text, candidates) {
     if (text.indexOf('{') === -1) return text;
     const p = (1 - DEMON_CHANCE) / candidates;
-    return text
+    return fillName(text)
       .replace('{pct}', (p * 100).toFixed(2))
       .replace('{p}', String(Math.ceil(p * 1000) / 1000))
       .replace('{count}', String(splashCount()));

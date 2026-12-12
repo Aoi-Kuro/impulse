@@ -83,7 +83,7 @@ const SETTINGS_SEARCH_KEYWORDS = {
   lockSolveAllOrder: 'order, lock order, order picker, skip picker, skip question, problems order, question order, solve all, entire set, sequence, fixed order, remember order, dont ask, always same order, picker',
   solveAllOrder: 'ordered, shuffled, shuffle, random order, randomize, randomise, randomize problems, shuffle problems, shuffle questions, problems, questions, in order, sequential, numbered order, mix, mixed, scramble, entire set, solve all, order',
   showStickyScore: 'progress window, score, solved count, counter, badge, floating score, progress badge, how many solved, tally, corner, entire set, solve all, hide score, remove score',
-  cardLayout: 'problem card, card layout, layout, inline, tabs, legacy, old layout, buttons, check button, solution button',
+  cardLayout: 'problem card, card layout, layout, inline, tabs, buttons, check button, solution button',
   commonMistakes: 'common mistakes, mistakes, wrong answer, reason, why wrong, hint, hints, misconception, explanation, turn off mistakes, hide mistakes',
   revealWrongInstantly: 'wrong answer, correct answer, show answer, reveal answer, see correct answer, instant feedback, immediate feedback, right away, mistakes, solution, answer key, skip step, check answer, feedback',
 
