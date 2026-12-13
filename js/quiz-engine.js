@@ -2106,6 +2106,10 @@ function _startSolveAllCore(order) {
     solveAllChecked.forEach((status, idx) => { if (status === 'revealed') solveAllAnswerHidden.add(idx); });
   }
 
+  // A checked exam left its results view on #appPage: its Results | Review
+  // tabs and Next attempt would show above the set.
+  _setResultsMode(false);
+
   // Hide normal quiz UI
   document.querySelector('main').style.display = 'none';
   document.querySelector('.actions').style.display = 'none';
@@ -2164,6 +2168,20 @@ function _exitSolveAllScreenDom() {
   solveAllProblems = [];
   solveAllAnswers = {};
   updateStickyScore();
+  _freeSolveAllCards();
+}
+
+// A closed set's cards (about 11,000 elements for 150 problems) leave the
+// page; opening a set builds them anew anyway. Not while they are still being
+// built: math typeset outside the page is measured wrong, and would be kept
+// in the cache that way. renderSolveAll calls this again once it is done.
+let _saBuilds = 0;   // renderSolveAll runs under way
+function _freeSolveAllCards() {
+  if (_saBuilds || document.getElementById('solveAllMode').classList.contains('active')) return;
+  const container = document.getElementById('solveAllContainer');
+  if (!container) return;
+  if (typeof releaseCardMotion === 'function') releaseCardMotion(container);
+  container.replaceChildren();
 }
 
 function exitSolveAll() {
@@ -2260,6 +2278,8 @@ function renderSolveAll() {
   // maths load: until then the page showed empty (user 2026-12-05).
   if (container) container.style.opacity = '0';
   if (screen) { screen.classList.remove('colliding', 'leaving'); screen.classList.add('active'); }
+  _saBuilds++;
+  const built = () => { _saBuilds--; _freeSolveAllCards(); };   // left meanwhile: the cards go now
   initMathCache()
     .then(() => (typeof loadPrebuiltMath === 'function' ? loadPrebuiltMath(sets) : null))
     .then(() => {
@@ -2270,11 +2290,11 @@ function renderSolveAll() {
       const hasUncached = solveAllProblems.some(p => getCachedMathHTML(mathCacheKeyFor(p), p.text) === null);
       subEl.classList.toggle('show', hasUncached);
     }
-    runWithLoadingScreen(screen, container, () => buildSolveAllCards(container), cacheTypesetBatch)
+    return runWithLoadingScreen(screen, container, () => buildSolveAllCards(container), cacheTypesetBatch)
       .then((v) => { reveal(); return v; }, (e) => { reveal(); throw e; })
       .then(finalizeFreshMathCache)
       .then(() => { if (typeof prepareCardMotion === 'function') prepareCardMotion(container); });
-  }, reveal);
+  }, reveal).then(built, (e) => { built(); throw e; });
 }
 
 // Called after each batch of cards actually gets typeset by MathJax (i.e.
