@@ -1,4 +1,4 @@
-// Which scripts each page loads, and the names they share.
+// Which scripts each page loads for each course, and the names they share.
 //
 // The site has no modules: the scripts of a page share one global scope. So
 // the linter can only tell a typo from a name defined in another file if it
@@ -10,9 +10,18 @@ import * as espree from 'espree';
 
 export const ROOT = path.resolve(import.meta.dirname, '../..');
 export const PAGES = ['index.html', 'editor/index.html'];
+export const COURSES = fs.readdirSync(path.join(ROOT, 'courses')).filter((c) => fs.existsSync(path.join(ROOT, 'courses', c, 'course.json')));
+
+// The file behind an address of the site: the course's own, else the shared
+// one (the rules of tools/courses.py, for what the pages load).
+export function fileFor(course, address) {
+  const own = address.startsWith('course/') ? `courses/${course}/${address.slice('course/'.length)}` : `courses/${course}/${address}`;
+  const isOwn = /^(course|favicon|downloads)\//.test(address) && fs.existsSync(path.join(ROOT, own));
+  return isOwn ? own : address;
+}
 
 // Scripts a page loads only when they are needed, by name from another script.
-// A file in js/, editor/ or course/ that is neither in the HTML nor here fails
+// A file in js/, editor/, course/ or courses/ that is neither in the HTML nor here fails
 // the static tests: add it here if something does load it.
 const ON_DEMAND = {
   'index.html': [
@@ -44,14 +53,15 @@ export function inlineScripts(page) {
     .filter((m) => !/\btype=/.test(m[1])).map((m) => m[2]);
 }
 
-// Every script file a page loads: <script src>, the list index.html loads
+// Every script file a page loads, for a course: <script src>, the list index.html loads
 // afterwards (loadSequentially), and those loaded on demand.
-export function pageScripts(page) {
+export function pageScripts(page, course) {
   const html = withoutComments(read(page));
   const tags = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
   const later = [...html.matchAll(/loadSequentially\(\[([\s\S]*?)\]\)/g)]
     .flatMap((m) => [...m[1].matchAll(/^\s*'([^']+\.js[^']*)'/gm)].map((s) => s[1]));
-  return [...[...tags, ...later].filter((s) => !/^https?:/.test(s)).map((s) => fromRoot(s, page)), ...ON_DEMAND[page]];
+  return [...[...tags, ...later].filter((s) => !/^https?:/.test(s)).map((s) => fromRoot(s, page)), ...ON_DEMAND[page]]
+    .map((address) => fileFor(course, address));
 }
 
 function namesIn(pattern) {
@@ -83,9 +93,9 @@ export function windowNames(code) {
 }
 
 // Every name the scripts of a page share.
-export function pageGlobals(page) {
+export function pageGlobals(page, course) {
   const names = new Set();
-  for (const code of [...inlineScripts(page), ...pageScripts(page).filter((f) => !f.startsWith('vendor/')).map(read)]) {
+  for (const code of [...inlineScripts(page), ...pageScripts(page, course).filter((f) => !f.startsWith('vendor/')).map(read)]) {
     topLevelNames(code).forEach((n) => names.add(n.name));
     windowNames(code).forEach((n) => names.add(n));
   }

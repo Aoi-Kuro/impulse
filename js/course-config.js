@@ -1,16 +1,11 @@
 // ── Course identity & per-course secrets ─────────────────────────────────────
-// This site is deployed once per course (PHYS161, PHYS162, ...) as a
-// completely separate repo/site each time. Everything that's IDENTICAL
-// between deployments (framework code) stays here. Everything that
-// DIFFERS is looked up below by the `data-course` attribute on <head> in
-// index.html / offline.html — that attribute is the one thing you change
-// by hand when spinning up a new course's copy of this repo.
+// One repository, two sites: Impulse (PHYS161) and Lumen (PHYS162). Shared
+// code stays the same for both; what differs is looked up here by the
+// `data-course` attribute on <head>, which serve.py and minify.py fill in.
+// A course's files (problems, figures, icons) are in courses/<id>/.
 //
-// The public-facing title/meta/eyebrow text used to be a manual copy-paste
-// job documented in course/course.json — that's now automated (see the
-// `display` field per course and the code below that applies it), so
-// course.json is stale/historical only; don't edit it expecting it to do
-// anything.
+// The same values fill the site placeholders in the shared pages
+// (tools/courses.py), for what is read without running JavaScript.
 //
 // This script must load BEFORE anything that reads STORAGE_PREFIX,
 // SUPABASE_URL, or SUPABASE_PUBLISHABLE_KEY — that means before
@@ -75,7 +70,7 @@ const COURSES = {
       // are "<appName> Practice App".
       appName: 'Lumen',
       // The course's repository on GitHub (the site footer's GitHub link).
-      githubRepo: 'Aoi-Kuro/lumen',
+      githubRepo: 'Aoi-Kuro/impulse',
       ogDescription: "Interactive physics practice exams: electric fields, Gauss's law, circuits & more. Instant feedback with scoring.",
       twitterDescription: 'Interactive physics practice exams for PHYS 162 course at Nazarbayev University.',
       // The live address (og:url, canonical, robots.txt and sitemap.xml;
@@ -202,16 +197,8 @@ if (COURSE_CHANGELOG_SCOPE == null) {
 }
 
 // ── Public-facing title/meta/eyebrow text ────────────────────────────────
-// This corrects things for anyone who actually loads the page and runs JS
-// (tab title, the "eyebrow" labels below) — but does NOT make the static
-// <meta property="og:..."> / <meta name="twitter:..."> block in
-// index.html's <head> safe to leave un-edited. Link-preview crawlers
-// (Telegram, Discord, WhatsApp, Slack, X, Facebook) fetch raw HTML and
-// never run JavaScript, so none of the setAttribute() calls below ever
-// reach them — that static block still needs to be hand-edited to match
-// `display` below at release time. See the "⚠ EDIT THESE 9 LINES BY HAND"
-// comment right above that block in index.html and the "Manual-swap
-// items" section of README.md.
+// Titles and the "eyebrow" labels below. The <meta> tags in index.html get
+// the same values from placeholders, as link-preview crawlers never run this.
 const _display = _active.display || COURSES.phys162.display;
 const COURSE_CODE = _display.courseCode;
 const BRAND_NAME = _display.brandName;
@@ -256,10 +243,7 @@ if (/offline\.html$/i.test(location.pathname)) {
 }
 
 // index.html-only from here down — offline.html has none of these meta
-// tags, so each querySelector below just no-ops there (el is null). Kept
-// as a harmless bonus for any JS-executing consumer (a browser tab, a
-// crawler that does render JS) — NOT a substitute for editing the static
-// block by hand; see the comment above.
+// tags, so each querySelector below just no-ops there (el is null).
 function _setMetaContent(selector, value) {
   const el = document.querySelector(selector);
   if (el) el.setAttribute('content', value);

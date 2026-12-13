@@ -1,12 +1,15 @@
 """
-minify.py  ·  Builds a minified copy of the site and deploys it to Cloudflare Pages.
+minify.py  ·  Builds a minified copy of one course's site and deploys it to Cloudflare Pages.
 
-    python minify.py                 -> ../<folder>-site.zip (next to this project folder)
-    python minify.py path/to/out.zip -> that file instead
-    python minify.py --deploy        -> deploys the build to Cloudflare Pages instead of zipping it
-    python minify.py --draft         -> the same, as a preview deployment: own address, live site
-                                        untouched; the build is kept for --publish
-    python minify.py --publish       -> puts the last --draft build live, as it is (no rebuild)
+<course> is phys161 (Impulse) or phys162 (Lumen), always given; "all" does
+every course, one after the other.
+
+    python minify.py <course>              -> ../impulse-site.zip or ../lumen-site.zip
+    python minify.py <course> path/out.zip -> that file instead
+    python minify.py --deploy <course>     -> deploys the build to Cloudflare Pages instead of zipping it
+    python minify.py --draft <course>      -> the same, as a preview deployment: own address, live site
+                                              untouched; the build is kept for --publish
+    python minify.py --publish <course>    -> puts the last --draft build live, as it is (no rebuild)
     --no-nickname-hashes             -> builds without nickname-hashes.json (offline sign-up off)
     --skip-checks                    -> --deploy or --draft without running tools/checks first (emergencies)
 
@@ -14,22 +17,23 @@ minify.py  ·  Builds a minified copy of the site and deploys it to Cloudflare P
 `wrangler login`). It is the only way that also deploys the Pages Functions
 in cloudflare/ — the shared solution links (/s/<key>) and their previews,
 /db-status and /solutions-copy: a zip uploaded by hand deploys the static
-files only. The functions are given this course's Supabase project and names
-from js/course-config.js, for the course set by <head data-course> in
-index.html, and the build goes to that course's own Pages project
-(pagesProject there).
+files only. The functions are given the course's Supabase project and names
+from js/course-config.js, and the build goes to that course's own Pages
+project (pagesProject there).
 
 Never writes into this project folder: the copy is built in a temporary
 folder and only the finished zip is written, outside the project unless a
 path inside it is given.
 
 What it does
+  - puts the course's files (courses/<course>/) where the site expects them
+    and fills in its name and links in the shared pages (tools/courses.py)
   - copies the site, leaving out what isn't part of the website:
     .git, superbase/ (edge functions + SQL, deployed to Supabase instead),
     cloudflare/ (Pages Functions, deployed beside the site by --deploy),
     vendor-src/ (sources the vendor/ builds are made from),
-    tools/ (the generator behind course/figures/: tools/figures),
-    README.md, *.zip and this script itself
+    tools/ (the generator behind the redrawn figures: tools/figures),
+    README.md, *.zip and the scripts (*.py)
   - minifies our own .js and .css with esbuild: whitespace, syntax and the
     names of LOCAL variables only. Top-level names are never renamed — the
     pages share globals across <script> files, inline onclick="…" calls
@@ -67,9 +71,14 @@ import datetime, hashlib, html, io, json, os, platform, re, shutil, subprocess, 
 ESBUILD_VERSION = '0.28.2'
 
 SRC = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(SRC, 'tools'))
+import courses  # noqa: E402
+
+COURSE = None     # the course being built, set in main()
 SELF = os.path.basename(__file__)
-SKIP_DIRS = {'.git', '.github', 'superbase', 'supabase', 'cloudflare', '.netlify', '.wrangler', 'vendor-src', 'tools', '.claude', '.vscode', 'node_modules', '__pycache__'}
+SKIP_DIRS = {'.git', '.github', 'superbase', 'supabase', 'cloudflare', '.netlify', '.wrangler', 'vendor-src', 'tools', 'courses', '.claude', '.vscode', 'node_modules', '__pycache__'}
 SKIP_ROOT_FILES = {'README.md', SELF, 'nickname-hashes.json'}   # the last is always built fresh
+SKIP_FILES = {'.gitignore', 'seb/127.0.0.1.seb'}   # the second: a config for testing on this computer
 SKIP_EXT = {'.zip', '.py'}
 MINIFY_EXT = {'.js', '.css', '.html', '.json', '.webmanifest'}
 
@@ -364,13 +373,11 @@ def _vcmp(a, b):
 
 def _app_name():
     """The course's appName (js/course-config.js), as in <App>-setup.exe."""
-    head = re.search(r'<head\b[^>]*\bdata-course="([^"]+)"', _read('index.html')).group(1)
-    cfg = _read('js/course-config.js')
-    block = cfg[cfg.index(f'  {head}: {{'):]
-    return re.search(r"appName:\s*'([^']+)'", block).group(1)
+    return course_field('appName')
 
 def _read(rel):
-    return open(os.path.join(SRC, rel), encoding='utf-8').read()
+    """A file of the site as this course has it (tools/courses.py)."""
+    return courses.read_text(COURSE, rel.replace(os.sep, '/'))
 
 def _site_config_tables():
     """SITE_POLL as {name: (default, min, max, label)} and SITE_OFF_NAMES."""
@@ -385,9 +392,13 @@ def _site_config_tables():
     return poll, off
 
 def _committed_manifest():
+    def committed(rel):
+        r = subprocess.run(['git', 'show', f'HEAD:{rel}'], cwd=SRC, capture_output=True, timeout=10)
+        return r.stdout.decode('utf-8') if r.returncode == 0 else None
     try:
-        r = subprocess.run(['git', 'show', f'HEAD:{MANIFEST}'], cwd=SRC, capture_output=True, timeout=10)
-        return json.loads(r.stdout.decode('utf-8')) if r.returncode == 0 else None
+        manifest = committed(MANIFEST)
+        own = committed(f'{courses.COURSES_DIR}/{COURSE}/course.json')
+        return manifest and json.loads(courses.with_course_settings(manifest, json.loads(own or '{}')))
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
 
@@ -457,7 +468,7 @@ def check_manifest(problems):
             for ch, v in av.items():
                 if not (isinstance(v, str) and re.fullmatch(r'\d+(\.\d+){0,3}', v)):
                     bad(f'"app.{ch}" must look like "1.0.1", got {v!r}')
-                elif ch == 'exe' and not os.path.exists(os.path.join(SRC, 'downloads', f'{_app_name()}-setup.exe')):
+                elif ch == 'exe' and not courses.find(COURSE, f'downloads/{_app_name()}-setup.exe'):
                     bad(f'"app.exe" is {v} but downloads/{_app_name()}-setup.exe is missing: locked apps could not update')
                 else:
                     was = (old.get('app') or {}).get(ch) if isinstance(old.get('app'), dict) else None
@@ -552,11 +563,10 @@ def _course_block(config, course):
 
 def function_course(problems):
     """What the functions need about this course, from js/course-config.js."""
-    head = re.search(r'<head\b[^>]*\bdata-course="([^"]+)"', _read('index.html'))
-    course = head.group(1).lower() if head else None
+    course = course_id()
     block = course and _course_block(_read('js/course-config.js'), course)
     if not block:
-        problems.append(f'Pages Functions: no "{course}" course in js/course-config.js (index.html <head data-course>)')
+        problems.append(f'Pages Functions: no "{course}" course in js/course-config.js')
         return None
     def field(name):
         m = re.search(r'\b' + name + r":\s*(['\"])(.*?)\1,", block)
@@ -634,11 +644,10 @@ def stamp_build_date(out, problems):
 
 
 def seo_files(out, problems):
-    head = re.search(r'<head\b[^>]*\bdata-course="([^"]+)"', _read('index.html'))
-    course = head.group(1).lower() if head else None
+    course = course_id()
     block = course and _course_block(_read('js/course-config.js'), course)
     if not block:
-        problems.append(f'search tags: no "{course}" course in js/course-config.js (index.html <head data-course>)')
+        problems.append(f'search tags: no "{course}" course in js/course-config.js')
         return
     def field(name):
         m = re.search(r'\b' + name + r":\s*(['\"])(.*?)\1,", block)
@@ -688,7 +697,7 @@ def seo_files(out, problems):
 # ── Nickname list for signing up offline ────────────────────────────────
 # js/offline-account.js checks a new nickname against nickname-hashes.json
 # while the database is offline. The file comes from THIS course's database
-# (the Supabase project js/course-config.js names for <head data-course>) via
+# (the Supabase project js/course-config.js names) via
 # nickname_hashes() (superbase/migrations/019): 20-bit hashes, never names. It
 # says which course and project it was built from, and the page ignores a file
 # that isn't its own. No database answer: the last good list for the same
@@ -715,8 +724,7 @@ def check_nickname_rules(problems):
 
 
 def course_id():
-    head = re.search(r'<head\b[^>]*\bdata-course="([^"]+)"', _read('index.html'))
-    return head.group(1).lower() if head else None
+    return COURSE
 
 
 def course_field(name):
@@ -904,9 +912,10 @@ def _run_npm(npm, *args):
     return None if code == 0 else f'{output}\n(exit: {code})'
 
 
-def run_checks():
+def run_checks(chosen):
     """--deploy and --draft: stops here, before anything is built, unless
-    every check in tools/checks passes."""
+    every check in tools/checks passes. The browser tests run for the chosen
+    courses, the others cover every course."""
     def stop(why):
         # The tools print signs like ✖ that an older Windows console can't.
         encoding = sys.stdout.encoding or 'ascii'
@@ -927,7 +936,8 @@ def run_checks():
         if failed:
             stop(f'{failed}\n\nThe check tools could not be installed.')
     for script, label in CHECKS:
-        failed = _run_npm(npm, 'run', '--silent', script)
+        only = ['--', *(f'--project={c}' for c in chosen)] if script == 'browser' else []
+        failed = _run_npm(npm, 'run', '--silent', script, *only)
         if failed:
             stop(f'{failed}\n\nFAILED: {label} (cd tools/checks, then  npm run {script}  to see it again).')
         print(f'  ok  {label}', flush=True)
@@ -999,7 +1009,7 @@ def publish_draft():
     print('Published.')
 
 
-# ── Prebuilt maths for Entire set (course/math/q<N>.json) ───────────────
+# ── Prebuilt maths for Entire set (courses/<course>/math/q<N>.json) ───────────────
 def prebuild_math():
     """Runs tools/math/prebuild.mjs (headless Edge or Chrome) so first-time
     visitors open Entire set without MathJax running. A failure only warns:
@@ -1015,7 +1025,7 @@ def prebuild_math():
         return 'WARNING prebuilt maths: Node.js not found, the files from the last run are packed'
     print('Prebuilding the maths of Entire set (headless browser, up to 90 s)...')
     try:
-        r = subprocess.run([node, script], cwd=SRC, capture_output=True, text=True, timeout=95)
+        r = subprocess.run([node, script, COURSE], cwd=SRC, capture_output=True, text=True, timeout=95)
     except subprocess.TimeoutExpired:
         return 'WARNING prebuilt maths: timed out, the files from the last run are packed'
     lines = [l for l in (r.stdout + r.stderr).splitlines() if l.strip()]
@@ -1024,24 +1034,58 @@ def prebuild_math():
     return 'Prebuilt maths:\n  ' + '\n  '.join(l.split('|')[0].strip() for l in lines)
 
 
+def site_addresses():
+    """Every file of the site, by address: the shared ones and the course's."""
+    shared = set()
+    for root, dirs, files in os.walk(SRC):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        rel_root = os.path.relpath(root, SRC)
+        for f in files:
+            if not (rel_root == '.' and f in SKIP_ROOT_FILES):
+                shared.add(os.path.normpath(os.path.join(rel_root, f)).replace(os.sep, '/'))
+    return sorted(a for a in shared | set(courses.course_files(COURSE))
+                  if os.path.splitext(a)[1].lower() not in SKIP_EXT and a not in SKIP_FILES)
+
+
 def main():
-    global ESBUILD
-    project = os.path.basename(SRC.rstrip(os.sep))
+    global COURSE
     args = sys.argv[1:]
-    if '--publish' in args:
-        publish_draft()
-        return
-    draft = '--draft' in args
-    deploying = '--deploy' in args or draft
-    no_hashes = '--no-nickname-hashes' in args
-    skip_checks = '--skip-checks' in args
-    args = [a for a in args if a not in ('--deploy', '--draft', '--no-nickname-hashes', '--no-prebuilt-math', '--skip-checks')]
-    if deploying:
-        if skip_checks:
+    if 'all' in args:
+        args.remove('all')
+        chosen = courses.COURSES
+    else:
+        chosen = [courses.course_argument(args, __doc__.split('<course> is', 1)[0].strip()
+                                          + '\n\n    python minify.py --deploy phys161   (or phys162, or all)')]
+    flags = {a for a in args if a.startswith('--')}
+    unknown = flags - {'--deploy', '--draft', '--publish', '--no-nickname-hashes', '--no-prebuilt-math', '--skip-checks'}
+    paths = [a for a in args if not a.startswith('--')]
+    if unknown or len(paths) > 1 or (paths and len(chosen) > 1):
+        sys.exit(f'Not understood: {" ".join(sorted(unknown) or paths)}\n{__doc__}')
+    if '--publish' not in flags and flags & {'--deploy', '--draft'}:
+        if '--skip-checks' in flags:
             print('WARNING --skip-checks: deploying without running tools/checks.')
         else:
-            run_checks()
-    zip_path = os.path.abspath(args[0]) if args else os.path.join(os.path.dirname(SRC), f'{project}-site.zip')
+            run_checks(chosen)
+    for i, COURSE in enumerate(chosen):
+        if len(chosen) > 1:
+            print(f'\n══ {course_field("appName")} ({COURSE}) ══', flush=True)
+        try:
+            if '--publish' in flags:
+                publish_draft()
+            else:
+                build(flags, paths[0] if paths else None)
+        except SystemExit:
+            if chosen[i + 1:]:
+                print(f'Stopped here: {", ".join(chosen[i + 1:])} not started.')
+            raise
+
+
+def build(flags, zip_path):
+    global ESBUILD
+    draft = '--draft' in flags
+    deploying = '--deploy' in flags or draft
+    no_hashes = '--no-nickname-hashes' in flags
+    zip_path = os.path.abspath(zip_path or os.path.join(SRC, '..', f'{course_field("appName").lower()}-site.zip'))
     ESBUILD = esbuild_path()
 
     stage = tempfile.mkdtemp(prefix='minify-')
@@ -1057,41 +1101,33 @@ def main():
     if math_note:
         print(math_note)
     try:
-        for root, dirs, files in os.walk(SRC):
-            dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
-            rel_root = os.path.relpath(root, SRC)
-            in_vendor = rel_root == 'vendor' or rel_root.startswith('vendor' + os.sep)
-            for f in files:
-                ext = os.path.splitext(f)[1].lower()
-                if (rel_root == '.' and f in SKIP_ROOT_FILES) or ext in SKIP_EXT:
-                    continue
-                src = os.path.join(root, f)
-                rel = os.path.normpath(os.path.join(rel_root, f))
-                rel_web = rel.replace(os.sep, '/')
-                dst = os.path.join(out, rel)
-                os.makedirs(os.path.dirname(dst), exist_ok=True)
-                before = os.path.getsize(src)
-                kind = 'copied'
-                if not in_vendor and ext in MINIFY_EXT:
-                    text = open(src, encoding='utf-8').read()
-                    if ext == '.js':
-                        mini, kind = esbuild(text, 'js'), 'js'
-                        check_js(rel_web, text, mini, problems)
-                    elif ext == '.css':
-                        mini, kind = esbuild(text, 'css'), 'css'
-                    elif ext == '.html':
-                        mini, kind = minify_html(text), 'html'
-                        check_html(rel_web, mini, problems)
-                    else:
-                        data = json.loads(text)
-                        mini, kind = json.dumps(data, ensure_ascii=False, separators=(',', ':')), 'json'
-                        if json.loads(mini) != data:
-                            problems.append(f'{rel_web}: JSON data changed')
-                    with open(dst, 'w', encoding='utf-8', newline='\n') as fh:
-                        fh.write(mini)
+        for rel_web in site_addresses():
+            ext = os.path.splitext(rel_web)[1].lower()
+            src = courses.find(COURSE, rel_web)
+            dst = os.path.join(out, *rel_web.split('/'))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            before = os.path.getsize(src)
+            kind = 'copied'
+            if not rel_web.startswith('vendor/') and ext in MINIFY_EXT:
+                text = _read(rel_web)
+                if ext == '.js':
+                    mini, kind = esbuild(text, 'js'), 'js'
+                    check_js(rel_web, text, mini, problems)
+                elif ext == '.css':
+                    mini, kind = esbuild(text, 'css'), 'css'
+                elif ext == '.html':
+                    mini, kind = minify_html(text), 'html'
+                    check_html(rel_web, mini, problems)
                 else:
-                    shutil.copy2(src, dst)
-                s = stats[kind]; s[0] += 1; s[1] += before; s[2] += os.path.getsize(dst)
+                    data = json.loads(text)
+                    mini, kind = json.dumps(data, ensure_ascii=False, separators=(',', ':')), 'json'
+                    if json.loads(mini) != data:
+                        problems.append(f'{rel_web}: JSON data changed')
+                with open(dst, 'w', encoding='utf-8', newline='\n') as fh:
+                    fh.write(mini)
+            else:
+                shutil.copy2(src, dst)
+            s = stats[kind]; s[0] += 1; s[1] += before; s[2] += os.path.getsize(dst)
 
         bundles = []
         if not problems:
@@ -1123,7 +1159,7 @@ def main():
             if draft:
                 keep_draft(stage, pages_project)
                 print('All checks passed. Preview deployed; the live site is unchanged. '
-                      'Put this exact build live with:  python minify.py --publish')
+                      'Put this exact build live with:  python minify.py --publish ' + COURSE)
             else:
                 # A preview kept from before is older than what is live now.
                 shutil.rmtree(_draft_dir(course_id()), ignore_errors=True)

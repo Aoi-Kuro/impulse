@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HOSTS = {
     'impulsus.pages.dev': 'https://impulsus.pages.dev',
     'lumenus.pages.dev': 'https://lumenus.pages.dev',
-    # python -m http.server 8000 (opened with a seb:// link)
+    # python serve.py phys161 --port 8000 (opened with a seb:// link)
     'localhost': 'http://localhost:8000',
     '127.0.0.1': 'http://127.0.0.1:8000',
 }

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head data-course="phys161">
+<head data-course="{{site.course}}">
 <!-- Manual Edit -->
 <!-- Calm start: the logo shows at once, and the rest of the page stays
      under a plain cover while it is put together (fonts, the greeting,
@@ -237,7 +237,7 @@
   // that needs a font not already loaded below fetches it once.
   (function () {
     var THEMES = [
-      { id: 'default',   name: 'Impulse',    fonts: '' },
+      { id: 'default',   name: '{{site.appName}}',    fonts: '' },
       { id: 'paper',     name: 'Paper',      fonts: 'family=Literata:wght@400;500;600;700&family=Fraunces:wght@500;600;700' },
       { id: 'blueprint', name: 'Blueprint',  fonts: '' },
       { id: 'chalk',     name: 'Chalkboard', fonts: 'family=Nunito:wght@400;600;700;800&family=Patrick+Hand' },
@@ -287,32 +287,27 @@
 <meta property="og:type"        content="website" />
 <!-- No og:/twitter:description on purpose: link previews show only the
      title and the picture. -->
-<meta property="og:title"       content="Impulse Practice App" />
+<meta property="og:title"       content="{{site.appName}} Practice App" />
 <meta property="og:image"       content="course/preview.png" />
-<meta property="og:url"         content="https://impulsus.pages.dev/" />
+<meta property="og:url"         content="{{site.siteUrl}}" />
 <meta name="twitter:card"       content="summary_large_image" />
-<meta name="twitter:title"      content="Impulse Practice App" />
+<meta name="twitter:title"      content="{{site.appName}} Practice App" />
 <meta name="twitter:image"      content="course/preview.png" />
 
 <!-- ── Search engines ───────────────────────────────────────────────────────
      The snippet under the result and the one address Google should list.
-     minify.py (seo_files) rewrites these three, og:url, the site name
-     below and the <noscript> text with the built course's ogDescription,
-     siteUrl and appName from
-     js/course-config.js, and writes robots.txt, sitemap.xml and the Google
+     The course's own values come from js/course-config.js through the
+     placeholders below. minify.py (seo_files) writes robots.txt,
+     sitemap.xml and the Google
      verification file next to the page. The verification code is the site
      owner's Google Search Console account, the same for both courses. ── -->
-<meta name="description" content="Interactive physics practice exams: kinematics, dynamics, thermodynamics & more. Instant feedback with scoring." />
-<link rel="canonical" href="https://impulsus.pages.dev/" />
+<meta name="description" content="{{site.ogDescription}}" />
+<link rel="canonical" href="{{site.siteUrl}}" />
 <!-- Site name Google shows above the result (instead of the host's):
-     the course's appName and siteUrl, filled in by minify.py too. -->
-<meta property="og:site_name" content="Impulse" />
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Impulse","url":"https://impulsus.pages.dev/"}</script>
+     the course's appName and siteUrl. -->
+<meta property="og:site_name" content="{{site.appName}}" />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"{{site.appName}}","url":"{{site.siteUrl}}"}</script>
 <meta name="google-site-verification" content="DCPyWT5CBFRdrr0s67IfNQVCyDgTUht_J4kHFWtp35Y" />
-<!-- ── Keep these two lines' course-config.js values (display.ogDescription
-     etc.) in sync with whatever you paste here — they're intentionally
-     duplicated, not read from each other. ─────────────────────────────── -->
-
 <!-- ── Course identity — must load before ANY script that reads
      STORAGE_PREFIX/SUPABASE_URL/SUPABASE_PUBLISHABLE_KEY (banner-manager.js
      and the rest). Here in <head>, after the meta tags it updates and
@@ -324,16 +319,16 @@
 <script src="js/lockdown.js"></script>
 <!-- Placeholder for crawlers that don't run JS; the tab shows APP_NAME
      ("Impulse" / "Lumen") from course-config.js. -->
-<title>Impulse</title>
+<title>{{site.appName}}</title>
 <script>document.title = APP_NAME;</script>
 
 
-<link rel="icon" type="image/png" href="/favicon/favicon-96x96.png?v=1.0.6" sizes="96x96" />
-<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg?v=1.0.6" />
-<link rel="shortcut icon" href="/favicon/favicon.ico?v=1.0.6" />
-<link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png?v=1.0.6" />
-<meta name="apple-mobile-web-app-title" content="Impulse" />
-<link rel="manifest" href="/favicon/site.webmanifest?v=1.0.6" />
+<link rel="icon" type="image/png" href="/favicon/favicon-96x96.png?v=1.0.7" sizes="96x96" />
+<link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg?v=1.0.7" />
+<link rel="shortcut icon" href="/favicon/favicon.ico?v=1.0.7" />
+<link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png?v=1.0.7" />
+<meta name="apple-mobile-web-app-title" content="{{site.appName}}" />
+<link rel="manifest" href="/favicon/site.webmanifest?v=1.0.7" />
 
 <!-- ── Google Sans Flex (official, free under SIL OFL via Google Fonts) —
      used only for the "Gemini" bot label/messages in the forum, so the
@@ -524,7 +519,7 @@
 
 <!-- For readers and crawlers without JavaScript: what the site is.
      minify.py (seo_files) fills in the built course's ogDescription. -->
-<noscript><p class="noscript-summary">Interactive physics practice exams: kinematics, dynamics, thermodynamics &amp; more. Instant feedback with scoring. This site needs JavaScript.</p></noscript>
+<noscript><p class="noscript-summary">{{site.ogDescription}} This site needs JavaScript.</p></noscript>
 
 <!-- Settings > Display > Colour correction. One colour matrix per type,
      applied to <html> (css/settings.css), so every colour on the page goes
@@ -1105,7 +1100,7 @@
         </div>
         <div class="cl-actions">
           <button type="button" class="cl-chip" id="fieldLinesToggle" aria-pressed="false" aria-label="Field lines" onclick="toggleFieldLines()" title="Show field lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"></path></svg><span class="cl-chip-label">Field lines</span></button>
-          <a class="cl-chip" href="https://github.com/Aoi-Kuro/impulse" data-github-path="" target="_blank" rel="noopener" title="View source on GitHub">GitHub<svg class="cl-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7"></path><path d="M8 7h9v9"></path></svg></a>
+          <a class="cl-chip" href="https://github.com/{{site.githubRepo}}" data-github-path="" target="_blank" rel="noopener" title="View source on GitHub">GitHub<svg class="cl-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7"></path><path d="M8 7h9v9"></path></svg></a>
         </div>
       </div>
       <p class="rd-lead">You’re on <strong id="changelogCurrent">—</strong><span id="changelogDate" data-built="" hidden></span>. Newest first.</p>
@@ -1777,7 +1772,7 @@
           <span class="license-badge lic-badge-blue">AGPL-3.0</span>
         </div>
         <p>The source code of this site is © 2026 Ansar Seitkali and contributors, licensed under the <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener license">GNU Affero General Public License v3.0</a>.</p>
-        <p>You may use, modify and share it, as long as modified versions stay under the same license and keep their source code available, including to people who use a modified version over a network, such as a hosted copy of this site. Copyright and attribution notices must be kept. The source code is on <a href="https://github.com/Aoi-Kuro/impulse" data-github-path="" target="_blank" rel="noopener">GitHub</a>.</p>
+        <p>You may use, modify and share it, as long as modified versions stay under the same license and keep their source code available, including to people who use a modified version over a network, such as a hosted copy of this site. Copyright and attribution notices must be kept. The source code is on <a href="https://github.com/{{site.githubRepo}}" data-github-path="" target="_blank" rel="noopener">GitHub</a>.</p>
       </section>
 
       <section class="license-card" id="lic-names" aria-labelledby="lic-names-h">

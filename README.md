@@ -1,15 +1,22 @@
 # Impulse & Lumen — Physics Practice Quiz Platform
 
-This repository is the **framework** for a physics practice-quiz site. One
-course's content (currently PHYS 161; previously PHYS 162) lives inside it in a
-form that is designed to be swapped out wholesale, so the same codebase can be
-redeployed for a different course as a separate site with its own database.
-The procedure is described in [Deploying a new course](#deploying-a-new-course).
+This repository holds **two sites** built from the same code: **Impulse**
+(PHYS 161) and **Lumen** (PHYS 162). Everything outside `courses/` is shared;
+each course keeps its problems, figures, icons and texts in its own folder
+there. The sites stay separate: own address, own database, own student
+accounts, and each is deployed by name.
 
-> Live site: https://impulsus.pages.dev
->
-> Live site: https://lumenus.pages.dev
->
+| | Impulse | Lumen |
+|---|---|---|
+| Course | PHYS 161 | PHYS 162 |
+| Folder | `courses/phys161/` | `courses/phys162/` |
+| Preview | `python serve.py phys161` | `python serve.py phys162` |
+| Deploy | `python minify.py --deploy phys161` | `python minify.py --deploy phys162` |
+| Live site | https://impulsus.pages.dev | https://lumenus.pages.dev |
+
+A change to shared code is made once and reaches both sites. Adding another
+course is described in [Deploying a new course](#deploying-a-new-course).
+
 > Source: https://github.com/Aoi-Kuro/impulse
 
 ---
@@ -77,7 +84,7 @@ The procedure is described in [Deploying a new course](#deploying-a-new-course).
 - [Checks](#checks)
 - [Building for deployment (`minify.py`)](#building-for-deployment-minifypy)
 - [Deploying a new course](#deploying-a-new-course)
-- [Manual-swap items](#manual-swap-items)
+- [What is filled in per course](#what-is-filled-in-per-course)
 - [Versioning](#versioning)
 - [License](#license)
 
@@ -120,8 +127,8 @@ The procedure is described in [Deploying a new course](#deploying-a-new-course).
 
 The site itself has no `package.json` and needs no `npm install` (only the
 checks in `tools/checks/` do, see [Checks](#checks)). The only development
-requirement is a static file server (see [Running locally](#running-locally));
-Python 3 runs the deploy build (`minify.py`), the figure generator
+requirement is Python 3: it runs the preview server (`serve.py`, see
+[Running locally](#running-locally)), the deploy build (`minify.py`), the figure generator
 (`tools/figures/`) and the answer-engine build (`vendor-src/pt-answer/`).
 
 ---
@@ -147,7 +154,8 @@ impulse/
 ├── _redirects               /check, the PDF check link
 ├── 404.html                 Any missing address (without it Pages answers
 │                            every missing file with index.html)
-├── minify.py                Builds the minified site and checks
+├── serve.py                 Previews a course on this computer
+├── minify.py                Builds a course's minified site and checks
 │                            site-version.json; zips it, or with --deploy
 │                            deploys it (and cloudflare/) with wrangler
 ├── cloudflare/
@@ -169,47 +177,53 @@ impulse/
 │   ├── checks/              Linter, static tests, browser tests (see Checks)
 │   ├── seb/make_config.py   Writes seb/*.seb
 │   ├── themes/build_themes.py  Writes css/themes.css
-│   ├── math/prebuild.mjs    Writes course/math/ (the saved Entire Set maths)
+│   ├── courses.py           Puts a course and the shared files together
+│   │                        (used by serve.py, minify.py and the tools)
+│   ├── math/prebuild.mjs    Writes courses/<id>/math/ (the saved Entire Set maths)
 │   ├── fonts/build_fredoka_extra.py  Writes vendor/fonts/fredoka-extra/
-│   └── figures/             Generator of course/figures/ (Python):
+│   └── figures/             Generator of the figures (Python):
 │       ├── svgkit.py        Tiny SVG drawing kit, theme colour names
-│       ├── quiz1.py .. quiz4.py  One function per redrawn image + FIGURES table
 │       ├── manual.py        The manual's own demo drawings (no original image)
-│       ├── inertia.py       The moments of inertia handout's drawings (Set 2)
-│       ├── export.py        Writes course/figures/quizN.js, manual.js, inertia.js
+│       ├── export.py        Writes a course's figures/ from its drawings/
 │       └── preview.py       Before/after review page (preview/, git-ignored)
 │
-├── course/                  ★ Everything specific to the deployed course
-│   ├── quizzes/
-│   │   ├── quiz1.js .. quiz4.js   Problem banks: Quiz_N_Problems and
-│   │   │                          Quiz_N_Retired arrays (+ optional
-│   │   │                          Quiz_N_Gaps)
-│   │   ├── quiz1-mistakes.js .. quiz4-mistakes.js   Common wrong answers and
-│   │   │                       short notes, shown by js/common-mistakes.js
-│   │   ├── handouts.js      Exam handouts per quiz (QUIZ_HANDOUTS), shown
-│   │   │                       by js/handout.js
-│   │   └── quizzes.js       QUIZZES registry + id/number helpers
-│   ├── adaptive-model.js    Adaptive ML model (written by the training
-│   │                        scripts, never by hand; see Adaptive ML)
-│   ├── images/quiz_1..4/    Figure images referenced from problem text
-│   │                        (+ quiz_2/handout-inertia.webp, the original
-│   │                        handout)
-│   ├── figures/quiz1.js .. quiz4.js  Redrawn SVG for those images, by file
-│   │                        name (generated by tools/figures/export.py);
-│   │                        manual.js: the manual's demo drawings, by name;
-│   │                        inertia.js: the handout's drawings, by name
-│   ├── animations/quiz1.js .. quiz4.js, manual.js  Animations of
-│   │                        some redrawn figures (hand-written;
-│   │                        js/figure-anim.js plays them)
-│   ├── splashes.json        Main-menu splash text pool
-│   ├── manual.json          User manual content (sections/subsections)
-│   ├── offline-laws.json    "Law of the moment" pool for offline.html
-│   ├── preview.png          Open Graph / Twitter card image
-│   └── course.json          Historical reference only — not loaded by
-│                            anything (see below)
+├── courses/                 ★ What differs between the courses
+│   ├── phys161/             Impulse
+│   └── phys162/             Lumen; both have the same layout:
+│       ├── quizzes/
+│       │   ├── quiz1.js .. quiz4.js   Problem banks: Quiz_N_Problems and
+│       │   │                  Quiz_N_Retired arrays (+ optional Quiz_N_Gaps)
+│       │   ├── quiz1-mistakes.js .. quiz4-mistakes.js   Common wrong answers
+│       │   │                  and short notes, shown by js/common-mistakes.js
+│       │   ├── handouts.js  Exam handouts per quiz (QUIZ_HANDOUTS), shown by
+│       │   │                  js/handout.js
+│       │   └── quizzes.js   QUIZZES registry + id/number helpers
+│       ├── images/quiz_1..4/  Figure images referenced from problem text
+│       ├── figures/         Redrawn SVG for those images, by file name
+│       │                    (generated by tools/figures/export.py); inertia.js:
+│       │                    the handout's drawings (empty for PHYS 162)
+│       ├── drawings/        What figures/ is generated from: quizN.py with one
+│       │                    function per image, inertia.py; PHYS 162 also has
+│       │                    hand-drawn SVGs in handmade/. Not deployed
+│       ├── animations/      Animations of some redrawn figures (hand-written;
+│       │                    js/figure-anim.js plays them)
+│       ├── math/            Saved Entire Set maths (git-ignored)
+│       ├── adaptive-model.js  Adaptive ML model (written by the training
+│       │                    scripts, never by hand; see Adaptive ML)
+│       ├── splashes.json    Main-menu splash text pool
+│       ├── offline-laws.json  "Law of the moment" pool for offline.html
+│       ├── preview.png      Open Graph / Twitter card image
+│       ├── favicon/         The course's icons
+│       ├── downloads/       The course's Windows installer
+│       └── course.json      Texts filled into shared files, and the course's
+│                            own remote settings. Not deployed
+│
+├── course/                  The shared part of the site's /course/ addresses:
+│                            manual.json (the user manual) and the manual's own
+│                            demo figures and animations
 │
 ├── js/                      ★ Framework code, identical across courses
-│   ├── course-config.js     Loads first. Per-course keys/settings → globals
+│   ├── course-config.js     Loads first. Both courses' keys/settings → globals
 │   ├── site-config.js       Settings read from site-version.json: poll
 │   │                        intervals, kill switches, sync pause
 │   ├── db-status.js         Notices the database is off; the offline box
@@ -310,7 +324,7 @@ impulse/
 │   ├── gemini-logo.svg      Gemini bot avatar in the forum
 │   └── offline/{dark,light}.webp  offline.html illustration
 │
-├── favicon/                 Favicon set + site.webmanifest ("Impulse")
+├── favicon/                 site.webmanifest (the icons are in courses/)
 │
 ├── vendor/                  Vendored third-party code (no CDN needed)
 │   ├── mathjax/             MathJax bundle + STIX Two woff fonts
@@ -334,32 +348,46 @@ impulse/
 
 ## The multi-course architecture
 
-The repository is deployed once per course, each time as a completely separate
-Cloudflare Pages project + Supabase project (and, eventually, a separate GitHub
-repository). Releasing a different course consists of replacing the contents
-of `course/`, filling in that course's entry in `js/course-config.js`, and
-hand-editing a small, well-marked set of values that cannot be centralized. The
-release step is manual and copy-based rather than templated at build time.
+One repository, two sites. Each course is its own Cloudflare Pages project and
+its own Supabase project; a student's account, progress and forum messages
+exist only on one of them.
 
-### `course/` — swapped wholesale
+### `courses/<id>/`: one folder per course
 
-Everything in `course/` is real content that differs between courses: problem
-banks, figure images, their redrawn SVGs and animations, splash text, the
-manual, the offline-page law list and the preview image. For a different course, the
-entire folder's contents are replaced with that course's versions. The
-drawings behind `course/figures/` (`tools/figures/quizN.py`) are
-course-specific too, although they live outside `course/`.
+Pages don't know about this folder: they ask for `course/quizzes/quiz1.js` or
+`favicon/favicon.ico` as any site would. `tools/courses.py` decides which file
+that is, and both the preview (`serve.py`) and the build (`minify.py`) use it,
+so what you see locally is what gets deployed:
 
-`course/course.json` is **historical only**. It used to be a copy-paste
-reference for titles and meta text; nothing loads it today (it is only listed
-in the offline-mode download manifest). The eyebrow labels and the tab titles
-are driven by `js/course-config.js`; the static meta tags are covered under
-[Manual-swap items](#manual-swap-items).
+| Address on the site | File in the repository |
+|---|---|
+| `/favicon/…`, `/downloads/…` | `courses/<id>/favicon/…`, `courses/<id>/downloads/…` |
+| `/course/…` | `courses/<id>/…` |
+| anything else | the same path |
+
+When the course has no such file, the shared one at the same path is used
+(that is how both get `course/manual.json`). Wherever this README, the code or
+a problem's text says `course/…`, it means the address; the file is in the
+course's folder. `drawings/` and `course.json` are never served or deployed.
+
+### Courses in the shared files
+
+A shared file that needs the course's name or address has a placeholder, such
+as `{{site.appName}}` or `{{site.siteUrl}}`. The preview and the build fill it
+in; an unknown one stops them. The values come from `js/course-config.js`
+(`course`, `appName`, `siteUrl`, `siteHost`, `githubRepo`, `ogDescription`) and
+from `"text"` in `courses/<id>/course.json` (the manual's and privacy page's
+wording). A one-course sentence doesn't need new code: add a name to `"text"`
+in both `course.json` files and use it as a placeholder.
+
+Don't write `if (course is PHYS 162)` in shared code. Add a setting to
+`js/course-config.js` for both courses and read that, so the difference stays
+in one place.
 
 ### `js/course-config.js` — the live switch
 
-This is the only framework file that knows about multiple courses, and the only
-place where per-course keys live:
+The only script that knows about more than one course, and the only place where
+per-course keys live:
 
 ```js
 const COURSES = {
@@ -368,7 +396,7 @@ const COURSES = {
     supabase: { url: '...', publishableKey: '...' },
     pushVapidPublicKey: '...',
     quizSettings: { size: 6, cumulativePrevCount: 3 },
-    pinnedMessageId: 336,
+    pinnedMessageId: 1,
     changelogScope: 2,
     display: { courseCode: 'PHYS162', ogDescription: '...', twitterDescription: '...', siteUrl: '...' },
   },
@@ -384,11 +412,10 @@ const COURSES = {
 };
 ```
 
-The active course is read from `document.head.dataset.course`, i.e. the
-`<head data-course="phys161">` attribute at the top of `index.html`,
-`offline.html` **and** `editor/index.html`. An unknown value logs an error and
-falls back to `phys162`. The file exposes these globals, which every other file
-reads instead of hardcoding values:
+The active course is read from `<head data-course="…">` in `index.html`,
+`offline.html` **and** `editor/index.html`, which the preview and the build fill
+in. An unknown value logs an error and falls back to `phys162`. The file exposes
+these globals, which every other file reads instead of hardcoding values:
 
 | Global | Used for |
 |---|---|
@@ -400,8 +427,8 @@ reads instead of hardcoding values:
 | `QUIZ_CUMULATIVE_PREV_COUNT` | In cumulative mode, how many of the `QUIZ_SIZE` problems come from earlier quizzes; the rest come from the selected quiz. Must be `<= QUIZ_SIZE` (an error is logged otherwise). |
 | `FORUM_PINNED_MESSAGE_ID` | The `forum_messages` row shown pinned at the top of the forum. No default exists; an error is logged when it is missing and the banner stays hidden. |
 | `COURSE_CHANGELOG_SCOPE` | Filters changelog entries (see below). When missing, every entry is shown unfiltered and an error is logged. |
-| `COURSE_CODE` / `COURSE_CODE_DISPLAY` / `APP_NAME` | `"PHYS161"`, `"PHYS 161"`, `"Impulse"` (`"Lumen"` on PHYS162, from `display.appName`). The course code sets the four eyebrow labels. `APP_NAME` sets the tab titles (`Impulse`, `Impulse | Offline`, `Impulse | Editorial`)\| Offline`, `Impulse \| Editorial`) and, in-browser only, the OG/Twitter titles (`Impulse Practice App`); link-preview crawlers never see that (see [Manual-swap items](#manual-swap-items)). |
-| `CUBE_TOP` / `CUBE_SIDE` | The logo cube's top and coloured side, from `display.cubeTop` / `cubeSide` (PHYS 161: red top, blue side; PHYS 162: blue top, red side). They drive the tumble, the solve-all celebration, the name's letter tints and the PDF cube; `favicon/` and `course/preview.png` are files of each course and carry the same colours. |
+| `COURSE_CODE` / `COURSE_CODE_DISPLAY` / `APP_NAME` | `"PHYS161"`, `"PHYS 161"`, `"Impulse"` (`"Lumen"` on PHYS162, from `display.appName`). The course code sets the four eyebrow labels. `APP_NAME` sets the tab titles (`Impulse`, `Impulse \| Offline`, `Impulse \| Editorial`) and, in-browser only, the OG/Twitter titles (`Impulse Practice App`); link-preview crawlers read the same text from the page itself (see [What is filled in per course](#what-is-filled-in-per-course)). |
+| `CUBE_TOP` / `CUBE_SIDE` | The logo cube's top and coloured side, from `display.cubeTop` / `cubeSide` (PHYS 161: red top, blue side; PHYS 162: blue top, red side). They drive the tumble, the solve-all celebration, the name's letter tints and the PDF cube; the icons and `preview.png` are files of each course and carry the same colours. |
 
 A course without `quizSettings` falls back to phys162's values (6, 3). The file
 must load before anything that reads `STORAGE_PREFIX`, so it is the first
@@ -426,12 +453,31 @@ shown for every course; any other value must equal a course's
 - The version badge on the changelog button shows the latest *visible*
   entry's version.
 
-### What stays framework (shared)
+### The two courses
 
-All of `js/` (apart from the per-course block in `course-config.js`), `css/`,
-`editor/`, `images/`, `favicon/` and `vendor/` are identical across
-deployments. `js/data/changelog.js` stays framework-side as well: it is the
-platform's development history, not course content.
+| Set | Impulse (PHYS 161) | Lumen (PHYS 162) |
+|---|---|---|
+| 1 | Kinematics & Dynamics, 150 problems | Electricity & Fields, 84 problems |
+| 2 | Energy, Momentum & Rotation, 150 problems | Circuits & Magnetism, 100 problems |
+| 3 | Gravity and Waves, 145 problems | Electromagnetism, 100 problems |
+| 4 | Heat and Thermodynamics, 150 problems | Light & Optics, 89 problems |
+
+What is particular to **Lumen**:
+
+- **Source of the problems.** Every set follows the official exam, problem
+  for problem: P*n* on the site is P*n* in the exam, with the same numbers
+  and answers. Set 1 is the exam's own wording; Sets 2-4 keep the formatted
+  text of the earlier PHYS 162 site wherever it already matched the exam,
+  and use the exam's wording where it did not. Answers are stated in the
+  exam's units (nC, nF, ...). Exam 1's P19 integral is written into the
+  problem as a formula; two answer-key notes (Exam 1 P23, Exam 3 P63) are
+  left out.
+- **Figures.** Most redraws are hand-drawn SVGs from the earlier site, in
+  `courses/phys162/drawings/handmade/`; the rest are drawn in `quiz1.py` and
+  `quiz3.py` next to it. See [Redrawn problem figures](#redrawn-problem-figures).
+- **Empty so far:** common-mistake notes, figure animations and exam handouts
+  (there were none).
+- **Random quiz size:** 6 problems (7 on Impulse).
 
 ---
 
@@ -540,7 +586,7 @@ for a fifth quiz: the `<script>` tags in `index.html` (the bank in tier 1,
 `js/stats.js` (`[1,2,3,4]`), the `--q1..--q4` series colors in `css/stats.css`,
 `OFFLINE_CORE_FILES` in `js/offline-mode.js` (bank and figures),
 `loadAllProblems()` in `editor/editor.js` (`[1, 2, 3, 4]`), and `QUIZZES` in
-`tools/figures/export.py` (with a new `tools/figures/quizN.py`). Animations
+`tools/figures/export.py` (with a new `courses/<id>/drawings/quizN.py`). Animations
 are optional: a quiz gets a `course/animations/quizN.js` (in the tier-2 list
 and `OFFLINE_CORE_FILES`) only once one of its figures has one.
 
@@ -826,6 +872,8 @@ weights). Retrained on 28 November 2026, after the last exam: PHYS 161
 `public.quiz_attempts` read-only, build the answer table
 (`SP_ALL_FILE=<export> build_table.py <repo> <table>`), then
 `SP_ANSWERS=<table> export_model.py <repo>` writes `course/adaptive-model.js`
+(a path from before the two courses shared a repository: move the file to
+`courses/<id>/`)
 (or `export_empty.py` for a course without enough data). Then bump the
 version and deploy as usual.
 
@@ -846,8 +894,8 @@ two devices changing the same set before either syncs keep the newer one.
 ### Exam handouts
 
 Material students were given in the exam, shown on the site the same way.
-Set 2 has one: the table of moments of inertia (eight bodies, each with its
-drawing, name and formula).
+PHYS 161's Set 2 has one: the table of moments of inertia (eight bodies, each
+with its drawing, name and formula). PHYS 162 has none.
 
 - **Data** (`course/quizzes/handouts.js`): `QUIZ_HANDOUTS`, keyed by quiz
   number, holds `title`, a one-line `note`, the original `image`, the
@@ -867,7 +915,7 @@ drawing, name and formula).
   of the drawings (`redrawnFigure`, from `js/figure-style.js`) with MathJax
   formulas; off, the original image. It fades like `.modal-backdrop` and
   closes with ✕, Esc or a click outside, giving focus back to the button.
-- **Drawings**: `tools/figures/inertia.py`, exported by `export.py` to
+- **Drawings**: `courses/phys161/drawings/inertia.py`, exported by `export.py` to
   `course/figures/inertia.js` (`REDRAWN_FIGURES['inertia']`, by name). They
   are not inside `.fig-img-wrap`, so the figure-swap observer leaves them
   alone.
@@ -1212,25 +1260,39 @@ default) picks which one is shown; off shows the original images.
   `course/figures/` (and `course/animations/`); the `@gemini` bot still
   receives the original image.
 
-**Making or changing a drawing** (`tools/figures/`, Python 3, not deployed):
+**Making or changing a drawing** (`tools/figures/` and the course's
+`drawings/`, Python 3, not deployed):
 
 1. `svgkit.py` is a small drawing kit (`Fig` with lines, arrows, arcs, text,
    vectors, …) whose colour names (`INK`, `PAPER`, `BLUE`, `RED`, `DARK`,
    `GOLD`) are the CSS variables above. Coordinates are SVG units, y down;
    angles in degrees, 0 = east.
-2. `quizN.py` has one function per image and a `FIGURES` table of
+2. `courses/<id>/drawings/quizN.py` has one function per image and a `FIGURES` table of
    `(image number, function, caption, problems using it)`; image number 0 is
    `unnamed.webp`, n is `unnamed(n).webp`.
-3. `python tools/figures/export.py` rewrites `course/figures/quiz1..4.js`
+3. `python tools/figures/export.py phys161` rewrites that course's `figures/quiz1..4.js`
    (and `manual.js` from `manual.py` and `inertia.js` from `inertia.py`, whose
    `FIGURES` rows have a name where the quizzes have an image number).
-4. `python tools/figures/preview.py N` writes
-   `tools/figures/preview/qN/index.html`: every original next to its redraw,
+4. `python tools/figures/preview.py phys161 N` writes
+   `tools/figures/preview/phys161/qN/index.html`: every original next to its redraw,
    with a switcher for every theme in light and dark (`preview/` is
    git-ignored).
 
 A new problem image shows as the original until a drawing for it is added
 and exported.
+
+**Hand-drawn figures.** Most PHYS 162 redraws were drawn by hand for the
+earlier site. They live as plain SVG files in
+`courses/phys162/drawings/handmade/quizN/<image name>.svg` (e.g.
+`unnamed(5).svg` for `unnamed(5).webp`), each scaled so its viewBox width is
+the width it is shown at, and use the same colour variables as the generated
+drawings. `export.py` takes a hand-drawn file in preference to a drawing in
+`quizN.py` for the same image; to use the generated one instead, list the
+image number in that module's `PREFER_DRAWN`. A drawing's credit, if it has
+one, is kept in `handmade/quizN/credits.json` and sits in the problem text
+as a `.fig-attr` badge beside the image, so it stays when the redraw
+replaces it. To change a hand-drawn figure, edit its SVG file and re-run
+`export.py phys162`.
 
 ### Animated figures
 
@@ -1271,7 +1333,7 @@ them when play is pressed (`figAnimSetting()`).
   `start(state)` / `end(state)`; `u` is the one-shot's progress or the
   loop's phase, 0..1, and `u = 0` must leave the drawing exactly as drawn.
 - **Moving parts are tagged in the drawing**, not found by coordinates: the
-  figure functions in `tools/figures/quizN.py` wrap them in
+  figure functions in the course's `drawings/quizN.py` wrap them in
   `<g data-part="…">` and put the geometry an animation needs in
   `data-geom` (e.g. a path's start and end). Labels, axes and force arrows
   stay where they are drawn unless they belong to the moving part: the
@@ -1289,7 +1351,7 @@ them when play is pressed (`figAnimSetting()`).
   the cycle a p–V path takes. With nothing to go on it falls back to a
   sensible default.
 - **p–V paths** (quiz 4): the segments and arrowheads are tagged
-  (`seg()` / `head_tag()` in `tools/figures/quiz4.py`: a segment named by
+  (`seg()` / `head_tag()` in `courses/phys161/drawings/quiz4.py`: a segment named by
   its end states in drawn order, a line or a cubic Bézier; a head's place
   and whether it points with or against the drawing). `pvCycle` walks the
   path the problem names at an even pace, so each of its arrowheads goes
@@ -1417,7 +1479,7 @@ Animated now:
   along a → b → c, and for P99, which asks for the work, the area under the
   path filling in.
 
-To animate another figure: tag its moving parts in `tools/figures/quizN.py`
+To animate another figure: tag its moving parts in the course's `drawings/quizN.py`
 and run `export.py`, add a spec to `course/animations/quizN.js` (create the
 file for a new quiz and add it to the tier-2 loader list in `index.html`
 and to `OFFLINE_CORE_FILES` in `js/offline-mode.js`).
@@ -1668,11 +1730,16 @@ check.
 Once a key has shipped, never rename it or change its meaning: tabs on older
 builds keep reading the old name.
 
+**One course only.** `site-version.json` is shared, so a change there reaches
+both sites. To change one of them (pausing the sync of a course whose database
+is down, say), put the same keys in `"siteVersion"` in that course's
+`courses/<id>/course.json`; they win over the shared file.
+
 **How to use it**
 
 1. Fill in the placeholder in `site-version.json` (leave `version` alone
    unless this is also a release).
-2. Run `python minify.py`. It stops on a typo or an invalid value and ends
+2. Run `python minify.py phys161` (or `phys162`). It stops on a typo or an invalid value and ends
    with a list of what the file will make open tabs do; read that list.
 3. Deploy the zip. Visible tabs pick the change up at their next update
    check: within 15 minutes by default (`poll.update`). Hidden tabs make no
@@ -1813,7 +1880,7 @@ one bundle of each, so other visitors never download them.
 
 - **Configs:** `python tools/seb/make_config.py` rewrites `seb/*.seb`. A new host
   goes in that script's `HOSTS` and in `LOCKDOWN_HOSTS` in `js/lockdown.js`.
-- **Trying it locally:** run `python -m http.server 8000` on port 8000 exactly,
+- **Trying it locally:** run `python serve.py phys161 --port 8000`, port 8000 exactly,
   open `http://localhost:8000/`, and choose Lockdown browser. Save your work first: SEB
   takes over the screen, full screen with no taskbar. To leave, use the exit
   icon in the top bar, or Ctrl+Q if the site won't load (no quit password).
@@ -2434,7 +2501,7 @@ the same course and project (kept in `%LOCALAPPDATA%/impulse-minify/`).
 `cloudflare/functions/solutions-copy.ts` hands out every published solution as
 of the last deploy. The copy is part of that function, so it is never a file of
 the site that could be downloaded past a check. `minify.py --deploy` reads the
-rows from this course's database with the columns Go offline downloads
+rows from the course's database with the columns Go offline downloads
 (`SOLUTIONS_ROW_COLUMNS` in `js/solutions.js`), drops each figure's TikZ source
 (the page draws only the compiled steps), compresses them with brotli quality 5
 (through Node, which wrangler needs anyway) and writes
@@ -2609,7 +2676,7 @@ Course-scoped keys start with `STORAGE_PREFIX` (shown as `<p>`).
 | IndexedDB | `flux-notif-mute` | "Go silent" flag for `sw.js`. |
 | IndexedDB | `flux-offline-mode` | Offline-mode expiry for `sw.js`. |
 | IndexedDB | `flux-sw-meta` | Time of `sw.js`'s last precache refill (purge limit). |
-| Cache Storage | `CACHE_NAME` (e.g. `phys161-offline-v13`) | offline.html and its assets. |
+| Cache Storage | `CACHE_NAME` (e.g. `phys161-offline-v15`) | offline.html and its assets. |
 | Cache Storage | `flux-offline-mode-v1` | Full offline-mode download. |
 | BroadcastChannel | `<p>-solve-all-sync` | Same-browser Solve-All coordination. |
 
@@ -2617,18 +2684,19 @@ Course-scoped keys start with `STORAGE_PREFIX` (shown as `<p>`).
 
 ## Running locally
 
-No build step is needed; the site is static and talks to the remote Supabase
-project configured in `js/course-config.js` (there is no local backend).
-
 ```bash
-# from the repository root
-python -m http.server 8000
-# or: npx serve .
+python serve.py phys161     # Impulse  ->  http://localhost:8161
+python serve.py phys162     # Lumen    ->  http://localhost:8162
+python serve.py             # both at once
 ```
 
-The site is then available at `http://localhost:8000/` and the editor at
-`http://localhost:8000/editor/`. The repository root must be the server root:
-the editor uses `<base href="/">` and absolute paths.
+Save a file and refresh the page: there is no build step. The editor is at
+`/editor/`. `--port 8000` picks another port. Each course has its own port, so
+the browser keeps their data apart.
+
+The preview shows your files with the course's **live database**: posting in
+the forum there posts for real. `python -m http.server` does not work here, as
+it doesn't know about `courses/`.
 
 - `file://` pages do not work: `fetch()` of the JSON files fails and the
   service worker cannot register (it needs `https://` or `localhost`).
@@ -2645,7 +2713,7 @@ the editor uses `<base href="/">` and absolute paths.
 ```bash
 cd tools/checks
 npm ci            # once, and after package-lock.json changes
-npm run check     # everything, about a minute
+npm run check     # everything, both courses, about two minutes
 ```
 
 | Command | What it finds |
@@ -2661,25 +2729,31 @@ npm run check     # everything, about a minute
   `superbase/edge-functions/`, so when a function's reply changes, change it
   there too. The functions themselves, Safe Exam Browser and offline mode are
   not tested.
-- One test: `npx playwright test -g "part of its name"`. Add `--headed` to
-  watch it. A failed one leaves a screenshot and a recording in `test-results/`.
+- One test: `npx playwright test -g "part of its name"`. Add
+  `--project=phys162` for one course, `--headed` to watch it. A failed one leaves a screenshot and a recording in `test-results/`.
 - The scripts share one global scope, so the linter reads which files a page
   loads from its HTML (`pages.mjs`). A script loaded later by name goes in
   `ON_DEMAND` there.
 - After fixing a bug that could come back, add a test for it.
-- The folder is the same in both course repositories.
+- Every check runs for each course. A deploy runs the browser tests only for the
+  course being deployed.
 
 ---
 
 ## Building for deployment (`minify.py`)
 
 ```bash
-python minify.py                  # -> ../<folder>-site.zip
-python minify.py path/to/out.zip  # -> that file
-python minify.py --deploy         # build, then deploy to Cloudflare Pages
-python minify.py --draft          # build, deploy as a preview, keep the build
-python minify.py --publish        # put that kept build live, as it is
+python minify.py phys161            # -> ../impulse-site.zip
+python minify.py phys161 out.zip    # -> that file
+python minify.py --deploy phys161   # build, then deploy to Cloudflare Pages
+python minify.py --draft phys161    # build, deploy as a preview, keep the build
+python minify.py --publish phys161  # put that kept build live, as it is
+python minify.py --deploy all       # both courses, one after the other
 ```
+
+The course is always named: without one the script does nothing, so the wrong
+site can't be deployed by habit. Fixing a typo in one course's problem means
+deploying that course; a change to shared code usually means `all`.
 
 **`--deploy`** is the only way the Pages Functions in `cloudflare/` (shared
 solution links, database status, the solutions copy) go live: a zip uploaded by
@@ -2687,8 +2761,7 @@ hand deploys the static files only. It needs, once per machine, Node.js and
 wrangler (`npm install -g wrangler`, then `wrangler login`). The build is the
 same as for the zip; `cloudflare/functions/` and `cloudflare/shared/` are then
 copied next to it, with this course's Supabase URL, publishable key and names
-filled in from `js/course-config.js` (the course in `index.html`'s
-`<head data-course>`) and this course's published solutions written beside them
+filled in from `js/course-config.js` and this course's published solutions written beside them
 (see [Solutions while it is off](#solutions-while-it-is-off)), and
 `wrangler pages deploy` runs from that folder, to the course's `pagesProject`
 and its production branch, `main`.
@@ -2703,12 +2776,12 @@ Both `--deploy` and `--draft` first run every check in `tools/checks/` (see
 `%LOCALAPPDATA%/impulse-minify/draft-<course>/`, and **`--publish`** puts exactly
 those files live later, without rebuilding.
 
-**Don't connect the Pages project to the GitHub repository.** A connected
+**Don't connect a Pages project to the GitHub repository.** A connected
 project would publish the raw repository on every push: no minifying, and no
 filled-in functions.
 
-The script never writes into the project folder. It copies the site to a
-temporary folder, leaving out `.git`, `superbase/`, `cloudflare/`, `vendor-src/`, `tools/`,
+The script never writes into the project folder. It copies the shared files and
+the course's own to a temporary folder, with the placeholders filled in, leaving out `.git`, `superbase/`, `cloudflare/`, `vendor-src/`, `tools/`,
 `README.md`, `*.zip`, `*.py` and editor/IDE folders, then:
 
 - minifies own `.js` and `.css` with **esbuild** (whitespace, syntax and
@@ -2749,62 +2822,51 @@ forum, paused sync, a cache refill for a new `purge_id`.
 
 ## Deploying a new course
 
-1. **The repository is duplicated** into a new one for the course (each course
-   is a fully separate repository/site, not a branch).
+1. **A folder `courses/<id>/`** is made, best by copying an existing course,
+   with its quizzes, images, splashes, offline laws, preview image, icons and
+   `course.json`. Its `figures/` either come from new drawings in `drawings/`
+   (then `export.py <id>`) or each `quizN.js` registers an empty map, so the
+   original images are shown. The same goes for `animations/`. The checks,
+   `serve.py` and `minify.py` pick the course up from the `course.json` in its
+   folder.
 2. **A new Supabase project is created**, Realtime is enabled, and every file
-   in `superbase/migrations/` is run **in order** (000 → 018), or `ALL.sql` alone.
+   in `superbase/migrations/` is run **in order**, or `ALL.sql` alone.
    `forum_messages` is added to the `supabase_realtime` publication.
-3. **The Edge Functions are deployed** from `superbase/edge-functions/` with the
-   auth settings above, and the project's secrets are set: `OPENAI_API_KEY`,
-   `GEMINI_API_KEY`, `PIN_PEPPER`, `DEVICE_SECRET_PEPPER`,
-   `DEVICE_TOKEN_SECRET`, `SOLUTIONS_KEY_PEPPER`, `SOLUTIONS_ADMIN_KEY`, and a
-   fresh `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` triple.
-4. **`post-message.ts` is edited** in the new project's copy: `SITE_ORIGIN` and
-   `GEMINI_SYSTEM_INSTRUCTIONS` (both marked
-   `⚠ COURSE-SPECIFIC — MANUAL EDIT AT RELEASE`).
-5. **`js/course-config.js` is filled in** for the course: `storagePrefix`,
+3. **An entry in `js/course-config.js`** is filled in: `storagePrefix`,
    `supabase.url`, `supabase.publishableKey`, `pushVapidPublicKey` (public half
-   from step 3), `quizSettings`, `pinnedMessageId` (once a welcome post exists
+   from step 4), `quizSettings`, `pinnedMessageId` (once a welcome post exists
    in the new forum), a unique `changelogScope`, and `display`.
-6. **The contents of `course/` are replaced** with the course's quizzes,
-   images, splashes, manual, offline laws and preview image. For
-   `course/figures/`, either the drawings in `tools/figures/quizN.py` are
-   replaced and `export.py` re-run, or each `quizN.js` is left registering an
-   empty map, so the original images are shown. The same goes for
-   `course/animations/`: new specs, or empty maps (an animation only plays
-   on its own drawing). The manual's *Figures & animations* page names one
-   of this course's images (P68's mug) in a `data-fig` placeholder; the
-   coupled-springs demo is course-neutral and can stay.
-7. **`data-course` is set** on `<head>` in `index.html`, `offline.html` and
-   `editor/index.html`. This fixes the title and eyebrow labels; the static
-   `<title>` and meta tags in `index.html` are edited by hand to match
-   `display` (see below).
-8. **`CACHE_NAME` in `sw.js` is changed** to the new course's prefix.
-9. **The site is built and deployed** with `python minify.py --deploy` to a
-   new Cloudflare Pages project (`wrangler pages project create`, production
-   branch `main`), named in the course's `pagesProject`; see
-   [Building for deployment](#building-for-deployment-minifypy). Once the
-   address is known, `siteUrl` in `course-config.js`, `og:url` and `canonical`
-   in `index.html`, `SITE_ORIGIN` in `post-message.ts`, `LOCKDOWN_HOSTS` in
-   `js/lockdown.js` and the hosts in `tools/seb/make_config.py` are updated.
-10. **Editor keys are created** with `create-editor` (see
-    [Managing editor keys](#managing-editor-keys)). Keys from another course's
-    project do not work.
+4. **The Edge Functions are deployed** from the copy that
+   `python superbase/dev/stage_functions.py <id>` prepares (it fills in the
+   course's values), with the auth settings above, and the project's secrets
+   are set: `OPENAI_API_KEY`, `GEMINI_API_KEY`, `PIN_PEPPER`,
+   `DEVICE_SECRET_PEPPER`, `DEVICE_TOKEN_SECRET`, `SOLUTIONS_KEY_PEPPER`,
+   `SOLUTIONS_ADMIN_KEY`, and a fresh
+   `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` triple.
+5. **A Cloudflare Pages project is created** (`wrangler pages project create`,
+   production branch `main`) and named in the course's `pagesProject`. Its
+   address goes in `siteUrl`, in `LOCKDOWN_HOSTS` in `js/lockdown.js` and in
+   the hosts of `tools/seb/make_config.py`.
+6. **The site is deployed** with `python minify.py --deploy <id>`.
+7. **Editor keys are created** with `create-editor` (see
+   [Managing editor keys](#managing-editor-keys)). Keys from another course's
+   project do not work.
 
 ---
 
-## Manual-swap items
+## What is filled in per course
 
-Some course-specific values cannot be driven by `js/course-config.js`, because
-they live where it is not available. Each is marked with a comment at its
-location.
+Nothing is edited by hand when switching courses. Where JavaScript can't read
+`js/course-config.js`, the file has `{{site.…}}` placeholders, filled in by the
+preview, the build and `stage_functions.py`:
 
-| Item | File | Why it cannot be centralized |
+| Item | File | Why a placeholder |
 |---|---|---|
-| `data-course` | `index.html`, `offline.html`, `editor/index.html` | It is the switch itself. |
-| `<title>`, `og:title`, `og:description`, `og:url`, `twitter:title`, `twitter:description` | `index.html` `<head>` | `course-config.js` updates them in the browser, but link-preview crawlers (Telegram, Discord, WhatsApp, Slack, X, Facebook) read raw HTML and never run JavaScript. The values are duplicated, not shared, with `display` in `course-config.js`. `og:image`/`twitter:image` (`course/preview.png`) need no change. |
-| `CACHE_NAME` | `sw.js` | A service worker has no `document` and cannot read `data-course`. |
-| `SITE_ORIGIN`, `GEMINI_SYSTEM_INSTRUCTIONS` | `superbase/edge-functions/post-message.ts` | Edge Functions run in the Supabase Deno runtime and cannot import browser files. |
+| `data-course` | `index.html`, `offline.html`, `editor/index.html` | It is what `course-config.js` reads to know the course. |
+| Title, description, address, search and link-preview tags | `index.html` `<head>` | Crawlers (Telegram, Discord, WhatsApp, Google) read raw HTML and never run JavaScript. |
+| `CACHE_NAME` | `sw.js` | A service worker has no page to read the course from. |
+| Names and wording | `downloads/index.html`, `privacy.html`, `favicon/site.webmanifest`, `course/manual.json` | Plain text, no script involved. |
+| `SITE_ORIGIN`, the course in `GEMINI_SYSTEM_INSTRUCTIONS` | `superbase/edge-functions/post-message.ts` | Edge Functions run at Supabase and cannot import browser files. |
 
 ---
 
@@ -2817,7 +2879,8 @@ name, and up to 12.4.3 re-download the whole precache list on every mismatch;
 with no such file they get a 404 and never learn of an update, so they stay
 on old code until reloaded by hand.)
 
-On every release of the site the version is bumped in **three places**:
+Both sites share one version and one changelog. On every release of the site
+the version is bumped in **three places**:
 
 1. `js/data/changelog.js` — a new entry at the top
    (`{ version, note, scope }`; indentation is derived from the version).
@@ -2901,7 +2964,7 @@ The idea of adding worked solutions to the site, and of figures that build up
 step by step, came from [@abzalozhentay](https://t.me/abzalozhentay). Thank you!
 
 **Problems and figures** (problem statements, numerical data, answers and
-figures in `course/`, including `course/quizzes/` and `course/images/`) — are
+figures in `courses/`, including each course's `quizzes/` and `images/`) — are
 the intellectual property of Nazarbayev University, or of the original sources
 from which Nazarbayev University obtained them. They are not covered by either
 license above, and this project claims no rights to them. All legal inquiries

@@ -1,12 +1,14 @@
 // Linter for the site's own scripts. It reports likely bugs only, nothing
 // about style. Run from the project root: npm --prefix tools/checks run lint
 import globals from 'globals';
-import { PAGES, pageGlobals, pageScripts } from './pages.mjs';
+import { COURSES, PAGES, pageGlobals, pageScripts } from './pages.mjs';
 
 // Names from vendor/ and the Supabase client.
 const LIBRARIES = ['MathJax', 'DOMPurify', 'PTAnswer', 'supabase', 'qrcode', 'jspdf', 'htmlToImage', 'XLSX'];
 
-const pages = PAGES.map((page) => ({ scripts: new Set(pageScripts(page)), names: pageGlobals(page) }));
+const pages = PAGES.flatMap((page) => COURSES.map((course) => ({
+  scripts: new Set(pageScripts(page, course)), names: pageGlobals(page, course),
+})));
 
 // One entry per set of pages a file is used on: it may use what any of them define.
 const groups = new Map();
@@ -24,7 +26,7 @@ const shared = [...groups].map(([key, files]) => ({
 }));
 
 export default [
-  { ignores: ['vendor/**', 'vendor-src/**', 'tools/**', 'course/math/**'] },
+  { ignores: ['vendor/**', 'vendor-src/**', 'tools/**', 'courses/*/math/**'] },
   {
     files: ['**/*.js'],
     languageOptions: {
@@ -63,7 +65,7 @@ export default [
   ...shared,
   {
     // Optional per set: used only after a typeof check.
-    files: ['course/quizzes/quizzes.js'],
+    files: ['courses/*/quizzes/quizzes.js'],
     languageOptions: {
       globals: Object.fromEntries([1, 2, 3, 4, 5, 6].flatMap((n) => [`Quiz_${n}_Gaps`, `Quiz_${n}_Retired`]).map((n) => [n, 'readonly'])),
     },

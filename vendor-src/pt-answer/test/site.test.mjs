@@ -4,8 +4,7 @@
  *
  *   node --test vendor-src/pt-answer/test/site.test.mjs
  *
- * Set COURSES to extra course folders (separated by ";") to check their
- * problems too, e.g. COURSES=../examphys for PHYS 162. Set OLD_ENGINE to a
+ * The problems of every course in courses/ are checked. Set OLD_ENGINE to a
  * file holding the old js/quiz-engine.js to print how points change against
  * the old two-field engine.
  */
@@ -217,7 +216,7 @@ test('marks against the real qtype_formulas', () => {
 // ── the real problems ──
 function loadProblems(courseDir) {
   const c = vm.createContext({});
-  const dir = path.resolve(ROOT, courseDir, 'course/quizzes');
+  const dir = path.resolve(ROOT, 'courses', courseDir, 'quizzes');
   const out = [];
   for (const f of fs.readdirSync(dir).filter((f) => /^quiz\d+\.js$/.test(f)).sort()) {
     const n = f.match(/\d+/)[0];
@@ -226,7 +225,7 @@ function loadProblems(courseDir) {
   }
   return out;
 }
-const COURSE_DIRS = ['.', ...(process.env.COURSES || '').split(';').filter(Boolean)];
+const COURSE_DIRS = fs.readdirSync(path.join(ROOT, 'courses'));
 const problems = COURSE_DIRS.flatMap(loadProblems);
 
 test(`every problem accepts its shown answer and each listed unit (${problems.length} problems)`, () => {

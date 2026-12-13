@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "lint": "cd ../.. && node tools/checks/node_modules/eslint/bin/eslint.js -c tools/checks/eslint.config.mjs js editor course sw.js",
+    "lint": "cd ../.. && node tools/checks/node_modules/eslint/bin/eslint.js -c tools/checks/eslint.config.mjs js editor course courses sw.js",
     "static": "node --test static/static.test.mjs",
     "answers": "node --test ../../vendor-src/pt-answer/test/site.test.mjs",
     "browser": "playwright test",

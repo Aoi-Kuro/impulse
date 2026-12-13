@@ -1,10 +1,10 @@
-// Builds course/math/q<N>.json: every problem's typeset maths, per set, for
+// Builds courses/<course>/math/q<N>.json: every problem's typeset maths, per set, for
 // js/math-cache.js's loadPrebuiltMath (Entire set then opens without MathJax
 // running, even on a first visit).
 //
-//   node tools/math/prebuild.mjs            (minify.py runs it before packing)
+//   node tools/math/prebuild.mjs phys161    (minify.py runs it before packing)
 //
-// How: serves the site from this folder, opens it in headless Edge (or
+// How: serves the course's site (serve.py), opens it in headless Edge (or
 // Chrome) with a fresh profile, waits for STIX Two Text to load, then for
 // each enabled set runs Entire set through the app's own pipeline (cards,
 // MathJax, cache capture) and saves what the page's math cache holds for
@@ -15,15 +15,14 @@
 //
 // The page never reaches the database here: Supabase requests are refused,
 // and the account check is satisfied by a local stand-in name.
-import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { ROOT, serveCourse } from '../serve-course.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const OUT = path.join(ROOT, 'course', 'math');
+const COURSE = process.argv[2];
+const OUT = path.join(ROOT, 'courses', String(COURSE), 'math');
 const LIMIT_MS = 85000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('[math-prebuild]', ...a);
@@ -38,30 +37,11 @@ const BROWSERS = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 ].filter(Boolean);
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
-  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp',
-  '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.jpg': 'image/jpeg', '.ico': 'image/x-icon' };
-
-function serve() {
-  const server = http.createServer((req, res) => {
-    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (p.endsWith('/')) p += 'index.html';
-    const file = path.join(ROOT, p);
-    if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
-    fs.readFile(file, (err, data) => {
-      if (err) { res.writeHead(404); res.end(); return; }
-      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream' });
-      res.end(data);
-    });
-  });
-  return new Promise((r) => server.listen(0, '127.0.0.1', () => r(server)));
-}
-
 async function main() {
   const browserPath = BROWSERS.find((b) => fs.existsSync(b));
   if (!browserPath) throw new Error('no Edge or Chrome found (set PREBUILD_BROWSER)');
-  const server = await serve();
-  const site = `http://127.0.0.1:${server.address().port}/index.html?noprebuiltmath`;
+  const server = await serveCourse(COURSE);
+  const site = `${server.url}index.html?noprebuiltmath`;
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'math-prebuild-'));
   const port = 9400 + Math.floor(Math.random() * 400);
   const browser = spawn(browserPath, ['--headless=new', `--remote-debugging-port=${port}`, '--disable-extensions',
@@ -172,7 +152,7 @@ async function main() {
       fs.writeFileSync(path.join(OUT, `q${n}.json`), body);
       bytes += body.length;
     }
-    log(`wrote ${Object.keys(files).length} files to course/math (${(bytes / 1048576).toFixed(2)} MB)`);
+    log(`wrote ${Object.keys(files).length} files to courses/${COURSE}/math (${(bytes / 1048576).toFixed(2)} MB)`);
   } finally {
     cleanup();
   }

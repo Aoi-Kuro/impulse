@@ -100,7 +100,7 @@ and compare the digests again (`secrets list -o json`). Delete the file at the e
 
 **5. Deploy the Edge Functions.**
 ```
-python superbase/dev/stage_functions.py NEW_REF     # prints the folder + command
+python superbase/dev/stage_functions.py phys161 NEW_REF     # prints the folder + command
 ```
 All with JWT verification off. Check: `npx supabase functions list
 --remote=NEW_REF` shows them ACTIVE, `verify_jwt=false`.
@@ -119,14 +119,15 @@ afterwards.
 stays short):
 - `js/course-config.js` → this course's `supabase.url` and `publishableKey`
   (new project → Project Settings → API Keys, `sb_publishable_…`).
-- `course/manual.json` → the privacy section names the database's city.
+- `courses/<id>/course.json` → `databasePlace`, the database's city in the
+  manual's privacy section.
 - Version bump only if the user asks (`site-version.json`, `CURRENT_VERSION`
   in `js/quiz-engine.js`, changelog entry), and set/clear `DEPLOY_MESSAGE`.
 - Optional: `min_version` = the new version in `site-version.json`, so open
   tabs on the old version reload soon (otherwise they keep using the frozen
   old database for up to 48 h; their writes wait on the device meanwhile).
 
-**8. Test build** — `python minify.py` (no deploy), and check that
+**8. Test build** — `python minify.py <course>` (no deploy), and check that
 `git status` contains nothing you don't want to ship. Check the Pages
 project: `pagesProject` in `js/course-config.js` is this course's.
 
@@ -145,7 +146,7 @@ identical."** (row count + fingerprint of every row).
 If not: `unfreeze.sql` on the old database, stop, investigate. The site never
 left the old database, nothing is lost.
 
-**12. Deploy** — `python minify.py --deploy`.
+**12. Deploy** — `python minify.py --deploy <course>`.
 
 ## Part D — Check and clean up
 

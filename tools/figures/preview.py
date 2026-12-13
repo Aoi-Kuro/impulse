@@ -1,6 +1,6 @@
 """Before/after review page for one quiz's redrawn figures.
 
-    python tools/figures/preview.py 2   -> tools/figures/preview/q2/index.html
+    python tools/figures/preview.py phys161 2   -> tools/figures/preview/phys161/q2/index.html
 
 Shows each original problem image next to its redraw, with a switcher for
 every site theme in light and dark. Not part of the site (preview/ is
@@ -10,10 +10,17 @@ import os, shutil, sys, importlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-quiz = sys.argv[1] if len(sys.argv) > 1 else '1'
+sys.path.insert(0, os.path.join(HERE, '..'))
+import courses  # noqa: E402
+
+args = sys.argv[1:]
+COURSE = courses.course_argument(args, 'python tools/figures/preview.py phys161 2')
+OWN = os.path.join(courses.ROOT, courses.COURSES_DIR, COURSE)
+sys.path.insert(0, os.path.join(OWN, 'drawings'))
+quiz = args[0] if args else '1'
 mod = importlib.import_module(f'quiz{quiz}')
-OUT = os.path.join(HERE, 'preview', f'q{quiz}')
-IMG_SRC = os.path.join(HERE, '..', '..', 'course', 'images', f'quiz_{quiz}')
+OUT = os.path.join(HERE, 'preview', COURSE, f'q{quiz}')
+IMG_SRC = os.path.join(OWN, 'images', f'quiz_{quiz}')
 os.makedirs(os.path.join(OUT, 'img'), exist_ok=True)
 
 # Site theme tokens (css/style.css): bg, surface, border, text, muted, svg-blue, svg-red, svg-gold(=--partial)

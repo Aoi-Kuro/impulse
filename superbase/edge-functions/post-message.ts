@@ -324,21 +324,17 @@ const GEMINI_BOT_DEVICE_ID = "00000000-0000-4000-8000-000000000001";
 // verbatim and skips moderation/insert entirely, the same way a null reply
 // from a failed API call is skipped today.
 const GEMINI_NO_REPLY_SENTINEL = "[[NO_REPLY]]";
-// ⚠ COURSE-SPECIFIC — MANUAL EDIT AT RELEASE. Edge functions deploy
-// straight into a Supabase project's own Deno runtime, so they can't read
-// js/course-config.js or the data-course attribute the way client-side
-// files do — this project's copy of post-message.ts (and its copy alone)
-// is what needs editing when standing up a new course.
+// Deploy the copy that superbase/dev/stage_functions.py <course> writes: it
+// fills in the double-braced placeholders below. This file itself is shared.
 //
 // The live site — used only to fetch a tagged problem's own statement text
 // for context (that text lives in course/quizzes/quizN.js, not in Supabase).
-const SITE_ORIGIN = "https://impulsus.pages.dev";
+const SITE_ORIGIN = "https://{{site.siteHost}}";
 
 // Edit this any time to change how Gemini behaves/answers in the forum —
-// nothing else about the pipeline needs to change alongside it. Also
-// course-specific, same manual-edit note as SITE_ORIGIN above.
+// nothing else about the pipeline needs to change alongside it.
 const GEMINI_SYSTEM_INSTRUCTIONS = `
-You are "Gemini", a helpful participant in a student forum for PHYS 161 at Nazarbayev University.
+You are "Gemini", a helpful participant in a student forum for {{site.geminiCourse}} at Nazarbayev University.
 Usually someone just tagged you with @gemini. Sometimes nobody did: you're
 stepping in on your own because the message looked like a coursework question
 nobody has answered yet (you'll be told when that's the case). You'll be given

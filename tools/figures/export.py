@@ -1,24 +1,32 @@
-"""Writes the redrawn problem figures the site uses: course/figures/quiz1.js … quiz4.js.
+"""Writes the redrawn problem figures a course's site uses: courses/<course>/figures/quiz1.js … quiz4.js.
 
-    python tools/figures/export.py
+    python tools/figures/export.py phys161
 
-Each quizN.py here draws that quiz's figures (one function per original image,
+Each quizN.py in courses/<course>/drawings/ draws that quiz's figures (one function per original image,
 listed in its FIGURES table); this turns them into one script per quiz that
 maps each image's file name to its SVG. js/figure-style.js swaps a problem's
 <img> for the matching SVG while Settings › Study › Redrawn figures is on.
 Re-run after changing a drawing, then check it with preview.py.
 
-manual.py, the manual's own demo drawings, goes the same way into
-course/figures/manual.js, keyed by name instead of an image file name, and so
-does inertia.py, the moments of inertia handout (course/figures/inertia.js).
+manual.py (here, shared by every course), the manual's own demo drawings, goes
+the same way into course/figures/manual.js, keyed by name instead of an image
+file name, and so does the course's inertia.py, its exam handout
+(figures/inertia.js).
 """
-import importlib, os, sys
+import importlib, json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, '..'))
 from svgkit import FONT  # noqa: E402
+import courses  # noqa: E402
 
-OUT_DIR = os.path.join(HERE, '..', '..', 'course', 'figures')
+COURSE = courses.course_argument(sys.argv[1:], 'python tools/figures/export.py phys161')
+DRAWINGS = os.path.join(courses.ROOT, courses.COURSES_DIR, COURSE, 'drawings')
+sys.path.insert(0, DRAWINGS)
+
+OUT_DIR = os.path.join(courses.ROOT, courses.COURSES_DIR, COURSE, 'figures')
+SHARED_OUT_DIR = os.path.join(courses.ROOT, 'course', 'figures')    # manual.js
 QUIZZES = (1, 2, 3, 4)
 # css/style.css sets the label font once for every redrawn figure.
 FONT_ATTR = f' font-family="{FONT}"'
@@ -28,30 +36,77 @@ def image_name(num):
     return 'unnamed.webp' if num == 0 else f'unnamed({num}).webp'
 
 
+HANDMADE = os.path.join(DRAWINGS, 'handmade')
+
+# Display widths (display-widths.json): a figure whose viewBox width would
+# show it too big or too small gets data-w, its width on screen in px
+# (js/figure-style.js). The drawing itself is left as it is. A course without
+# the file has none.
+WIDTHS = {}
+if os.path.exists(os.path.join(DRAWINGS, 'display-widths.json')):
+    with open(os.path.join(DRAWINGS, 'display-widths.json'), encoding='utf-8') as _fh:
+        WIDTHS = json.load(_fh)
+
+
+def sized(quiz, key, svg):
+    w = WIDTHS.get(str(quiz), {}).get(key)
+    return svg.replace('<svg', f'<svg data-w="{w}"', 1) if w else svg
+
+
+def handmade(quiz):
+    """Hand-drawn SVGs (handmade/quizN/<image name>.svg), by image file name."""
+    d = os.path.join(HANDMADE, f'quiz{quiz}')
+    if not os.path.isdir(d):
+        return {}
+    out = {}
+    for f in sorted(os.listdir(d)):
+        if f.endswith('.svg'):
+            with open(os.path.join(d, f), encoding='utf-8') as fh:
+                out[f[:-4] + '.webp'] = fh.read().strip()
+    return out
+
+
 def export(quiz):
-    """quiz: a quiz number, or 'manual' for manual.py's demo drawings."""
+    """quiz: a quiz number, or 'manual' for manual.py's demo drawings.
+
+    A hand-drawn SVG in handmade/quizN/ is used for its image unless the
+    quiz module lists that image number in PREFER_DRAWN; the module's own
+    drawing is used for every other image it covers."""
     numbered = isinstance(quiz, int)
     mod = importlib.import_module(f'quiz{quiz}' if numbered else quiz)
-    lines, first_key = [], {}
+    hand = handmade(quiz) if numbered else {}
+    prefer = getattr(mod, 'PREFER_DRAWN', set())
+    lines, first_key, done = [], {}, set()
     for num, fn, caption, _count in mod.FIGURES:
         key = image_name(num) if numbered else num
+        if key in hand and num not in prefer:
+            continue
+        done.add(key)
         if fn in first_key:  # same drawing as an earlier image: store it once
             lines.append(f"  F['{key}'] = F['{first_key[fn]}'];")
             continue
         first_key[fn] = key
         svg = fn().svg().replace(FONT_ATTR, '')
+        if numbered:
+            svg = sized(quiz, key, svg)
         assert '`' not in svg and '${' not in svg and '\\' not in svg, key
         lines.append(f"  // {caption}\n  F['{key}'] = `{svg}`;")
+    for key, svg in hand.items():
+        if key in done:
+            continue
+        svg = sized(quiz, key, svg)
+        assert '`' not in svg and '${' not in svg and '\\' not in svg, key
+        lines.append(f"  // Hand-drawn (drawings/handmade/quiz{quiz}/{key[:-5]}.svg)\n  F['{key}'] = `{svg}`;")
     body = '\n'.join(lines)
     if numbered:
         head = (f"// Redrawn figures for quiz_{quiz}, keyed by the original image's file name.\n"
-                f"// Generated by tools/figures/export.py from tools/figures/quiz{quiz}.py; edit the\n"
+                f"// Generated by tools/figures/export.py from drawings/quiz{quiz}.py; edit the\n"
                 f"// drawings there and re-run it. Used by js/figure-style.js.\n")
         reg, name = f'quiz_{quiz}', f'quiz{quiz}'
     elif quiz == 'inertia':
         head = ("// The moments of inertia handout's drawings, keyed by name (see\n"
                 "// course/quizzes/handouts.js); there is no original image per drawing. Generated\n"
-                "// by tools/figures/export.py from tools/figures/inertia.py. Used by js/handout.js.\n")
+                "// by tools/figures/export.py from drawings/inertia.py. Used by js/handout.js.\n")
         reg, name = quiz, quiz
     else:
         head = (f"// The manual's demo drawings, keyed by name (a .manual-fig-demo placeholder's\n"
@@ -60,7 +115,7 @@ def export(quiz):
         reg, name = quiz, quiz
     js = (f"{head}(function () {{\n  const F = {{}};\n{body}\n"
           f"  (window.REDRAWN_FIGURES = window.REDRAWN_FIGURES || {{}})['{reg}'] = F;\n}})();\n")
-    path = os.path.join(OUT_DIR, f'{name}.js')
+    path = os.path.join(SHARED_OUT_DIR if quiz == 'manual' else OUT_DIR, f'{name}.js')
     with open(path, 'w', encoding='utf-8', newline='\n') as fh:
         fh.write(js)
     return path, len(js)
@@ -70,4 +125,4 @@ if __name__ == '__main__':
     os.makedirs(OUT_DIR, exist_ok=True)
     for q in QUIZZES + ('manual', 'inertia'):
         path, size = export(q)
-        print(f'{os.path.relpath(path, os.path.join(HERE, "..", ".."))}  {size // 1024} KB')
+        print(f'{os.path.relpath(path, courses.ROOT)}  {size // 1024} KB')

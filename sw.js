@@ -27,11 +27,9 @@
 // Bump this on any change to the precached list below, or browsers may keep
 // serving a stale cached copy of offline.html/its assets.
 //
-// NOT wired to js/course-config.js's STORAGE_PREFIX: a service worker has
-// no `document`, so it can't read the data-course attribute the way every
-// other file here does. This is a manual swap item at release time —
-// change the 'phys162' prefix by hand alongside the data-course attribute.
-const CACHE_NAME = 'phys161-offline-v14';
+// A service worker has no `document` to read data-course from, so the course
+// is filled in when the site is served or built (tools/courses.py).
+const CACHE_NAME = '{{site.course}}-offline-v15';
 
 // ── Phase 4: full offline mode (js/offline-mode.js) ──
 // OFFLINE_MODE_CACHE_NAME must match that file's own copy of the same
