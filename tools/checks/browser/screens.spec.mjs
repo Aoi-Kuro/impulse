@@ -13,6 +13,9 @@ test('every top bar link opens its screen, one at a time', async ({ page, site }
 test('on a phone, Home fits the screen and an exam starts', async ({ page, site }) => {
   await page.setViewportSize({ width: 375, height: 720 });
   await site.openAs('Student');
+  // Inter itself, or the widths below mean nothing (browser/backend.mjs).
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => [...document.fonts].some((f) => /Inter/.test(f.family) && f.status === 'loaded'))).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await site.startExam();
   await expect(page.locator('#card-0')).toBeVisible();

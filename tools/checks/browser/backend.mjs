@@ -7,6 +7,10 @@
 import path from 'node:path';
 
 const SUPABASE_JS = path.resolve(import.meta.dirname, '../node_modules/@supabase/supabase-js/dist/umd/supabase.js');
+// The site's main font, which it gets from Google Fonts. Without it the text
+// would be as wide as whatever font the machine has instead.
+const INTER = path.resolve(import.meta.dirname, '../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2');
+const INTER_CSS = "@font-face { font-family: 'Inter'; font-weight: 100 900; font-display: swap; src: url(https://fonts.gstatic.com/inter.woff2) format('woff2'); }";
 const IDENTITY = '11111111-1111-4111-8111-111111111111';
 
 export class Backend {
@@ -42,6 +46,8 @@ export class Backend {
         return route.continue();
       }
       if (url.pathname.includes('/@supabase/supabase-js')) return route.fulfill({ path: SUPABASE_JS, contentType: 'text/javascript' });
+      if (url.hostname === 'fonts.googleapis.com' && url.search.includes('family=Inter:')) return route.fulfill({ body: INTER_CSS, contentType: 'text/css' });
+      if (url.href === 'https://fonts.gstatic.com/inter.woff2') return route.fulfill({ path: INTER, contentType: 'font/woff2', headers: { 'Access-Control-Allow-Origin': '*' } });
       if (url.hostname.endsWith('.supabase.co')) return this.#supabase(route, url);
       return route.abort();
     });
