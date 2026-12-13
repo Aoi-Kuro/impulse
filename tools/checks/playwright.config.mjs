@@ -12,7 +12,8 @@ export default defineConfig({
   workers: process.env.CI ? 2 : 4,
   retries: process.env.CI ? 1 : 0,
   forbidOnly: !!process.env.CI,
-  reporter: 'list',
+  // On GitHub each failure is also shown by name on the commit's page.
+  reporter: process.env.GITHUB_ACTIONS ? [['list'], ['github']] : 'list',
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     // Browsers already installed: Edge on Windows, Chrome on GitHub's machines.
