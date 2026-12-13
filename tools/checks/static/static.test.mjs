@@ -1,0 +1,78 @@
+// Checks that need no browser: what the linter can't see because it spans
+// files. Run: npm --prefix tools/checks run static
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import vm from 'node:vm';
+import { PAGES, ROOT, inlineScripts, pageGlobals, pageScripts, read, topLevelNames } from '../pages.mjs';
+
+const exists = (file) => fs.existsSync(path.join(ROOT, file));
+const filesIn = (dir) => fs.readdirSync(path.join(ROOT, dir), { recursive: true })
+  .map((f) => path.posix.join(dir, String(f).replaceAll('\\', '/')));
+const own = (page) => pageScripts(page).filter((f) => !f.startsWith('vendor/'));
+
+for (const page of PAGES) {
+  test(`${page}: every script it loads exists`, () => {
+    assert.ok(own(page).length > 10, 'the script list was not read from the page');
+    assert.deepEqual(pageScripts(page).filter((f) => !exists(f)), []);
+  });
+
+  // Two scripts of a page defining one name: with functions the later one
+  // silently wins, with const the later file does not run at all.
+  test(`${page}: no name is defined by two scripts`, () => {
+    const seen = new Map();
+    const clashes = [];
+    const add = (from, code) => {
+      for (const { name, line } of topLevelNames(code)) {
+        const before = seen.get(name);
+        if (before && before.from !== from) clashes.push(`${name}: ${before.from}:${before.line} and ${from}:${line}`);
+        else seen.set(name, { from, line });
+      }
+    };
+    inlineScripts(page).forEach((code, i) => add(`inline script ${i + 1}`, code));
+    // store-mock.js replaces store.js, so it has its names on purpose.
+    own(page).filter((f) => f !== 'editor/store-mock.js').forEach((file) => add(file, read(file)));
+    assert.deepEqual(clashes, []);
+  });
+
+  // onclick="foo()" in the HTML: foo must exist, or the button does nothing.
+  test(`${page}: every onclick calls a function that exists`, () => {
+    const names = pageGlobals(page);
+    const html = read(page).replace(/<!--[\s\S]*?-->/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
+    const missing = new Set();
+    for (const [, code] of html.matchAll(/\son[a-z]+="([^"]*)"/g)) {
+      const plain = code.replace(/'[^']*'/g, "''");
+      for (const [, name] of plain.matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)\s*\(/g)) {
+        if (!names.has(name) && !['if', 'function', 'return', 'setTimeout'].includes(name)) missing.add(name);
+      }
+    }
+    assert.deepEqual([...missing], []);
+  });
+}
+
+test('every script file is used by a page', () => {
+  const used = new Set(PAGES.flatMap(pageScripts));
+  const unused = ['js', 'editor', 'course'].flatMap(filesIn).filter((f) => f.endsWith('.js') && !used.has(f));
+  assert.deepEqual(unused, []);
+});
+
+// Full offline mode downloads these by name; a renamed file would be missed.
+test('every file listed for offline mode exists', () => {
+  const list = /const OFFLINE_CORE_FILES = \[([\s\S]*?)\n\];/.exec(read('js/offline-mode.js'))[1];
+  const files = [...list.matchAll(/^\s*'([^']+)'/gm)].map((m) => m[1]);
+  assert.ok(files.length > 50);
+  assert.deepEqual(files.filter((f) => !exists(f)), []);
+});
+
+test('problems: ids are unique in a set and no field is missing', () => {
+  const scripts = filesIn('course/quizzes').filter((f) => /\/quiz\d+\.js$/.test(f));
+  assert.ok(scripts.length > 0);
+  for (const file of scripts) {
+    const n = /quiz(\d+)\.js$/.exec(file)[1];
+    const problems = [...vm.runInNewContext(`${read(file)}\nQuiz_${n}_Problems`)];
+    const ids = problems.map((p) => p.id);
+    assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], `${file}: repeated ids`);
+    assert.deepEqual(problems.filter((p) => !p.id || !p.text || !p.topic || p.answer == null).map((p) => p.id), [], `${file}: missing fields`);
+  }
+});

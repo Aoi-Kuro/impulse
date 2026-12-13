@@ -17,3 +17,7 @@ supabase/.temp/
 
 # Local Safe Exam Browser config for 127.0.0.1 (testing only)
 /seb/127.0.0.1.seb
+
+# Checks (tools/checks): installed packages and test output
+node_modules/
+/tools/checks/test-results/

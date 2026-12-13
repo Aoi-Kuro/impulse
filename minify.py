@@ -8,6 +8,7 @@ minify.py  ·  Builds a minified copy of the site and deploys it to Cloudflare P
                                         untouched; the build is kept for --publish
     python minify.py --publish       -> puts the last --draft build live, as it is (no rebuild)
     --no-nickname-hashes             -> builds without nickname-hashes.json (offline sign-up off)
+    --skip-checks                    -> --deploy or --draft without running tools/checks first (emergencies)
 
 --deploy uses wrangler (Node.js, then `npm install -g wrangler` and
 `wrangler login`). It is the only way that also deploys the Pages Functions
@@ -39,6 +40,9 @@ What it does
   - vendor/ is copied as-is (already minified upstream)
 
 Checks before zipping (the build fails instead of shipping a broken site)
+  - --deploy and --draft only, before anything is built: tools/checks (linter,
+    static, answer and browser tests, about a minute). --publish does not run
+    them again: its build was checked when it was drafted
   - every minified script, including inline ones, still parses
   - every top-level name of the originals is still present
   - every JSON file holds the same data
@@ -64,7 +68,7 @@ ESBUILD_VERSION = '0.28.2'
 
 SRC = os.path.dirname(os.path.abspath(__file__))
 SELF = os.path.basename(__file__)
-SKIP_DIRS = {'.git', 'superbase', 'supabase', 'cloudflare', '.netlify', '.wrangler', 'vendor-src', 'tools', '.claude', '.vscode', 'node_modules', '__pycache__'}
+SKIP_DIRS = {'.git', '.github', 'superbase', 'supabase', 'cloudflare', '.netlify', '.wrangler', 'vendor-src', 'tools', '.claude', '.vscode', 'node_modules', '__pycache__'}
 SKIP_ROOT_FILES = {'README.md', SELF, 'nickname-hashes.json'}   # the last is always built fresh
 SKIP_EXT = {'.zip', '.py'}
 MINIFY_EXT = {'.js', '.css', '.html', '.json', '.webmanifest'}
@@ -879,6 +883,56 @@ def build_solutions_copy(problems):
     return copy, note
 
 
+# ── The site's own checks (tools/checks) ────────────────────────────────
+CHECKS_DIR = os.path.join(SRC, 'tools', 'checks')
+CHECKS = [('lint', 'linter'), ('static', 'static tests'), ('answers', 'answer checker tests'), ('browser', 'browser tests')]
+CHECK_TIMEOUT_S = 300   # each; the browser tests stop themselves before this
+
+
+def _run_npm(npm, *args):
+    """Runs npm in tools/checks. Returns None if it worked, else its output.
+    The output goes through a file: a browser left behind by a timeout would
+    keep a pipe open and hang the build."""
+    with tempfile.TemporaryFile() as log:
+        try:
+            code = subprocess.run([npm, *args], cwd=CHECKS_DIR, stdin=subprocess.DEVNULL, stdout=log,
+                                  stderr=subprocess.STDOUT, timeout=CHECK_TIMEOUT_S).returncode
+        except subprocess.TimeoutExpired:
+            code = f'no result after {CHECK_TIMEOUT_S} s'
+        log.seek(0)
+        output = log.read().decode('utf-8', 'replace').strip()
+    return None if code == 0 else f'{output}\n(exit: {code})'
+
+
+def run_checks():
+    """--deploy and --draft: stops here, before anything is built, unless
+    every check in tools/checks passes."""
+    def stop(why):
+        # The tools print signs like ✖ that an older Windows console can't.
+        encoding = sys.stdout.encoding or 'ascii'
+        why = why.encode(encoding, 'replace').decode(encoding)
+        print(f'{why}\nNothing was built or deployed. Fix it and run this again; '
+              'in an emergency, --skip-checks deploys anyway.')
+        sys.exit(1)
+
+    npm = shutil.which('npm')
+    if not npm:
+        stop('The checks need Node.js (npm was not found).')
+    print('Checking the site (tools/checks, about a minute)...', flush=True)
+    lock = os.path.join(CHECKS_DIR, 'package-lock.json')
+    installed = os.path.join(CHECKS_DIR, 'node_modules', '.package-lock.json')
+    if not os.path.exists(installed) or os.path.getmtime(installed) < os.path.getmtime(lock):
+        print('  installing the check tools (first time, or they changed)...', flush=True)
+        failed = _run_npm(npm, 'ci', '--no-audit', '--no-fund')
+        if failed:
+            stop(f'{failed}\n\nThe check tools could not be installed.')
+    for script, label in CHECKS:
+        failed = _run_npm(npm, 'run', '--silent', script)
+        if failed:
+            stop(f'{failed}\n\nFAILED: {label} (cd tools/checks, then  npm run {script}  to see it again).')
+        print(f'  ok  {label}', flush=True)
+
+
 # ── Cloudflare Pages ────────────────────────────────────────────────────
 PRODUCTION_BRANCH = 'main'     # both Pages projects' production branch
 DRAFT_BRANCH = 'preview'       # any other name makes a preview deployment
@@ -980,7 +1034,13 @@ def main():
     draft = '--draft' in args
     deploying = '--deploy' in args or draft
     no_hashes = '--no-nickname-hashes' in args
-    args = [a for a in args if a not in ('--deploy', '--draft', '--no-nickname-hashes', '--no-prebuilt-math')]
+    skip_checks = '--skip-checks' in args
+    args = [a for a in args if a not in ('--deploy', '--draft', '--no-nickname-hashes', '--no-prebuilt-math', '--skip-checks')]
+    if deploying:
+        if skip_checks:
+            print('WARNING --skip-checks: deploying without running tools/checks.')
+        else:
+            run_checks()
     zip_path = os.path.abspath(args[0]) if args else os.path.join(os.path.dirname(SRC), f'{project}-site.zip')
     ESBUILD = esbuild_path()
 

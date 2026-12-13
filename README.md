@@ -74,6 +74,7 @@ The procedure is described in [Deploying a new course](#deploying-a-new-course).
 - [Gemini integration](#gemini-integration)
 - [Client-side storage reference](#client-side-storage-reference)
 - [Running locally](#running-locally)
+- [Checks](#checks)
 - [Building for deployment (`minify.py`)](#building-for-deployment-minifypy)
 - [Deploying a new course](#deploying-a-new-course)
 - [Manual-swap items](#manual-swap-items)
@@ -117,7 +118,8 @@ The procedure is described in [Deploying a new course](#deploying-a-new-course).
   **SheetJS**, embedded IBM Plex fonts) are lazy-loaded only when stats are
   exported.
 
-There is no `package.json` and no `npm install`. The only development
+The site itself has no `package.json` and needs no `npm install` (only the
+checks in `tools/checks/` do, see [Checks](#checks)). The only development
 requirement is a static file server (see [Running locally](#running-locally));
 Python 3 runs the deploy build (`minify.py`), the figure generator
 (`tools/figures/`) and the answer-engine build (`vendor-src/pt-answer/`).
@@ -162,7 +164,9 @@ impulse/
 ├── LICENSE                  GNU AGPL v3 (shown on the Copyright screen)
 ├── vendor-src/              Sources of vendor/ builds (not deployed)
 │   └── pt-answer/           Answer engine: source, build.py, tests
+├── .github/workflows/       Runs tools/checks on every push (not deployed)
 ├── tools/                   Not deployed
+│   ├── checks/              Linter, static tests, browser tests (see Checks)
 │   ├── seb/make_config.py   Writes seb/*.seb
 │   ├── themes/build_themes.py  Writes css/themes.css
 │   ├── math/prebuild.mjs    Writes course/math/ (the saved Entire Set maths)
@@ -2633,6 +2637,40 @@ the editor uses `<base href="/">` and absolute paths.
 
 ---
 
+## Checks
+
+`tools/checks/` finds most breakage before students do. `minify.py --deploy` and
+`--draft` run it first and stop if anything fails. To run it after a change:
+
+```bash
+cd tools/checks
+npm ci            # once, and after package-lock.json changes
+npm run check     # everything, about a minute
+```
+
+| Command | What it finds |
+|---|---|
+| `npm run lint` | Misspelled or deleted names, repeated keys, unreachable code (ESLint; likely bugs only, no style rules). Unused code is a warning |
+| `npm run static` | A missing script file, one name defined in two files, an `onclick` calling a function that is gone, repeated problem ids |
+| `npm run answers` | Wrong marks: the answer checker against the real Moodle plugin, and every problem against its own answer |
+| `npm run browser` | Broken behaviour, in a real browser: accounts, practice exams, both syncs, Entire set, the forum, the main screens, the editor's first page |
+
+- GitHub runs all four on every push (`.github/workflows/checks.yml`).
+- The browser tests never reach the database. `browser/backend.mjs` answers in
+  its place and every other address is blocked. Its replies copy
+  `superbase/edge-functions/`, so when a function's reply changes, change it
+  there too. The functions themselves, Safe Exam Browser and offline mode are
+  not tested.
+- One test: `npx playwright test -g "part of its name"`. Add `--headed` to
+  watch it. A failed one leaves a screenshot and a recording in `test-results/`.
+- The scripts share one global scope, so the linter reads which files a page
+  loads from its HTML (`pages.mjs`). A script loaded later by name goes in
+  `ON_DEMAND` there.
+- After fixing a bug that could come back, add a test for it.
+- The folder is the same in both course repositories.
+
+---
+
 ## Building for deployment (`minify.py`)
 
 ```bash
@@ -2654,6 +2692,10 @@ filled in from `js/course-config.js` (the course in `index.html`'s
 (see [Solutions while it is off](#solutions-while-it-is-off)), and
 `wrangler pages deploy` runs from that folder, to the course's `pagesProject`
 and its production branch, `main`.
+
+Both `--deploy` and `--draft` first run every check in `tools/checks/` (see
+[Checks](#checks)) and stop, with nothing built or deployed, if one fails.
+`--skip-checks` goes ahead without them, for emergencies.
 
 **`--draft`** does the same to the branch `preview`: its own address
 (`preview.<project>.pages.dev`), the live site untouched. The preview uses the

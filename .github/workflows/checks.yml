@@ -1,0 +1,41 @@
+# Runs every check in tools/checks on each push and pull request. It deploys
+# nothing and has no access to the database: the browser tests use a stand-in.
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tools/checks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tools/checks/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run static
+      - run: npm run answers
+      - run: npm run browser
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: failed-browser-tests
+          path: tools/checks/test-results
+          if-no-files-found: ignore
+          retention-days: 7
