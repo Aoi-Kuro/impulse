@@ -1,4 +1,4 @@
-/* Exam handouts (js/handout.js): the button after a problem's number and
+/* Exam handouts (js/problems/handout.js): the button after a problem's number and
    the window that shows the handout. */
 
 /* ── Button: the Solution button's look, sized for the card header ── */
@@ -46,11 +46,11 @@
 
 /* ── Window ──
    Fades in and out like the site's other modals (.modal-backdrop in
-   css/style.css): kept in the layout and hidden with opacity + visibility,
+   css/windows.css): kept in the layout and hidden with opacity + visibility,
    which flips only after the fade-out, so it can't be clicked once gone. */
 .handout-overlay {
   display: flex; position: fixed; inset: 0; z-index: 1004;
-  background: color-mix(in srgb, var(--backdrop, var(--shadow)) 55%, transparent);
+  background: color-mix(in srgb, var(--shadow) 55%, transparent);
   align-items: center; justify-content: center;
   padding: 1rem;
   opacity: 0; visibility: hidden; pointer-events: none;

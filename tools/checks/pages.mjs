@@ -25,22 +25,26 @@ export function fileFor(course, address) {
 // the static tests: add it here if something does load it.
 const ON_DEMAND = {
   'index.html': [
-    'js/pdf-build.js',          // Export PDF (js/pdf-export.js, js/stats-export.js)
-    'js/stats-pdf.js',          // Stats as PDF (js/stats-export.js)
-    'js/lockdown-session.js',   // inside Safe Exam Browser (js/lockdown.js)
-    'js/calculator.js',         // the same
+    'js/entire-set/pdf-build.js',          // Export PDF (js/entire-set/pdf-export.js, js/screens/stats-export.js)
+    'js/screens/stats-pdf.js',          // Stats as PDF (js/screens/stats-export.js)
+    'js/exam/lockdown-session.js',   // inside Safe Exam Browser (js/exam/lockdown.js)
+    'js/exam/calculator.js',         // the same
   ],
   'editor/index.html': [
     'editor/store-mock.js',     // swapped in by hand to run the editor without a database
   ],
 };
 
-export const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+// A page is joined from its pieces in html/, as join_pieces in tools/courses.py does.
+const INCLUDE = /^[ \t]*<!-- include: (\S+) -->$/gm;
+export const pieces = (file) => [...raw(file).matchAll(INCLUDE)].map((m) => m[1]);
+const raw = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
+export const read = (file) => (file.endsWith('.html') ? raw(file).replace(INCLUDE, (_, piece) => read(piece).replace(/\n$/, '')) : raw(file));
 const parse = (code) => espree.parse(code, { ecmaVersion: 'latest', sourceType: 'script', loc: true });
 
 const withoutComments = (html) => html.replace(/<!--[\s\S]*?-->/g, '');
 
-// A path as a page writes it ("js/forum.js", "/js/forum.js?v=2"), from the root.
+// A path as a page writes it ("js/forum/forum-core.js", "/js/forum/forum-core.js?v=2"), from the root.
 function fromRoot(src, page) {
   const clean = src.split(/[?#]/)[0];
   if (clean.startsWith('/')) return clean.slice(1);

@@ -2,285 +2,11 @@
 <html lang="en">
 <head data-course="{{site.course}}">
 <!-- Manual Edit -->
-<!-- Calm start: the logo shows at once, and the rest of the page stays
-     under a plain cover while it is put together (fonts, the greeting,
-     Home's scenarios), then the cover fades away once, instead of every
-     piece being seen moving into place. Gone anyway after 2.5 s, and by
-     the CSS alone after 4 s if the script never runs. The cover sits just
-     under the top bar (backdrop 1000, logo 1001), so the bar and logo
-     stay above it. -->
-<style>
-  html.rd-boot body::before,
-  html.rd-boot-in body::before {
-    content: ""; position: fixed; inset: 0; z-index: 1000;
-    background-color: inherit; pointer-events: none; /* the page's own background, light or dark */
-  }
-  html.rd-boot body::before { animation: rdBootSafe .5s ease 4s forwards; }
-  html.rd-boot-in body::before { animation: rdBootOut .5s cubic-bezier(.2, .7, .2, 1) both; }
-  /* The bar's right side (links, Log in or your avatar) comes in with the page. */
-  html.rd-boot .rd-top-right { opacity: 0; animation: rdBootIn .5s ease 4s forwards; }
-  html.rd-boot-in .rd-top-right { animation: rdBootIn .5s cubic-bezier(.2, .7, .2, 1) both; }
-  @keyframes rdBootIn { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes rdBootSafe { to { opacity: 0; } }
-  @keyframes rdBootOut { from { opacity: 1; } to { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) {
-    html.rd-boot-in body::before,
-    html.rd-boot-in .rd-top-right { animation-duration: .15s; }
-  }
-</style>
-<script>
-  (function () {
-    var html = document.documentElement;
-    html.classList.add('rd-boot');
-    var done = false;
-    function reveal() {
-      if (done) return;
-      done = true;
-      html.classList.remove('rd-boot');
-      html.classList.add('rd-boot-in');
-      setTimeout(function () { html.classList.remove('rd-boot-in'); }, 700);
-    }
-    window.revealPage = reveal;
-    setTimeout(reveal, 2500);
-    function wait(ms, p) {
-      return Promise.race([p, new Promise(function (r) { setTimeout(r, ms); })]);
-    }
-    function splashReady() {
-      if (window.splashReady) return Promise.resolve();
-      return new Promise(function (r) { window.addEventListener('splash-ready', r, { once: true }); });
-    }
-    function go() {
-      var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
-      Promise.all([wait(1200, fonts), wait(700, splashReady())]).then(function () {
-        // Two frames, so the last layout has been painted before it shows.
-        requestAnimationFrame(function () { requestAnimationFrame(reveal); });
-      });
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
-    else go();
-  })();
-</script>
-<script>
-  // Browsers restore the exact pre-reload scrollY by default
-  // (history.scrollRestoration === 'auto'). That's fine for a page you
-  // navigate *within* (quiz progress, forum position — those are already
-  // handled explicitly via captureScreenScroll/restoreScreenScroll in
-  // js/quiz-engine.js), but this app is a single index.html: every
-  // "reload" — a manual refresh, or the update banner's Reload button —
-  // reloads the SAME document, and the browser then quietly puts the
-  // scrollbar right back where it was, i.e. this always lands on
-  // whatever screen/scroll position was showing before, not necessarily
-  // the top of the landing page. That only becomes visible when the page
-  // is actually tall enough to have been scrolled in the first place
-  // (narrower windows and phones — see the mc-splash layout notes in
-  // css/style.css), so on a full-width window where it never scrolled,
-  // nothing looked wrong. Setting this to 'manual' as the very first
-  // thing on the page (before the browser gets a chance to act on
-  // 'auto') stops that automatic restore, so a reload always starts at
-  // the true top unless something in this app explicitly scrolls it
-  // elsewhere.
-  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-</script>
-<script>
-  // Anti-flicker: applies saved Display settings (Show avatar/splashes/
-  // manual/theme/daylight/forum-FAB — see SETTINGS_DEFAULTS.display in
-  // js/settings.js) to <html> before <body> even exists, so a user who's
-  // turned one of these off never sees it flash on-screen for a frame
-  // first. js/settings.js itself can't do this: it's loaded via the
-  // tier-2 sequential loader (see the bottom of <body>) specifically so
-  // its ~200KB+ chain (manual.js, the Supabase CDN script, forum.js,
-  // push-notifications.js) never competes with the landing screen's own
-  // critical-path bytes — by the time it finally runs, the landing screen
-  // has been sitting fully painted for a while, which is exactly the
-  // window this script exists to cover. Deliberately a standalone,
-  // minimal copy of just the display defaults/keys (not a shared call
-  // into settings.js) since nothing from that file is loaded yet at this
-  // point in the page — same "keep its own copy" convention already used
-  // for SETTINGS_HOSTS/MANUAL_HOSTS/FORUM_FAB_HOSTS elsewhere in this app.
-  // Every key here defaults to shown (true) if unset or on an older save
-  // missing it, matching SETTINGS_DEFAULTS.display's own defaults exactly
-  // — keep the two in sync if that list ever changes.
-  (function () {
-    try {
-      var raw = JSON.parse(localStorage.getItem('flux_settings') || 'null');
-      var d = (raw && raw.display) || {};
-      var hideClassByKey = {
-        showAvatar:      'settings-hide-avatar',
-        showSplashes:    'settings-hide-splashes',
-        showManualBtn:   'settings-hide-manual-btn',
-        showThemeBtn:    'settings-hide-theme-btn',
-        showDaylightBtn: 'settings-hide-daylight-btn',
-        showForumFab:    'settings-hide-forum-fab',
-        showCabinetBtn:  'settings-hide-cabinet-btn',
-      };
-      var toAdd = [];
-      for (var key in hideClassByKey) {
-        if (d[key] === false) toAdd.push(hideClassByKey[key]);
-      }
-      // followDeviceTheme (a Display sub-setting under showDaylightBtn —
-      // see js/settings.js) blocks the manual daylight switch from
-      // showing at all while it's on, regardless of showDaylightBtn's own
-      // value, so it needs the same early no-flash treatment here.
-      if (d.followDeviceTheme === true && toAdd.indexOf('settings-hide-daylight-btn') === -1) {
-        toAdd.push('settings-hide-daylight-btn');
-      }
-      // "Hide animation control buttons" — framed as hide, so true hides.
-      if (d.hideFigAnimControls === true) toAdd.push('settings-hide-fig-anim-controls');
-      // "Hide Christmas and Kurban Ait illustrations" (js/holiday-art.js), also framed as hide.
-      if (d.hideReligiousArt === true) toAdd.push('settings-hide-religious-art');
-      // Misc (js/settings.js): no holiday drawing, plain splashes only, no clock seconds, New Year from 1 December.
-      if (d.hideHolidayArt === true) toAdd.push('settings-hide-holiday-art');
-      if (d.plainSplashesOnly === true) toAdd.push('settings-plain-splashes');
-      if (d.hideClockSeconds === true) toAdd.push('settings-hide-clock-seconds');
-      if (d.newYearAllDecember !== false) toAdd.push('settings-new-year-december'); // on by default
-      if (toAdd.length) document.documentElement.classList.add.apply(document.documentElement.classList, toAdd);
-      // Colour correction (display.colorCorrection): the filters live in
-      // the hidden <svg> at the top of <body>; setting this now means the
-      // page never paints uncorrected first.
-      if (d.colorCorrection === 'protan' || d.colorCorrection === 'deutan' || d.colorCorrection === 'tritan') {
-        document.documentElement.setAttribute('data-color-correction', d.colorCorrection);
-      }
-      // Figure size slider (display.figureScale, percent) — same clamp as
-      // clampFigureScale() in js/settings.js, so figures never paint at the
-      // default size first and then jump.
-      var figPct = Number(d.figureScale);
-      if (isFinite(figPct) && d.figureScale != null) {
-        figPct = Math.min(200, Math.max(50, Math.round(figPct)));
-        document.documentElement.style.setProperty('--user-fig-scale', String(figPct / 100));
-      }
-    } catch (e) {
-      // Corrupted/foreign localStorage value — fail open (everything
-      // shown, today's default) rather than block page load.
-    }
-  })();
-</script>
-<script>
-  // Settings > Display > Font (display.uiFont, js/settings.js): one font
-  // for all UI text, headers, tabs and buttons included (it replaces the
-  // mono too), over whatever font the colour theme picks. Runs here, before
-  // <body>, so the page never paints in the theme's font first; settings.js
-  // calls applyUiFont() again whenever the setting changes or syncs in.
-  // Only the chosen font is fetched (plus all of them once the Settings
-  // dropdown opens, to draw each name in its own font: loadUiFontPreviews).
-  // Code, keyboard keys and the forum's
-  // LaTeX field stay monospace. The rule is injected from here rather than
-  // living in a stylesheet so a cached style.css can't lag behind it.
-  (function () {
-    // 'theme' (no override) is the default: the design theme's own font
-    // (css/themes.css; Impulse's is Inter). Picking a theme sets it again. A save from
-    // before Outfit became the default holds 'default' (or nothing) — both
-    // mean the default, same as migrateSettings().
-    var FONTS = [
-      // No family: the design theme's own font (Impulse's is Inter).
-      { id: 'theme',    name: "Theme's font" },
-      { id: 'atkinson', name: 'Atkinson Hyperlegible', family: 'Atkinson Hyperlegible Next', weights: '300;400;600;700' },
-      { id: 'golos',    name: 'Golos Text',            family: 'Golos Text',                 weights: '400;600;700' },
-      { id: 'hanken',   name: 'Hanken Grotesk',        family: 'Hanken Grotesk',             weights: '300;400;600;700' },
-      { id: 'mona',     name: 'Mona Sans',             family: 'Mona Sans',                  weights: '300;400;600;700' },
-      { id: 'inter',    name: 'Inter',                 family: 'Inter',                      weights: '300;400;500;600;700' },
-      { id: 'outfit',   name: 'Outfit',                family: 'Outfit',                     weights: '300;400;600;700' },
-      { id: 'source',   name: 'Source Sans 3',         family: 'Source Sans 3',              weights: '300;400;600;700' }
-    ];
-    window.UI_FONT_OPTIONS = FONTS;
-    window.UI_FONT_DEFAULT = 'theme';
-    var style = null, sheets = {};
-    // Stylesheets are only ever added, never swapped: a font picked earlier
-    // stays loaded, so its name in the dropdown keeps its own face.
-    // Also asked by js/offline-mode.js, which stores the same address.
-    window.uiFontHref = function (f) {
-      return 'https://fonts.googleapis.com/css2?family=' + f.family.replace(/ /g, '+') + ':wght@' + f.weights + '&display=swap';
-    };
-    function loadFont(f) {
-      var href = window.uiFontHref(f);
-      if (sheets[href]) return;
-      sheets[href] = true;
-      var link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = href;
-      document.head.appendChild(link);
-    }
-    window.loadUiFontPreviews = function () {
-      for (var i = 0; i < FONTS.length; i++) if (FONTS[i].family) loadFont(FONTS[i]);
-    };
-    window.applyUiFont = function (id) {
-      if (!id || id === 'default') id = window.UI_FONT_DEFAULT;
-      var f = null;
-      for (var i = 0; i < FONTS.length; i++) if (FONTS[i].id === id && FONTS[i].family) f = FONTS[i];
-      var root = document.documentElement;
-      if (!f) { root.removeAttribute('data-ui-font'); return; }
-      if (!style) {
-        style = document.createElement('style');
-        style.textContent =
-          'html[data-ui-font] body{--sans:var(--ui-font)!important;--mono:var(--ui-font)!important}' +
-          "html[data-ui-font] :is(code,pre,kbd,.forum-eq-input){font-family:'Roboto Mono','IBM Plex Mono',monospace}";
-        document.head.appendChild(style);
-      }
-      loadFont(f);
-      root.style.setProperty('--ui-font', "'" + f.family + "', sans-serif");
-      root.setAttribute('data-ui-font', f.id);
-    };
-    try {
-      var raw = JSON.parse(localStorage.getItem('flux_settings') || 'null');
-      var fontId = raw && raw.display && raw.display.uiFont;
-      // Outfit was the default before the redesign and defaults are saved
-      // with real choices, so a saved 'outfit' becomes Inter once
-      // (loadSettings in js/settings.js saves it and sets this mark).
-      if (fontId === 'outfit' && !localStorage.getItem('flux_font_inter')) fontId = 'inter';
-      window.applyUiFont(fontId);
-    } catch (e) {}
-  })();
-</script>
-<script>
-  // Settings > Appearance > Theme (js/themes.js): a design theme is a
-  // data-rd-theme attribute on <html> (css/themes.css), set here before
-  // <body> so the page never paints in Impulse's colours first. Each theme
-  // that needs a font not already loaded below fetches it once.
-  (function () {
-    var THEMES = [
-      { id: 'default',   name: '{{site.appName}}',    fonts: '' },
-      { id: 'paper',     name: 'Paper',      fonts: 'family=Literata:wght@400;500;600;700&family=Fraunces:wght@500;600;700' },
-      { id: 'blueprint', name: 'Blueprint',  fonts: '' },
-      { id: 'chalk',     name: 'Chalkboard', fonts: 'family=Nunito:wght@400;600;700;800&family=Patrick+Hand' },
-      { id: 'phosphor',  name: 'Phosphor',   fonts: 'family=VT323' },
-      { id: 'twilight',  name: 'Twilight',   fonts: 'family=Fredoka:wght@400;500;600;700' }
-    ];
-    window.RD_THEMES = THEMES;
-    var loaded = {};
-    // Also asked by js/offline-mode.js, which stores the same address.
-    window.rdThemeFontHref = function (t) { return 'https://fonts.googleapis.com/css2?' + t.fonts + '&display=swap'; };
-    function loadFonts(t) {
-      if (!t.fonts || loaded[t.id]) return;
-      loaded[t.id] = true;
-      var link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = window.rdThemeFontHref(t);
-      document.head.appendChild(link);
-    }
-    // Settings' Theme tiles show each theme's heading font.
-    window.loadRdThemeFonts = function () { for (var i = 0; i < THEMES.length; i++) loadFonts(THEMES[i]); };
-    window.applyRdTheme = function (id) {
-      var t = null;
-      for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) t = THEMES[i];
-      var root = document.documentElement;
-      if (!t || t.id === 'default') { root.removeAttribute('data-rd-theme'); return 'default'; }
-      loadFonts(t);
-      root.setAttribute('data-rd-theme', t.id);
-      return t.id;
-    };
-    // js/themes.js keeps this copy of the synced choice (the course's storage
-    // prefix isn't known yet here).
-    try { window.applyRdTheme(localStorage.getItem('flux_rd_theme')); } catch (e) {}
-    // Settings > Plain background (display.plainThemeBg).
-    try {
-      var saved = JSON.parse(localStorage.getItem('flux_settings') || 'null');
-      if (saved && saved.display && saved.display.plainThemeBg === true) document.documentElement.classList.add('rd-plain-bg');
-    } catch (e) {}
-  })();
-</script>
+<!-- include: html/page/before-paint.html -->
 <meta charset="UTF-8">
 <meta name="darkreader-lock">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<!-- The phone's status and navigation bars: set to the theme's background by js/theme-colors.js. -->
+<!-- The phone's status and navigation bars: set to the theme's background by js/core/theme-colors.js. -->
 <meta name="theme-color" content="#0b0b0c">
 
 <!-- ── Open Graph / Telegram / Social preview ─────────────────────────────── -->
@@ -296,7 +22,7 @@
 
 <!-- ── Search engines ───────────────────────────────────────────────────────
      The snippet under the result and the one address Google should list.
-     The course's own values come from js/course-config.js through the
+     The course's own values come from js/core/course-config.js through the
      placeholders below. minify.py (seo_files) writes robots.txt,
      sitemap.xml and the Google
      verification file next to the page. The verification code is the site
@@ -313,10 +39,10 @@
      and the rest). Here in <head>, after the meta tags it updates and
      before <title>, so the title below is replaced the moment it's parsed
      and the tab never shows the placeholder. See its own header. ── -->
-<script src="js/course-config.js"></script>
+<script src="js/core/course-config.js"></script>
 <!-- Sets html.lockdown before the page paints, so nothing flashes inside Safe
      Exam Browser. See its own header. -->
-<script src="js/lockdown.js"></script>
+<script src="js/exam/lockdown.js"></script>
 <!-- Placeholder for crawlers that don't run JS; the tab shows APP_NAME
      ("Impulse" / "Lumen") from course-config.js. -->
 <title>{{site.appName}}</title>
@@ -341,8 +67,8 @@
      parses, adding a full extra round-trip before quiz text renders in the
      right font. As a real <link> here, the scanner finds it on the initial
      HTML pass, same as the Google Sans Flex link above. -->
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@300;400;600&family=Bangers&family=STIX+Two+Text:ital,wght@0,400;1,400&family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&family=Quicksand:wght@400;500;700&family=Kanit:ital,wght@1,900&display=swap" rel="stylesheet">
-<!-- Redesign (css/redesign.css): Inter for the interface, Inter Tight for
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@300;400;600&family=Bangers&family=STIX+Two+Text:ital,wght@0,400;1,400&family=Space+Mono:wght@400;700&family=Quicksand:wght@400;500;700&family=Kanit:ital,wght@1,900&display=swap" rel="stylesheet">
+<!-- Redesign (css/base.css): Inter for the interface, Inter Tight for
      headings, Abril Fatface for the home clock, Roboto Mono for code. -->
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Inter+Tight:wght@300;400;500;600;700&family=Abril+Fatface&family=Roboto+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
@@ -360,7 +86,7 @@
      blocks for the brief window before those files loaded: a visible
      flash of raw text and shapes on every visit. CSS is comparatively
      cheap (~108KB total here, fetched in parallel over HTTP/2) next to
-     the JS payload that was the actual bottleneck (forum.js alone is
+     the JS payload that was the actual bottleneck (the forum files alone are
      187KB, plus the Supabase CDN script) — those still defer via the
      tier-2 loader near the end of <body>, since deferred *script*
      execution has no equivalent flash-of-unstyled-content risk. -->
@@ -375,18 +101,25 @@
 <link rel="stylesheet" href="css/figure.css">
 <link rel="stylesheet" href="css/solutions.css">
 <link rel="stylesheet" href="css/card-layouts.css">
-<!-- Flags on problem cards (js/problem-flags.js) -->
+<!-- Flags on problem cards (js/problems/problem-flags.js) -->
 <link rel="stylesheet" href="css/problem-flags.css">
-<!-- Exam handout button and window (js/handout.js); after problem-flags.css,
+<!-- Exam handout button and window (js/problems/handout.js); after problem-flags.css,
      whose header rules it adjusts -->
 <link rel="stylesheet" href="css/handout.css">
-<!-- Lockdown mode (js/lockdown.js) -->
+<!-- Lockdown mode (js/exam/lockdown.js) -->
 <link rel="stylesheet" href="css/lockdown.css">
-<!-- Entire Set → Export PDF and Check a PDF (js/pdf-export.js) -->
+<!-- Entire Set → Export PDF and Check a PDF (js/entire-set/pdf-export.js) -->
 <link rel="stylesheet" href="css/pdf-export.css">
-<!-- The redesign's shared look: colours, fonts, switches, top bar, Home.
-     Last, so it wins over every stylesheet above. -->
-<link rel="stylesheet" href="css/redesign.css">
+<!-- The look every screen shares: colours, fonts, switches, top bar. After
+     the files above, so it wins over them; before the screens below, which
+     build on it. Their order matters. -->
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/setup.css">
+<link rel="stylesheet" href="css/exam.css">
+<link rel="stylesheet" href="css/entire-set.css">
+<link rel="stylesheet" href="css/changelog.css">
+<link rel="stylesheet" href="css/windows.css">
 <link rel="stylesheet" href="css/themes.css">
 <link rel="stylesheet" href="css/holiday-art.css">
 <link rel="stylesheet" href="css/garland.css">
@@ -394,126 +127,7 @@
      Computer Modern, so without this every label inside a figure is blank. -->
 <link rel="stylesheet" href="vendor/tikzjax/fonts.css">
 
-<!-- ── MathJax (math rendering, STIX Two font) ── -->
-<script>
-  // MathJax-script below is `defer`, so it doesn't actually execute until
-  // after the document finishes parsing — but the plain (non-defer) scripts
-  // near the end of <body> (forum.js etc.) run immediately as the parser
-  // reaches them, which is BEFORE that deferred script runs. Anything that
-  // calls renderMathIn() at load time (e.g. forum.js building its
-  // insert-equation quick grid) would otherwise find `MathJax.typesetPromise`
-  // missing and silently skip typesetting, permanently. window.MathJaxReady
-  // resolves once MathJax has actually finished starting up, so callers can
-  // await it instead of racing it.
-  // Some users' browsers had previously toggled MathJax's a11y "Explorer"
-  // on via its right-click context menu, which MathJax persists to
-  // localStorage — so it kept coming back on reload even with the menu
-  // itself disabled below. Wipe any stored setting so everyone starts clean.
-  try { localStorage.removeItem('MathJax-Menu-Settings'); } catch (e) {}
-
-  window.MathJaxReady = new Promise(resolve => {
-    window.MathJax = {
-      tex: {
-        inlineMath: [['$', '$'], ['\\(', '\\)']],
-        displayMath: [['$$', '$$'], ['\\[', '\\]']],
-        // Site-wide LaTeX macros — keep identical in index.html, offline.html and editor/index.html (and the TikZ preamble in editor/editor.js).
-        macros: {
-          dd:   ['\\mathrm{d}#1', 1],                                        // \dd{x}
-          dv:   ['\\frac{\\mathrm{d}^{#1}#2}{\\mathrm{d}#3^{#1}}', 3, ''],  // \dv{x}{t}, \dv[2]{x}{t}
-          pdv:  ['\\frac{\\partial^{#1}#2}{\\partial #3^{#1}}', 3, ''],     // \pdv{f}{x}, \pdv[2]{f}{x}
-          vb:   ['\\mathbf{#1}', 1],                                        // bold vector
-          vu:   ['\\hat{\\mathbf{#1}}', 1],                                 // unit vector
-          abs:  ['\\left|#1\\right|', 1],
-          norm: ['\\left\\|#1\\right\\|', 1]
-        }
-      },
-      chtml: {
-        fontURL: 'vendor/mathjax/fonts/woff',
-        // Glyph ranges outside the bundle (accented Latin, Cyrillic,
-        // superscripts like ², most arrows and shapes...) are loaded on first
-        // use as <fontPath>/chtml/dynamic/<range>.js. The default fontPath
-        // is jsDelivr, which offline mode refuses: the load failed and took
-        // the whole typeset down with it. [mathjax] is the bundle's own
-        // folder, so this resolves the same from every page (editor/ too).
-        fontPath: '[mathjax]/stix2-font',
-        // A display equation wider than its box scrolls sideways — MathJax
-        // lays out the equation and its \tag as one scrollable unit. With the
-        // default ('overflow') a tagged equation spilled past the card and
-        // its tag ran off the screen. Keep in sync with editor/index.html
-        // and offline.html; changing it needs MATH_CACHE_SCHEMA bumped
-        // (js/math-cache.js), since cached problem text keeps the old layout.
-        displayOverflow: 'scroll'
-      },
-      options: {
-        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
-        // Disable MathJax's built-in accessibility popups (Explorer speech
-        // text + braille overlay, right-click menu, assistive MathML) —
-        // these were showing up as intrusive white boxes over equations.
-        enableMenu: false,
-        // MathJax's own speech and braille text off: preparing it took about
-        // 97% of the time every formula needed. js/math-speech.js writes a
-        // screen-reader label instead (renderActions: after the formula is
-        // typeset, 150, and before it is inserted, 200). Keep in sync with
-        // offline.html and editor/index.html; changing what a formula's HTML
-        // holds needs MATH_CACHE_SCHEMA bumped (js/math-cache.js).
-        enableEnrichment: false, enableSpeech: false, enableBraille: false,
-        enableExplorer: false, enableComplexity: false,
-        renderActions: { label: [155, (doc) => { for (const m of doc.math) if (window.labelMath) labelMath(m); }, (m) => { if (window.labelMath) labelMath(m); }] },
-        menuOptions: {
-          settings: {
-            assistiveMml: false,
-            collapsible: false,
-            explorer: false,
-            speech: false,
-            braille: false,
-            enrich: false,
-            inTabOrder: false
-          }
-        }
-      },
-      startup: {
-        typeset: false,
-        ready() {
-          MathJax.startup.defaultReady();
-          // ONE failed typeset (a font file that can't load) used to fail
-          // every later one: the failed math stays in MathJax's document and
-          // is retried by each typeset, and the promise every call is chained
-          // onto stays rejected. All math after it stayed raw TeX until a
-          // reload. Now a failure drops that call's math and unblocks the
-          // chain; the call itself still rejects for its caller. Keep in sync
-          // with offline.html and editor/index.html.
-          //
-          // MathJax also keeps every equation it typesets in a list, each
-          // entry pointing back to its element. Screens rebuilt with
-          // innerHTML (quiz cards, Solve all, forum) were never freed: the
-          // tab grew by hundreds of MB over a session. Before each typeset,
-          // entries whose equation is no longer in the page are dropped;
-          // the rendered output itself is not touched. Chained on the same
-          // promise as the typesets, so it never runs during one.
-          const pruneDetachedMath = () => {
-            try {
-              const list = MathJax.startup.document.math, dead = [];
-              for (const item of list) {
-                const node = item.typesetRoot || (item.start && item.start.node);
-                if (node && !node.isConnected) dead.push(item);
-              }
-              if (dead.length) list.remove(...dead);
-            } catch (e) { /* never let cleanup block typesetting */ }
-          };
-          const typeset = MathJax.typesetPromise;
-          MathJax.typesetPromise = (elements) => {
-            MathJax.startup.promise = MathJax.startup.promise.then(pruneDetachedMath);
-            const p = typeset(elements);
-            MathJax.startup.promise = p.catch(() => { MathJax.typesetClear(elements); });
-            return p;
-          };
-          resolve();
-        }
-      }
-    };
-  });
-</script>
-<script defer id="MathJax-script" src="vendor/mathjax/mathjax-stix2.js"></script>
+<!-- include: html/page/mathjax.html -->
 </head>
 <body>
 
@@ -521,1811 +135,70 @@
      minify.py (seo_files) fills in the built course's ogDescription. -->
 <noscript><p class="noscript-summary">{{site.ogDescription}} This site needs JavaScript.</p></noscript>
 
-<!-- Settings > Display > Colour correction. One colour matrix per type,
-     applied to <html> (css/settings.css), so every colour on the page goes
-     through it: text, the logo, figures, canvases, emoji. Each matrix is
-     daltonization in linear RGB: the Machado et al. (2009) full-severity
-     simulation S of that colour-vision deficiency, then the colour
-     information it loses, (I − S)·c, shifted into channels that type can
-     still see (Fidaner et al.), folded into one matrix D = I + Shift·(I − S).
-     Rows sum to 1, so white and greys stay as they are. -->
-<svg class="color-correction-filters" width="0" height="0" aria-hidden="true" focusable="false">
-  <filter id="cc-protan" color-interpolation-filters="linearRGB">
-    <feColorMatrix type="matrix" values="1 0 0 0 0  0.4789 0.4769 0.0442 0 0  0.5973 -0.6887 1.0914 0 0  0 0 0 1 0"/>
-  </filter>
-  <filter id="cc-deutan" color-interpolation-filters="linearRGB">
-    <feColorMatrix type="matrix" values="1 0 0 0 0  0.1628 0.725 0.1122 0 0  0.4547 -0.6454 1.1907 0 0  0 0 0 1 0"/>
-  </filter>
-  <filter id="cc-tritan" color-interpolation-filters="linearRGB">
-    <feColorMatrix type="matrix" values="0.7412 -0.4072 0.666 0 0  0.0751 0.5852 0.3397 0 0  0 0 1 0 0  0 0 0 1 0"/>
-  </filter>
-</svg>
+<!-- include: html/page/colour-correction.html -->
 
 <!-- Settings > Display > Icons (Classic): first in <body> so it wraps every
      emoji the parser adds before anything paints. See its header. -->
-<script src="js/icons.js"></script>
+<script src="js/core/icons.js"></script>
 
 <!-- Settings from site-version.json (poll intervals, kill switches); read by
      the sync/forum/stats/solutions scripts below, so it loads first. -->
-<script src="js/site-config.js"></script>
+<script src="js/core/site-config.js"></script>
 
 <!-- Tells a paused database from an unreachable one. Before anything that
      talks to Supabase, as it watches their requests. -->
-<script src="js/db-status.js"></script>
+<script src="js/core/db-status.js"></script>
 
-<!-- ── Version update notification banner ── -->
-<div id="update-banner" role="status" aria-live="polite">
-  <span class="banner-icon rd-banner-tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg></span>
-  <span class="banner-text">New version available: <strong id="banner-new-version"></strong></span>
-  <button class="banner-reload" onclick="reloadForUpdate()">Reload</button>
-  <button class="banner-dismiss" onclick="dismissUpdate()" title="Dismiss">✕</button>
-</div>
+<!-- include: html/page/banners.html -->
 
-<!-- ── Overdue update warning: 5-minute countdown to a forced reload ──
-     Filled in by _renderForcedUpdateBanner() (js/quiz-engine.js). Not
-     hidden by "Hide update reminder" or Go silent: it warns about a reload
-     that happens anyway. No ✕ for the same reason, except while it waits
-     for a timed quiz to end (.waiting): then ✕ hides it until that quiz is
-     over, and the countdown shows up once it is. -->
-<div id="update-forced-banner" role="status" aria-live="polite">
-  <svg class="forced-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="9.5"></circle>
-    <line x1="12" y1="7" x2="12" y2="13.2"></line>
-    <circle class="forced-icon-dot" cx="12" cy="16.6" r="1.1"></circle>
-  </svg>
-  <span class="banner-text">
-    <strong id="update-forced-title"></strong>
-    <span id="update-forced-body"></span>
-  </span>
-  <button class="banner-reload" id="update-forced-btn" onclick="reloadForUpdate()">Reload now</button>
-  <button class="banner-dismiss" onclick="dismissForcedUpdateForQuiz()" title="Hide until the exam ends">✕</button>
-</div>
+<!-- include: html/page/top-bar.html -->
 
-<!-- ── "Updated while you were away": 10 s after a forced reload nobody saw ──
-     The outline recedes over the 10 s (showUpdateDoneBanner, js/quiz-engine.js).
-     Tap to close early. -->
-<div id="update-done-banner" role="status" aria-live="polite" hidden onclick="closeUpdateDoneBanner()">
-  <svg class="banner-ring" aria-hidden="true"><rect pathLength="100"></rect></svg>
-  <svg class="forced-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="9.5"></circle>
-    <polyline points="7.8,12.4 10.8,15.3 16.4,9.2"></polyline>
-  </svg>
-  <span class="banner-text" id="update-done-text"></span>
-</div>
+<!-- include: html/screens/home.html -->
 
-<!-- ── Random N full-screen reminder (auto-hides after 10 seconds) ── -->
-<button type="button" id="fullscreen-hint-banner" aria-live="polite" hidden
-        aria-label="Open Settings, Study section, for full-screen behaviour"
-        onclick="openFullscreenHintSettings()">
-  <svg class="fullscreen-hint-ring" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><rect x="1.5" y="1.5" rx="7"></rect></svg>
-  <span class="banner-icon rd-fs-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9V4h5"></path><path d="M20 9V4h-5"></path><path d="M4 15v5h5"></path><path d="M20 15v5h-5"></path></svg></span>
-  <span class="banner-text">Full screen is on. Press Esc to leave.</span>
-</button>
+<!-- include: html/screens/lockdown.html -->
 
-<!-- ── Custom theme modal ──
-     Nothing here touches the live page until "Save & apply" — see themes.js. -->
-<div class="theme-modal-overlay" id="customThemeOverlay" onclick="if(event.target===this)closeCustomThemeModal()">
-  <div class="theme-modal">
-    <div class="theme-modal-header"><span>🎛 Custom theme</span><button onclick="closeCustomThemeModal()">✕</button></div>
-    <div class="theme-modal-tabs">
-      <button class="ctm-tab" data-mode="night" onclick="ctmTabClick('night')">🌙 Night</button>
-      <button class="ctm-tab" data-mode="day" onclick="ctmTabClick('day')">☀️ Day</button>
-    </div>
-    <div class="ctm-field"><label>Background</label><input type="color" id="ctm-bg" oninput="updateCustomField('bg', this.value)"></div>
-    <div class="ctm-field"><label>Text</label><input type="color" id="ctm-text" oninput="updateCustomField('text', this.value)"></div>
-    <div class="ctm-field"><label>Accent 1</label><input type="color" id="ctm-accent" oninput="updateCustomField('accent', this.value)"></div>
-    <div class="ctm-field"><label>Accent 2</label><input type="color" id="ctm-accent2" oninput="updateCustomField('accent2', this.value)"></div>
+<!-- include: html/screens/exam.html -->
 
-    <div class="ctm-divider"></div>
+<!-- include: html/windows/exam.html -->
 
-    <div class="ctm-field"><label>Roundness</label><input type="range" id="ctm-radius" min="0.15" max="1.8" step="0.05" oninput="updateCustomRadius(this.value)"></div>
-    <div class="ctm-field">
-      <label>Font</label>
-      <select id="ctm-font" onchange="updateCustomFont(this.value)">
-        <option value="plex">Plex</option>
-        <option value="grotesk">Grotesk</option>
-        <option value="quicksand">Quicksand</option>
-        <option value="mono">All-mono</option>
-      </select>
-    </div>
+<!-- include: html/screens/stats.html -->
 
-    <div class="ctm-preview" id="ctm-preview">
-      <div class="ctm-preview-inner">
-        <div class="ctm-preview-row">
-          <span class="ctm-preview-chip accent">Accent</span>
-          <span class="ctm-preview-chip accent2">Accent 2</span>
-        </div>
-        <div class="ctm-preview-text">The quick brown fox jumps.</div>
-      </div>
-    </div>
+<!-- include: html/screens/forum.html -->
 
-    <div class="ctm-actions">
-      <button class="ctm-btn" onclick="closeCustomThemeModal()">Cancel</button>
-      <button class="ctm-btn primary" onclick="saveCustomTheme()">Save &amp; apply</button>
-    </div>
-  </div>
-</div>
+<!-- include: html/screens/settings.html -->
 
-<!-- Top bar backdrop: a plain full-width strip sitting behind the site logo
-     and the settings/manual/palette/theme-toggle row (both still separate
-     fixed elements positioned independently, unchanged below) so scrolled
-     page content disappears behind the whole top edge instead of just the
-     icons' own small boxes — same idea as YouTube's/Chrome's opaque top bar.
-     Purely decorative backing, so it's aria-hidden and never intercepts
-     clicks (pointer-events: none — the logo/icons above it, at a higher
-     z-index, still get every click). -->
-<div class="top-bar-backdrop" aria-hidden="true"></div>
+<!-- include: html/screens/manual.html -->
 
-<!-- Site logo -->
-<a id="siteLogoLink" class="site-logo-link" href="#" onclick="goToMainMenu();return false;" title="Main menu">
-  <img src="favicon/favicon.svg" alt="Logo" class="site-logo-img">
-  <!-- Course name (IMPULSE / LUMEN) from js/course-config.js. Filled right
-       here rather than on DOMContentLoaded so it never pops in after the
-       top bar has painted. -->
-  <span class="site-logo-wordmark"></span>
-  <script>document.currentScript.previousElementSibling.textContent = BRAND_NAME;</script>
-  <!-- Course code beside the name (PHYS 161 / PHYS 162). -->
-  <span class="site-logo-course"></span>
-  <script>document.currentScript.previousElementSibling.textContent = COURSE_CODE_DISPLAY;</script>
-  <!-- Inside Safe Exam Browser, in place of the course code. -->
-  <span class="ld-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Lockdown</span>
-</a>
+<!-- include: html/screens/license.html -->
 
-<!-- Top bar tips: rotating one-liners in the empty space between the logo
-     and the settings/theme icons. Text comes from js/data/tips.js, timing
-     and show/hide logic from js/top-bar-tips.js. Decorative + ephemeral,
-     so hidden from assistive tech like .top-bar-backdrop above. -->
-<div class="top-bar-tip" id="topBarTip" aria-hidden="true">
-  <span class="top-bar-tip-text" id="topBarTipText"></span>
-</div>
+<!-- include: html/windows/forum-equation.html -->
 
-<!-- Top bar quiz status: live clock + battery, shown in the same top-bar
-     gap as the tip above, only during a Random N attempt taken in
-     fullscreen (see js/top-bar-quiz-status.js). Yields to the tip
-     the instant one wants to show (that file listens for the
-     'topbartip:show'/'topbartip:hide' events top-bar-tips.js dispatches)
-     rather than the two ever overlapping. Decorative + ephemeral, so
-     hidden from assistive tech like .top-bar-tip above. -->
-<div class="top-bar-quiz-status" id="topBarQuizStatus" aria-hidden="true">
-  <span class="tbqs-time" id="tbqsTime"><span id="tbqsH">12</span><span class="tbqs-colon" id="tbqsColon">:</span><span id="tbqsM">00</span></span>
-  <span class="tbqs-sep">|</span>
-  <span class="tbqs-battery" id="tbqsBattery">
-    <span class="tbqs-batt-icon" id="tbqsBattIcon"><span class="tbqs-batt-fill" id="tbqsBattFill"></span></span>
-    <span class="tbqs-batt-pct" id="tbqsBattPct"></span>
-    <!-- Shown only while charging. js/icons.js draws it as the Classic
-         bolt or leaves the ⚡ emoji (Modern), per Settings > Icon style. -->
-    <span class="tbqs-batt-charging" id="tbqsBattCharging" role="img" aria-label="Charging" title="Charging">⚡</span>
-  </span>
-</div>
+<!-- include: html/windows/getting-started.html -->
 
-<!-- Top bar, right side: Forum | Stats | Settings, then Log in or your
-     avatar (js/top-nav.js). Keeps the old .theme-toggle-wrap class, which
-     js/top-bar-tips.js and js/top-bar-quiz-status.js measure to fit the
-     tip and the clock between the logo and this row. Light or dark moved
-     to Settings; #themeTrack stays, hidden, for the code that still marks
-     it. The calculator and the exit are Safe Exam Browser only. -->
-<div class="theme-toggle-wrap rd-top-right">
-  <nav class="rd-nav rd-nav-wide" aria-label="Main">
-    <a href="#" class="rd-nav-link" data-label="Forum" data-nav="forum" onclick="topNavGo('forum');return false;">Forum<span class="forum-badge" id="forumUnreadBadge" style="display:none;"></span><span class="forum-at-badge" id="forumUnreadAtBadge" title="Someone tagged you">@</span></a>
-    <a href="#" class="rd-nav-link" data-label="Stats" data-nav="stats" onclick="topNavGo('stats');return false;">Stats</a>
-    <a href="#" class="rd-nav-link" data-label="Manual" data-nav="manual" onclick="topNavGo('manual');return false;">Manual</a>
-    <a href="#" class="rd-nav-link" data-label="Settings" data-nav="settings" onclick="topNavGo('settings');return false;">Settings</a>
-    <a href="/downloads" class="rd-nav-link rd-nav-download" data-label="Download" data-nav="download" onclick="topNavGo('download');return false;">Download</a>
-  </nav>
-  <!-- Your avatar's circle by default (its identicon fades in once
-       loaded); Log in instead, decided right here before the first paint,
-       only for a visitor with no account (js/top-nav.js keeps it up to date). -->
-  <button type="button" class="rd-login-btn" id="topLoginBtn" onclick="topNavGo('login')" hidden>Log in</button>
-  <button type="button" class="rd-account-btn" id="topAccountBtn" onclick="topNavGo('account')" aria-label="Your account"><span class="rd-account-avatar" id="topAccountAvatar"></span></button>
-  <script>
-    (function () {
-      let name = '';
-      try {
-        name = localStorage.getItem(STORAGE_PREFIX + '_forum_nickname') || '';
-        if (!name) {
-          const pending = JSON.parse(localStorage.getItem(STORAGE_PREFIX + '_pending_account') || 'null');
-          name = (pending && pending.nickname) || '';
-        }
-      } catch (e) { /* no storage: treated as no account */ }
-      if (!name) {
-        document.getElementById('topLoginBtn').hidden = false;
-        document.getElementById('topAccountBtn').hidden = true;
-      }
-    })();
-  </script>
-  <!-- Inside Safe Exam Browser only (css/lockdown-session.css). -->
-  <button type="button" class="ld-chip" id="calcToggleBtn" onclick="window.toggleCalculator&&toggleCalculator()" aria-pressed="false" aria-label="Calculator" title="Calculator"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M8 7h8"></path><path d="M8 12h.01"></path><path d="M12 12h.01"></path><path d="M16 12h.01"></path><path d="M8 16h.01"></path><path d="M12 16h.01"></path><path d="M16 16h.01"></path></svg><span class="ld-chip-label">Calculator</span></button>
-  <button type="button" class="ld-chip ld-chip-outline" id="lockdownExitBtn" onclick="requestExitLockdown()" aria-label="Exit lockdown" title="Exit lockdown"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"></path><path d="M10 12H3"></path><path d="m6 9-3 3 3 3"></path></svg><span class="ld-chip-label">Exit lockdown</span></button>
-  <div class="toggle-track" id="themeTrack" hidden><div class="toggle-knob"></div></div>
-</div>
+<!-- include: html/windows/account.html -->
 
-<!-- Phones: the same three links as a row under the bar, scrolling away
-     with the page. -->
-<nav class="rd-nav rd-nav-phone" aria-label="Main">
-  <a href="#" class="rd-nav-link" data-label="Forum" data-nav="forum" onclick="topNavGo('forum');return false;">Forum<span class="rd-nav-dot" aria-hidden="true"></span></a>
-  <a href="#" class="rd-nav-link" data-label="Stats" data-nav="stats" onclick="topNavGo('stats');return false;">Stats</a>
-  <a href="#" class="rd-nav-link" data-label="Manual" data-nav="manual" onclick="topNavGo('manual');return false;">Manual</a>
-  <a href="#" class="rd-nav-link" data-label="Settings" data-nav="settings" onclick="topNavGo('settings');return false;">Settings</a>
-  <a href="/downloads" class="rd-nav-link rd-nav-download" data-label="App" data-nav="download" onclick="topNavGo('download');return false;">App</a>
-</nav>
-<!-- Download (App on phones) leads to downloads/index.html, and only shows when
-     the site runs in a browser tab (and the device hasn't opened the app
-     in 30 days): not in the installed web app (its own
-     window), the Windows app (window.__impulseApp, set by impulse-desktop) or
-     Safe Exam Browser (css/redesign.css). -->
-<script>
-  (function () {
-    var installed = false;
-    try {
-      installed = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches ||
-        matchMedia('(display-mode: minimal-ui)').matches || navigator.standalone === true || !!window.__impulseApp;
-    } catch (e) { /* old browser: show the link */ }
-    // A browser tab of a device that has the app: the app notes each time
-    // it runs, and a tab in the same browser (shared storage: Chrome and
-    // Edge, computer or Android) hides the link for 30 days after. The
-    // Windows app and iPhone home-screen apps keep their own storage.
-    var SEEN = STORAGE_PREFIX + '_app_seen';
-    try {
-      if (installed) localStorage.setItem(SEEN, String(Date.now()));
-      else if (Date.now() - (Number(localStorage.getItem(SEEN)) || 0) < 30 * 864e5) installed = true;
-    } catch (e) { /* no storage: this window's own answer */ }
-    if (installed) document.documentElement.classList.add('app-installed');
-  })();
-</script>
+<!-- include: html/windows/account-delete.html -->
 
-<!-- Theme picker panel -->
-<div class="theme-panel" id="themePanel">
-  <div class="theme-panel-title">Color theme</div>
-  <div class="theme-grid" id="themeGrid"></div>
-  <button class="theme-custom-btn" id="customThemeBtn" onclick="openCustomThemeModal()">🎛 Edit custom…</button>
-</div>
+<!-- include: html/windows/forum-message.html -->
 
-<!-- ── Landing screen: Home and the two setup pages ──
-     data-view="home" is the redesigned Home (date, clock, greeting, the
-     three cards); data-view="exam" is the Practice exam setup
-     (js/exam-setup.js); data-view="entire" is the Entire set setup
-     (js/entire-setup.js); data-view="setup" is the older set picker, used
-     only inside Safe Exam Browser (js/home.js). -->
-<div id="landingScreen" data-view="home">
-  <div class="landing-box rd-page">
-    <section class="home-view" aria-label="Home">
-      <p class="home-date" id="homeDate"></p>
-      <div class="home-clock" role="timer" aria-label="Current time"><span id="homeTime"></span><span class="home-sec" id="homeSec"></span></div>
-      <h1 class="home-greeting"><span id="homeGreeting"></span> <span class="home-prompt" id="splashText" role="button" tabindex="0" title="Tap for another" onclick="showNewSplash()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showNewSplash();}"></span></h1>
+<!-- include: html/windows/stats-export.html -->
 
-      <div class="home-grid">
-        <div class="home-card home-card-exam">
-          <div class="home-exam-text">
-            <div class="home-exam-copy">
-              <span class="home-eyebrow">Timed</span>
-              <span class="home-card-title home-card-title-lg">Practice exam</span>
-              <span class="home-card-desc" id="homeExamDesc">Random problems, timed like the real exam.</span>
-            </div>
-            <button type="button" class="rd-btn home-start-btn" onclick="openHomeSetup('quiz')">Start</button>
-          </div>
-          <div class="home-ring" aria-hidden="true">
-            <svg viewBox="0 0 160 160"><circle class="home-ring-bg" cx="80" cy="80" r="64"></circle><circle class="home-ring-fg" id="homeRingFg" cx="80" cy="80" r="64"></circle></svg>
-            <div class="home-ring-label"><span class="home-ring-n" id="homeRingN"></span><span class="home-ring-sub">problems</span></div>
-          </div>
-        </div>
+<!-- include: html/windows/notifications.html -->
 
-        <button type="button" class="home-card home-link" onclick="openHomeSetup('solveall')">
-          <svg class="home-link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2Z"></path><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8Z"></path></svg>
-          <span class="home-link-text">
-            <span class="home-card-title">Entire set</span>
-            <span class="home-card-desc home-desc-long">Every problem, with solutions one tap away.</span>
-            <span class="home-card-desc home-desc-short">Every problem, with solutions.</span>
-          </span>
-          <svg class="home-link-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
-        </button>
+<!-- include: html/page/forum-button.html -->
 
-        <button type="button" class="home-card home-link" onclick="topNavGo('stats')">
-          <svg class="home-link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11"></path><path d="M10 20V5"></path><path d="M16 20v-7"></path><path d="M22 20v-11"></path></svg>
-          <span class="home-link-text">
-            <span class="home-card-title">Your stats</span>
-            <span class="home-card-desc home-desc-long">Progress, accuracy and the problems that still bite.</span>
-            <span class="home-card-desc home-desc-short">Progress and weak spots.</span>
-          </span>
-          <svg class="home-link-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
-        </button>
-      </div>
-
-      <!-- Scenario slots: placeholders for now, they do nothing yet. Four on
-           wide screens, two on tablets and phones. -->
-      <!-- Your scenarios: up to four saved practice exams, each started with
-           one tap, then Add scenario (js/scenarios.js fills this). -->
-      <div class="home-slots" id="homeSlots">
-        <button type="button" class="home-slot" onclick="openScenarioEditor()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>Add scenario</button>
-        <button type="button" class="home-slot" onclick="openScenarioEditor()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>Add scenario</button>
-        <button type="button" class="home-slot" onclick="openScenarioEditor()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>Add scenario</button>
-        <button type="button" class="home-slot" onclick="openScenarioEditor()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>Add scenario</button>
-      </div>
-    </section>
-
-    <!-- Practice exam setup (js/exam-setup.js fills the choices). -->
-    <section class="exam-setup" id="examSetup" aria-labelledby="examSetupTitle">
-      <div class="rd-title-row">
-        <button type="button" class="rd-back" onclick="closeHomeSetup()" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-        <h1 class="rd-title" id="examSetupTitle">Practice exam</h1>
-      </div>
-      <p class="rd-lead" id="examSetupLead">Random problems from one set. Set it up, then start.</p>
-
-      <div class="exam-layout">
-        <div class="exam-main">
-          <section class="exam-sec" aria-labelledby="examSetH">
-            <h2 class="exam-h2" id="examSetH">Set</h2>
-            <div class="exam-sets" id="examSets" role="radiogroup" aria-label="Set"></div>
-          </section>
-
-          <section class="exam-sec" id="examScopeSec" aria-labelledby="examScopeH" hidden>
-            <h2 class="exam-h2" id="examScopeH">Draw from</h2>
-            <div class="rd-seg exam-seg" id="examScope" role="radiogroup" aria-label="Draw from"></div>
-          </section>
-
-          <section class="exam-ml" id="examMl" aria-label="ML guidance" hidden>
-            <div class="exam-ml-head">
-              <span class="exam-icon-box exam-icon-accent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H4v16h3"></path><path d="M17 4h3v16h-3"></path><circle cx="9.5" cy="9.5" r="1.3"></circle><circle cx="14.5" cy="9.5" r="1.3"></circle><circle cx="9.5" cy="14.5" r="1.3"></circle><circle cx="14.5" cy="14.5" r="1.3"></circle></svg></span>
-              <span class="exam-ml-text">
-                <span class="exam-ml-title">ML guidance</span>
-                <span class="exam-ml-desc" id="examMlDesc">Let the model choose your problems from how you have done so far.</span>
-              </span>
-              <button type="button" role="switch" class="rd-switch" id="examMlSwitch" aria-checked="false" aria-label="ML guidance" onclick="toggleExamMl()"><span></span></button>
-            </div>
-            <div class="exam-ml-goals" id="examMlGoals" hidden>
-              <div class="exam-goals" id="examGoals" role="radiogroup" aria-label="Goal"></div>
-              <p class="exam-goal-hint" id="examGoalHint"></p>
-            </div>
-          </section>
-
-          <section class="exam-sec" aria-labelledby="examModeH">
-            <h2 class="exam-h2" id="examModeH">Mode</h2>
-            <div class="exam-modes" id="examModes" role="radiogroup" aria-label="Mode"></div>
-          </section>
-
-          <section class="exam-sec" aria-labelledby="examStopH">
-            <h2 class="exam-h2" id="examStopH">When 50 minutes pass</h2>
-            <div class="rd-seg exam-seg" id="examStops" role="radiogroup" aria-label="When 50 minutes pass"></div>
-          </section>
-        </div>
-
-        <aside class="exam-summary" aria-label="Your attempt">
-          <div class="exam-summary-text">
-            <span class="exam-summary-label">Your attempt</span>
-            <span class="exam-summary-title" id="examChosen"></span>
-            <span class="exam-summary-line"><strong id="examSumChosenInline"></strong><span class="exam-summary-sep"> | </span><span id="examSumLine"></span></span>
-          </div>
-          <dl class="exam-summary-rows">
-            <div><dt>Problems</dt><dd id="examSumProblems"></dd></div>
-            <div><dt>Mode</dt><dd id="examSumMode"></dd></div>
-            <div><dt>At 50:00</dt><dd id="examSumStop"></dd></div>
-          </dl>
-          <button type="button" class="rd-btn rd-btn-lg exam-start" onclick="startExamFromSetup()">Start</button>
-        </aside>
-      </div>
-    </section>
-
-    <!-- A scenario: a practice exam set up once and kept on Home, with every
-         choice the practice exam setup has plus its filter and a name
-         (js/scenarios.js). Saving goes back to Home. -->
-    <section class="scenario-setup" id="scenarioSetup" aria-labelledby="scenarioTitle">
-      <div class="rd-title-row">
-        <button type="button" class="rd-back" onclick="closeHomeSetup()" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-        <h1 class="rd-title" id="scenarioTitle">New scenario</h1>
-      </div>
-      <p class="rd-lead">A practice exam set up once, kept on Home and started with one tap.</p>
-
-      <div class="exam-layout">
-        <div class="exam-main">
-          <section class="exam-sec" aria-labelledby="scNameH">
-            <h2 class="exam-h2" id="scNameH">Name</h2>
-            <div class="sc-name-row">
-              <input type="text" class="sc-name" id="scName" maxlength="24" autocomplete="off" spellcheck="false" aria-labelledby="scNameH">
-              <button type="button" class="sc-suggest" id="scSuggest" onclick="scenarioPick('suggest')" hidden>Use the suggestion</button>
-            </div>
-          </section>
-
-          <section class="exam-sec" aria-labelledby="scSetH">
-            <h2 class="exam-h2" id="scSetH">Set</h2>
-            <div class="exam-sets" id="scSets" role="radiogroup" aria-labelledby="scSetH"></div>
-          </section>
-
-          <section class="exam-sec" id="scScopeSec" aria-labelledby="scScopeH" hidden>
-            <h2 class="exam-h2" id="scScopeH">Draw from</h2>
-            <div class="rd-seg exam-seg" id="scScope" role="radiogroup" aria-labelledby="scScopeH"></div>
-          </section>
-
-          <section class="exam-ml" id="scMl" aria-label="ML guidance" hidden>
-            <div class="exam-ml-head">
-              <span class="exam-icon-box exam-icon-accent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H4v16h3"></path><path d="M17 4h3v16h-3"></path><circle cx="9.5" cy="9.5" r="1.3"></circle><circle cx="14.5" cy="9.5" r="1.3"></circle><circle cx="9.5" cy="14.5" r="1.3"></circle><circle cx="14.5" cy="14.5" r="1.3"></circle></svg></span>
-              <span class="exam-ml-text">
-                <span class="exam-ml-title">ML guidance</span>
-                <span class="exam-ml-desc">Let the model choose the problems from how you have done so far.</span>
-              </span>
-              <button type="button" role="switch" class="rd-switch" id="scMlSwitch" aria-checked="false" aria-label="ML guidance" onclick="scenarioPick('ml')"><span></span></button>
-            </div>
-            <div class="exam-ml-goals" id="scMlGoals" hidden>
-              <div class="exam-goals" id="scGoals" role="radiogroup" aria-label="Goal"></div>
-              <p class="exam-goal-hint" id="scGoalHint"></p>
-            </div>
-          </section>
-
-          <!-- The problem pool, as the filter above a practice exam sets it. -->
-          <section class="exam-sec" id="scFilterSec" aria-labelledby="scFilterH">
-            <h2 class="exam-h2" id="scFilterH">Filter</h2>
-            <div class="rd-seg exam-seg sc-filter-seg" id="scFilterModes" role="radiogroup" aria-labelledby="scFilterH"></div>
-            <div class="sc-filter-body" id="scFilterBody"></div>
-            <p class="sc-filter-note" id="scFilterNote"></p>
-          </section>
-
-          <section class="exam-sec" aria-labelledby="scModeH">
-            <h2 class="exam-h2" id="scModeH">Mode</h2>
-            <div class="exam-modes" id="scModes" role="radiogroup" aria-labelledby="scModeH"></div>
-          </section>
-
-          <section class="exam-sec" aria-labelledby="scStopH">
-            <h2 class="exam-h2" id="scStopH">When 50 minutes pass</h2>
-            <div class="rd-seg exam-seg" id="scStops" role="radiogroup" aria-labelledby="scStopH"></div>
-          </section>
-        </div>
-
-        <aside class="exam-summary" aria-label="Your scenario">
-          <div class="exam-summary-text">
-            <span class="exam-summary-label">Your scenario</span>
-            <span class="exam-summary-title" id="scChosen"></span>
-            <span class="exam-summary-line" id="scSumLine"></span>
-          </div>
-          <dl class="exam-summary-rows">
-            <div><dt>Set</dt><dd id="scSumSet"></dd></div>
-            <div><dt>Problems</dt><dd id="scSumProblems"></dd></div>
-            <div><dt>Filter</dt><dd id="scSumFilter"></dd></div>
-            <div><dt>Mode</dt><dd id="scSumMode"></dd></div>
-            <div><dt>At 50:00</dt><dd id="scSumStop"></dd></div>
-          </dl>
-          <button type="button" class="rd-btn rd-btn-lg exam-start" id="scSave" onclick="scenarioPick('save')">Save</button>
-          <button type="button" class="sc-delete" id="scDelete" onclick="scenarioPick('delete')" hidden>Delete scenario</button>
-        </aside>
-      </div>
-    </section>
-
-    <!-- Entire set setup (js/entire-setup.js fills the choices). -->
-    <section class="entire-setup" id="entireSetup" aria-labelledby="entireSetupTitle">
-      <div class="rd-title-row">
-        <button type="button" class="rd-back" onclick="closeHomeSetup()" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-        <h1 class="rd-title" id="entireSetupTitle">Entire set</h1>
-      </div>
-      <p class="rd-lead">Every problem in the set, solutions one tap away. Your progress is saved as you go.</p>
-
-      <div class="exam-layout entire-layout">
-        <div class="exam-main">
-          <section class="exam-sec" aria-labelledby="entireSetH">
-            <h2 class="exam-h2" id="entireSetH">Set</h2>
-            <div class="entire-sets" id="entireSets" role="radiogroup" aria-labelledby="entireSetH"></div>
-          </section>
-
-          <section class="exam-sec" aria-labelledby="entireOrderH">
-            <h2 class="exam-h2" id="entireOrderH">Order</h2>
-            <div class="entire-orders" id="entireOrders" role="radiogroup" aria-labelledby="entireOrderH"></div>
-            <div class="entire-lock">
-              <span class="entire-lock-text">
-                <span class="entire-lock-title" id="entireLockTitle">Always use this order</span>
-                <span class="entire-lock-desc">Skips this choice next time. You can change it in Settings.</span>
-              </span>
-              <button type="button" role="switch" class="rd-switch" id="entireLockSwitch" aria-checked="false" aria-labelledby="entireLockTitle" onclick="toggleEntireLock()"><span></span></button>
-            </div>
-          </section>
-        </div>
-
-        <aside class="entire-summary" aria-label="Your set">
-          <span class="entire-summary-label">Your set</span>
-          <span class="entire-summary-title" id="entireChosen">Set #1</span>
-          <dl class="entire-summary-rows">
-            <div><dt>Problems</dt><dd id="entireSumTotal"></dd></div>
-            <div><dt>Solved</dt><dd id="entireSumSolved"></dd></div>
-            <div><dt>Order</dt><dd id="entireSumOrder"></dd></div>
-          </dl>
-          <button type="button" class="rd-btn rd-btn-lg entire-start" id="entireStartBtn" onclick="startEntireFromSetup()">Start</button>
-          <button type="button" class="entire-pdf" onclick="window.openPdfExport && openPdfExport()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>Export PDF</button>
-        </aside>
-      </div>
-    </section>
-
-    <section class="home-setup" aria-labelledby="homeSetupTitle">
-      <!-- Inside Safe Exam Browser only. -->
-      <div class="ld-banner lockdown-only"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Lockdown mode: choose a set and hit start</div>
-      <div class="rd-title-row">
-        <button type="button" class="rd-back" onclick="closeHomeSetup()" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-        <h1 class="rd-title" id="homeSetupTitle">Practice exam</h1>
-      </div>
-      <p class="landing-sub"></p>
-      <!-- Kept for selectQuiz() (js/quiz-engine.js), which writes the set's
-           name here; not shown. -->
-      <div class="landing-eyebrow" id="eyebrowLandingPractice" hidden></div>
-      <h2 class="landing-title" id="landingTitle" hidden>Set</h2>
-
-      <h2 class="rd-section-title home-setup-set-h">Set</h2>
-      <div class="quiz-select-grid" id="quizSelectGrid" role="radiogroup" aria-label="Set">
-        <!-- Buttons are rendered dynamically by renderQuizButtons() -->
-      </div>
-
-      <div class="mode-switch-section">
-        <!-- Random N or Entire Set: set by the card that opened this view
-             (openHomeSetup), so the switch itself is hidden. -->
-        <div class="mode-switch-row rd-mode-row" hidden>
-          <span class="mode-option active" id="modeLabelQuiz">Random 6</span>
-          <div class="mode-toggle-track" id="modeToggle" onclick="toggleMode()">
-            <div class="mode-toggle-knob"></div>
-          </div>
-          <span class="mode-option" id="modeLabelSolveAll">Entire Set</span>
-        </div>
-        <div class="cumulative-switch-wrap" id="cumulativeSwitchWrap">
-          <h2 class="rd-section-title">Draw from</h2>
-          <div class="rd-seg" role="radiogroup" aria-label="Draw from">
-            <button type="button" role="radio" class="rd-seg-btn active" id="cumLabelSingle" onclick="setHomeCumulative(false)">This set</button>
-            <button type="button" role="radio" class="rd-seg-btn" id="cumLabelCumulative" onclick="setHomeCumulative(true)">Sets 1–2</button>
-          </div>
-          <div class="mode-toggle-track" id="cumulativeToggle" hidden><div class="mode-toggle-knob"></div></div>
-        </div>
-      </div>
-
-      <!-- Inside Safe Exam Browser only: what the attempt is (js/lockdown-session.js),
-           and no database, no lockdown. -->
-      <p class="ld-setup-line lockdown-only" id="ldSetupLine"></p>
-      <div class="lockdown-only"><div class="db-offline-box"></div></div>
-      <div class="home-setup-actions">
-        <button class="rd-btn rd-btn-lg landing-start-btn" onclick="startSelected()">Start</button>
-      </div>
-    </section>
-
-    <!-- Signed-in avatar of the old landing screen: the top bar shows it
-         now. Kept, hidden, for js/forum.js and the demon easter egg in
-         js/splash.js, which still address it. -->
-    <div class="landing-identity-wrap" hidden>
-      <button type="button" class="landing-identity-btn" id="landingIdentityBtn" onclick="handleLandingIdentityClick()" title="Open stats" style="display:none;">
-        <span class="landing-identity-avatar" id="landingIdentityAvatar"></span>
-      </button>
-    </div>
-
-    <footer class="home-footer">
-      <span>Made by <a href="https://t.me/Aoi_Kuro" target="_blank" rel="noopener" class="home-footer-strong home-footer-author" aria-label="Ansar Seitkali (@Aoi_Kuro)"><span class="hf-name">Ansar Seitkali</span></a> | Since 2026</span>
-      <!-- Changelog opens its page (js/changelog.js, data-view="changelog"). -->
-      <span class="changelog-trigger-wrap"><button type="button" class="home-footer-link changelog-ver" onclick="if (typeof openChangelogPage === 'function') openChangelogPage()" title="Changelog">v<span id="changelogBtnVersion">—</span></button> | <button type="button" class="home-footer-link changelog-btn" id="changelogBtn" onclick="if (typeof openChangelogPage === 'function') openChangelogPage()">Changelog</button> | <button type="button" class="home-footer-link changelog-license-link" onclick="if (typeof openLicenseScreen === 'function') openLicenseScreen()">Copyright</button></span>
-    </footer>
-
-    <!-- ── Changelog page (js/changelog.js) ── -->
-    <section class="changelog-page" id="changelogPage" aria-labelledby="changelogTitle">
-      <div class="cl-head">
-        <div class="rd-title-row">
-          <button type="button" class="rd-back" onclick="closeHomeSetup()" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-          <h1 class="rd-title" id="changelogTitle">Changelog</h1>
-        </div>
-        <div class="cl-actions">
-          <button type="button" class="cl-chip" id="fieldLinesToggle" aria-pressed="false" aria-label="Field lines" onclick="toggleFieldLines()" title="Show field lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"></path></svg><span class="cl-chip-label">Field lines</span></button>
-          <a class="cl-chip" href="https://github.com/{{site.githubRepo}}" data-github-path="" target="_blank" rel="noopener" title="View source on GitHub">GitHub<svg class="cl-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7"></path><path d="M8 7h9v9"></path></svg></a>
-        </div>
-      </div>
-      <p class="rd-lead">You’re on <strong id="changelogCurrent">—</strong><span id="changelogDate" data-built="" hidden></span>. Newest first.</p>
-      <div class="cl-timeline" id="changelogList">
-        <!-- Rendered by renderChangelog() -->
-      </div>
-    </section>
-  </div>
-</div>
-
-<!-- ── Choice page: one screen, three views picked by data-view ──
-     order    — Entire Set: the order of the problems
-     start    — Random N: ordinary, or lockdown in Safe Exam Browser
-     lockdown — Safe Exam Browser opening, with help if it doesn't
-     See setChoiceView() in js/lockdown.js. -->
-<div id="choicePage" class="hidden" data-view="order">
-  <div class="landing-box choice-view-start">
-    <h2 class="landing-title" style="margin-bottom:1.4rem;">How do you want to take it?</h2>
-    <div class="modal-choices" style="margin-bottom:0.9rem;">
-      <button class="modal-choice-btn" onclick="chooseQuizStart('ordinary')">Ordinary<br><span class="order-choice-sub">In this browser, no locking</span></button>
-      <button class="modal-choice-btn" onclick="chooseQuizStart('lockdown')">🔒 Lockdown browser<br><span class="order-choice-sub">All functions are blocked</span></button>
-    </div>
-    <label class="quiz-start-remember"><input type="checkbox" id="quizStartRemember"> Remember and don't ask again</label>
-    <button class="choice-back-btn" onclick="closeSolveAllModal()">← Back</button>
-  </div>
-  <div class="landing-box choice-view-lockdown">
-    <!-- Opening: the spinner, the text, and "I don't have it installed"
-         (opens by itself after 10 s). Unavailable (.db-blocked): the
-         database tile and "Take it as an ordinary exam". openLockdownView
-         in js/lockdown.js. -->
-    <section class="lockdown-card" id="lockdownCard" role="dialog" aria-labelledby="lockdownStatus" aria-describedby="lockdownText">
-      <button type="button" class="ld-close" onclick="backFromLockdown()" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg></button>
-      <span class="lockdown-spinner" aria-hidden="true"></span>
-      <span class="ld-warn-tile" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3Z"></path><path d="M4 6v6c0 1.7 3.6 3 8 3"></path><path d="M4 12v6c0 1.7 3.6 3 8 3"></path><path d="m16 16 5 5"></path><path d="m21 16-5 5"></path></svg></span>
-      <div class="ld-card-head">
-        <h2 class="lockdown-card-title" id="lockdownStatus">Opening Safe Exam Browser…</h2>
-        <p class="ld-card-text" id="lockdownText">It fills the screen and blocks other apps and sites until you finish. Your attempt comes back to your Stats here.</p>
-      </div>
-      <div class="lockdown-db-block">
-        <button type="button" class="ld-btn ld-btn-wide" onclick="takeOrdinaryQuizInstead()">Take it as an ordinary exam</button>
-      </div>
-      <div class="lockdown-help-wrap">
-        <button type="button" class="lockdown-skip" id="lockdownHelpToggle" aria-expanded="false" aria-controls="lockdownHelp" onclick="toggleLockdownHelp()">I don’t have it installed<svg class="ld-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
-        <div class="lockdown-help" id="lockdownHelp"><div class="lockdown-help-inner">
-          <p class="lockdown-help-text">It may need installing first. Safe Exam Browser is a free, open-source browser made by ETH Zurich for exams, so it’s safe to install.</p>
-          <p class="lockdown-help-text">Once it’s installed, you can start right away.</p>
-          <div class="lockdown-actions">
-            <a class="ld-btn ld-btn-quiet" href="https://safeexambrowser.org/download_en.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>Install</a>
-            <button type="button" class="ld-btn" onclick="openLockdownView()">Enter lockdown</button>
-          </div>
-        </div></div>
-      </div>
-    </section>
-  </div>
-  <div class="landing-box choice-view-order">
-    <h2 class="landing-title" style="margin-bottom:1.4rem;">Choose the order</h2>
-    <div class="modal-choices" style="margin-bottom:1.5rem;">
-      <button class="modal-choice-btn" onclick="startSolveAll('ordered')">In order<br><span class="order-choice-sub">(1, 2, 3...)</span></button>
-      <button class="modal-choice-btn" onclick="startSolveAll('unordered')">Random order<br><span class="order-choice-sub" id="randomOrderSample">(32, 6, 102...)</span></button>
-      <!-- Shown only for a set with a trained model (openSolveAllModal, js/adaptive.js). -->
-      <button class="modal-choice-btn" id="adaptiveOrderBtn" style="display:none;" onclick="startSolveAll('adaptive')">Adaptive ML<br><span class="order-choice-sub">(picked for you)</span></button>
-    </div>
-    <!-- Builds a PDF of the set instead (js/pdf-export.js). -->
-    <div class="modal-choices" style="margin-top:-0.7rem;margin-bottom:1.5rem;">
-      <button class="modal-choice-btn pdfx-choice-btn" onclick="window.openPdfExport&&openPdfExport()">Export PDF</button>
-    </div>
-    <button onclick="closeSolveAllModal()" style="background:none;border:1px solid var(--border);color:var(--muted);font-family:var(--mono);font-size:0.78rem;padding:0.5rem 1.2rem;border-radius:4px;cursor:pointer;transition:color 0.15s,border-color 0.15s;" onmouseover="this.style.color='var(--text)';this.style.borderColor='var(--text)'" onmouseout="this.style.color='var(--muted)';this.style.borderColor='var(--border)'">← Back</button>
-  </div>
-</div>
-
-<!-- ── App page (quiz content) ── -->
-<div id="appPage">
-
-<!-- Practice exam header (the redesign): back to the setup page, the set,
-     a line of what was chosen, and the clock (renderAttemptHeader and the
-     attempt clock in js/quiz-engine.js). The clock counts down from 50:00
-     when the attempt stops at 50 minutes, and up from 00:00 when it doesn't.
-     On phones the back button and the clock form a strip that stays under
-     the top bar. -->
-<header id="quizHeader" class="quiz-title-header rd-attempt-head">
-  <div class="rd-attempt-strip">
-    <button type="button" class="rd-back rd-attempt-back" onclick="backToExamSetup()" aria-label="Setup" title="Setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg><span class="rd-attempt-back-text">Setup</span></button>
-    <div class="rd-attempt-timer" id="attemptTimer" role="timer" aria-label="Time left">
-      <span class="rd-timer-label" id="attemptTimerLabel">Time left</span>
-      <span class="rd-timer-val" id="attemptTimerVal">50:00</span>
-      <span class="rd-timer-bar" aria-hidden="true"><span id="attemptTimerBar"></span></span>
-    </div>
-  </div>
-  <div class="rd-attempt-titles">
-    <h1 id="attemptTitle">Set #1</h1>
-    <p class="rd-attempt-meta" id="attemptMeta"></p>
-  </div>
-  <div class="filter-active-note" id="filterActiveNote" style="display:none;"></div>
-</header>
-
-<!-- After Check answers (js/quiz-engine.js, _setResultsMode): what this
-     attempt was, Results | Review, and Next attempt. Results shows the
-     score and the panels under it; Review the checked problems. -->
-<div class="rd-results-nav" id="resultsNav" hidden>
-  <p class="rd-results-line" id="resultsLine"></p>
-  <div class="rd-seg rd-results-tabs">
-    <div class="rd-results-tablist" role="tablist" aria-label="Attempt">
-      <button type="button" role="tab" class="rd-seg-btn active" id="resultsTabBtn" data-rtab="results" aria-selected="true" onclick="setResultsTab('results')">Results</button>
-      <button type="button" role="tab" class="rd-seg-btn" id="reviewTabBtn" data-rtab="review" aria-selected="false" onclick="setResultsTab('review')">Review</button>
-    </div>
-    <button type="button" class="rd-seg-btn rd-next-tab" onclick="requestNewQuiz()">Next attempt <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></button>
-  </div>
-  <div class="rd-review-summary" id="reviewSummary"></div>
-</div>
-
-<!-- Problem pool filter, at the top of the practice exam: a bar that says
-     what is chosen and opens the filter (toggleFilterPanel, js/quiz-engine.js).
-     The reset button lives OUTSIDE #topicSelector: initTopics() does
-     `topicSelector.innerHTML = ''` on every rebuild (topic/number toggle,
-     quiz switch, etc.), which was wiping out the reset button since it used
-     to live inside that same element. Living here instead, it now survives
-     every rebuild. -->
-<div class="topic-selector-wrap collapsed" id="topicSelectorWrap">
-  <button type="button" class="filter-toggle" id="filterToggle" aria-expanded="false" aria-controls="filterBody" onclick="toggleFilterPanel()">
-    <svg class="filter-toggle-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M7 12h10"/><path d="M10 17h4"/></svg>
-    <span class="filter-toggle-title">Filter</span>
-    <span class="filter-toggle-state" id="filterToggleState">No filter</span>
-    <svg class="filter-toggle-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-  </button>
-  <!-- .filter-body-inner is what folds away (css/style.css): the body's one
-       grid row eases between full height and none. -->
-  <div class="filter-body" id="filterBody">
-    <div class="filter-body-inner">
-      <button class="filter-reset-btn" id="filterResetBtn" onclick="handleResetClick()" title="Reset all filter preferences">
-        <svg class="reset-confirm-ring" viewBox="0 0 100 32" preserveAspectRatio="none"><rect x="1.5" y="1.5" rx="7"></rect></svg>
-        <span class="filter-reset-label">Reset</span>
-      </button>
-      <div class="topic-selector" id="topicSelector">
-        <div class="topic-selector-header">Problem Pool Filter</div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<main id="quizContainer"></main>
-
-<div class="actions">
-  <button class="btn btn-primary" id="checkBtn" onclick="checkAll()">Check answers</button>
-  <button class="btn btn-secondary" onclick="requestNewQuiz()">New exam</button>
-  <button type="button" class="btn btn-secondary quiz-fs-btn" id="quizFullscreenBtn" onclick="toggleQuizFullscreen()" title="Full screen" aria-label="Full screen" hidden>
-    <svg class="quiz-fs-enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
-    <svg class="quiz-fs-exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/></svg>
-  </button>
-</div>
-
-<!-- Results tab: the score card, then the ML forecast card when the draw
-     was ML-guided (_renderAdaptiveForecast adds it), Last attempts and
-     Topics in this attempt. -->
-<div class="result-panel" id="resultPanel">
-  <section class="rd-card rd-score-card" aria-label="Score">
-    <div class="rd-score-top">
-      <div class="rd-score-main">
-        <span class="rd-card-label">Score</span>
-        <span class="rd-score" id="resultScore"></span>
-      </div>
-      <div class="rd-score-stats">
-        <div><span class="rd-card-label">Duration</span><span class="rd-score-stat" id="resultDuration"></span></div>
-        <div><span class="rd-card-label">Correct</span><span class="rd-score-stat" id="resultCorrect"></span></div>
-      </div>
-    </div>
-    <div class="result-label" id="resultMaxScore" hidden>Final Score</div>
-    <div class="result-breakdown pq-row" id="resultBreakdown"></div>
-  </section>
-</div>
-
-<!-- Inside Safe Exam Browser, after Check answers: saving, then saved, or
-     why not (setLockdownSaveState in js/lockdown-session.js). -->
-<div class="ld-save-layer" id="lockdownSaveLayer" hidden>
-  <section class="ld-save-card" id="lockdownSaveCard" role="status" aria-live="polite" data-state="saving">
-    <span class="lockdown-spinner ld-save-spin" aria-hidden="true"></span>
-    <span class="ld-ok-tile" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg></span>
-    <span class="ld-warn-tile" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3Z"></path><path d="M4 6v6c0 1.7 3.6 3 8 3"></path><path d="M4 12v6c0 1.7 3.6 3 8 3"></path><path d="m16 16 5 5"></path><path d="m21 16-5 5"></path></svg></span>
-    <h2 class="ld-save-title" id="lockdownSaveTitle">Saving your attempt…</h2>
-    <p class="ld-card-text" id="lockdownSaveNote">Keep this window open for a moment.</p>
-    <div class="ld-save-actions">
-      <div class="ld-save-buttons">
-      <button type="button" class="ld-btn ld-btn-quiet" onclick="newLockdownAttempt()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>New attempt</button>
-      <button type="button" class="ld-btn" onclick="exitLockdown()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"></path><path d="M10 12H3"></path><path d="m6 9-3 3 3 3"></path></svg>Exit lockdown</button>
-      </div>
-      <button type="button" class="ld-save-review" onclick="closeLockdownSaveCard()">See your results</button>
-    </div>
-  </section>
-</div>
-
-<section class="recent-attempts-panel rd-card" id="recentAttemptsPanel" aria-labelledby="recentAttemptsTitle">
-  <h2 class="rd-card-title" id="recentAttemptsTitle">Last attempts</h2>
-  <div class="recent-attempts-list" id="recentAttemptsList"></div>
-  <button type="button" class="rd-link-btn see-full-stats-btn" onclick="openFullStatsFromQuiz()">See full stats</button>
-</section>
-
-<!-- Topics of the attempt just checked: average and best over all
-     attempts (renderAttemptTopicsMini in js/quiz-engine.js). -->
-<section class="recent-attempts-panel attempt-topics-panel rd-card" id="attemptTopicsPanel" aria-labelledby="attemptTopicsTitle">
-  <div class="attempt-topics-head">
-    <h2 class="rd-card-title" id="attemptTopicsTitle">Topics in this attempt</h2>
-    <span class="rd-topics-legend" id="attemptTopicsLegend"><span><i class="rd-key-avg"></i>Your average</span><span><i class="rd-key-best"></i>Best</span></span>
-  </div>
-  <div id="attemptTopicsList"></div>
-</section>
-
-<div class="rd-results-foot" id="resultsFoot">
-  <button type="button" class="rd-btn" onclick="requestNewQuiz()">Next attempt <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></button>
-</div>
-
-
-<!-- ── Solve-all mode ── -->
-<div id="solveAllMode">
-  <header class="rd-entire-head" id="solveAllHeader">
-    <button type="button" class="rd-back rd-entire-back" onclick="backToEntireSetup()" aria-label="Setup" title="Setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg><span class="rd-entire-back-text">Setup</span></button>
-    <div class="rd-entire-row">
-      <div class="rd-entire-titles">
-        <h1 id="entireTitle">Set #1</h1>
-        <p class="rd-attempt-meta" id="entireMeta"></p>
-      </div>
-      <div class="rd-entire-actions">
-        <!-- Every problem of this set, the ones with a solution clickable
-             (openSolutionBrowser in js/solutions.js). -->
-        <button type="button" class="rd-entire-list" onclick="openSolutionBrowser(selectedQuizNum)" title="Solutions for this set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2Z"></path><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8Z"></path></svg>Solution list</button>
-        <button type="button" class="rd-entire-reset" onclick="resetSolveAll()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>Reset progress</button>
-      </div>
-    </div>
-  </header>
-  <!-- Stats' All problems card for this set, coloured by its Entire set
-       progress: a tap goes to the problem (syncSolveAllOverview in
-       js/quiz-engine.js). -->
-  <section class="sa-overview" id="saOverview" aria-label="All problems">
-    <h2>All problems</h2>
-    <div class="problems-overview-legend" aria-hidden="true">
-      <span class="po-legend-item"><span class="po-legend-swatch score-box-correct"></span>Correct</span>
-      <span class="po-legend-item"><span class="po-legend-swatch score-box-partial"></span>Almost correct</span>
-      <span class="po-legend-item"><span class="po-legend-swatch score-box-wrong"></span>Wrong</span>
-      <span class="po-legend-item"><span class="po-legend-swatch score-box-unattempted"></span>Not tried</span>
-    </div>
-    <div class="sa-overview-grid" id="saOverviewGrid"></div>
-  </section>
-  <div id="solveAllContainer"></div>
-</div>
-
-</div><!-- /#appPage -->
-
-<!-- ── "Leave this attempt?" (confirmLeaveRandomQuiz in js/quiz-engine.js).
-     Outside #appPage: #appPage's fadeInPage/fadeOutPage keyframes apply a
-     `transform`, which would make this modal's `position: fixed` center on
-     #appPage's own (huge, scrolled) box instead of the viewport. Same as
-     #stickyScore below. ── -->
-<div class="modal-backdrop" id="leaveQuizModal" onclick="if (event.target === this) resolveLeaveQuiz(false)">
-  <div class="modal-box" role="alertdialog" aria-labelledby="leaveQuizTitle">
-    <div class="modal-title" id="leaveQuizTitle">Leave this attempt?</div>
-    <div class="modal-desc">Your answers and time on this exam will be lost.</div>
-    <div class="modal-choices">
-      <button class="modal-choice-btn" onclick="resolveLeaveQuiz(false)">Stay</button>
-      <button class="modal-choice-btn modal-choice-btn-danger" onclick="resolveLeaveQuiz(true)">Leave</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── All problems of the open Entire set, in a window (openSolveAllGrid in
-     js/quiz-engine.js). Outside #appPage for the same reason. ── -->
-<div class="modal-backdrop" id="saGridModal" onclick="if (event.target === this) closeSolveAllGrid()">
-  <div class="modal-box sa-pop" role="dialog" aria-modal="true" aria-labelledby="saGridTitle">
-    <div class="sa-pop-head">
-      <h2 id="saGridTitle">All problems</h2>
-      <button type="button" class="sa-pop-close" id="saGridClose" onclick="closeSolveAllGrid()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
-    </div>
-    <div class="problems-overview-legend" aria-hidden="true">
-      <span class="po-legend-item"><span class="po-legend-swatch score-box-correct"></span>Correct</span>
-      <span class="po-legend-item"><span class="po-legend-swatch score-box-partial"></span>Almost correct</span>
-      <span class="po-legend-item"><span class="po-legend-swatch score-box-wrong"></span>Wrong</span>
-      <span class="po-legend-item"><span class="po-legend-swatch score-box-unattempted"></span>Not tried</span>
-    </div>
-    <div class="sa-overview-grid" id="saGridPop"></div>
-  </div>
-</div>
-
-<!-- ── Sticky score badge (outside #appPage to avoid transform containing-block issue) ── -->
-<aside id="stickyScore" aria-label="Progress">
-  <div class="rd-prog-top">
-    <span class="rd-prog-num"><span id="stickyNum">0</span><span class="rd-prog-den"> / <span id="stickyDen">0</span></span></span>
-    <span class="sfp-live-dot sfp-live-dot-syncing" id="solveAllSyncDot" title="Not synced yet"></span>
-  </div>
-  <span class="rd-prog-label">solved</span>
-  <span class="rd-prog-bar" aria-hidden="true"><span id="stickyBar"></span></span>
-  <div class="rd-prog-counts">
-    <span class="rd-prog-count" id="stickyCorrectWrap"><span class="rd-prog-dot rd-mark-correct" aria-hidden="true"></span><span id="stickyCorrect">0</span></span>
-    <span class="rd-prog-count" id="stickyPartialWrap"><span class="rd-prog-dot rd-mark-partial" aria-hidden="true"></span><span id="stickyPartial">0</span></span>
-    <span class="rd-prog-count" id="stickyWrongWrap"><span class="rd-prog-dot rd-mark-wrong" aria-hidden="true"></span><span id="stickyWrong">0</span></span>
-  </div>
-  <!-- None, one or both of these, sharing the line; with both, only their
-       icons and the number (.rd-prog-tools, css/redesign.css).
-       Flagged only (js/problem-flags.js): shown while a problem of this set
-       is flagged, with how many are. All problems: once the card above
-       problem 1 has scrolled away, the same grid in a window
-       (openSolveAllGrid, js/quiz-engine.js). -->
-  <div class="rd-prog-tools" id="stickyTools"><div class="rd-prog-tools-row">
-  <button class="sticky-flag-filter-btn" id="stickyFlagFilterBtn" type="button" aria-pressed="false"
-    title="Show only flagged problems" onclick="toggleSolveAllFlagFilter()">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="problem-flag-cloth" d="M5.5 3.5 19 8.75 5.5 14Z"/><path d="M5.5 21.5V3.5"/></svg>
-    <span class="rd-flag-label"><span class="rd-flag-showing">Showing </span><span id="stickyFlagCount">0</span><span class="rd-flag-word"> flagged</span></span>
-  </button>
-  <button class="sticky-flag-filter-btn" id="stickyGridBtn" type="button" title="All problems" aria-label="All problems" aria-haspopup="dialog" onclick="openSolveAllGrid()">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M3.5 9.3h17M3.5 14.7h17M9.2 4v16M14.8 4v16"/></svg>
-    <span class="rd-grid-label">All problems</span>
-  </button>
-  </div></div>
-</aside>
-
-<!-- ── Live quiz timer (outside #appPage for the same transform containing-
-     block reason as #stickyScore above; never visible at the same time as
-     it — this one's shown during a plain Random 6/cumulative attempt,
-     #stickyScore during Solve-All — so they safely share the same corner).
-     Turned on/off via startLiveQuizTimer()/stopLiveQuizTimer() (js/quiz-
-     engine.js) and the Study tab's "Show live timer" setting (js/settings.js). ── -->
-<div id="liveQuizTimer">
-  <span class="live-timer-min" id="liveQuizTimerMin">00</span><span class="live-timer-colon">:</span><span class="live-timer-sec" id="liveQuizTimerSec">00</span>
-</div>
-
-<!-- ── Stats Screen ── -->
-<div id="statsScreen">
-  <div class="stats-wrap">
-    <div class="rd-title-row stats-title-row">
-      <button type="button" class="rd-back" onclick="closeStatsScreen()" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-      <h1 class="stats-title" id="statsTitle">Stats</h1>
-    </div>
-    <div class="db-offline-box"></div>
-
-    <!-- You and the site: avatar, name (live dot), joined; the account menu;
-         then five numbers (pollStatsPanel in js/stats.js). -->
-    <section class="stats-forum-panel" id="statsForumPanel" aria-label="You and the site">
-      <div class="sfp-identity-row" id="sfpIdentityRow">
-        <div class="sfp-identity-avatar" id="sfpAvatar"></div>
-        <div class="sfp-identity-info">
-          <div class="sfp-identity-name-row">
-            <div class="sfp-identity-name" id="sfpNickname">—</div>
-            <span class="sfp-live-dot" id="sfpLiveDot" title="Live" style="display:none;"></span>
-          </div>
-          <div class="sfp-identity-joined" id="sfpJoinedAt">—</div>
-        </div>
-        <div class="sfp-settings-wrap">
-          <button type="button" class="sfp-settings-btn" id="sfpSettingsBtn" onclick="toggleSfpSettingsMenu(event)" aria-label="Account settings" title="Account settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"></path></svg></button>
-          <div class="sfp-settings-menu" id="sfpSettingsMenu">
-                <button type="button" class="sfp-settings-item" id="sfpSettingsGettingStartedItem" onclick="closeSfpSettingsMenu(); openSfpGettingStarted();" style="display:none;">Getting started</button>
-                <button type="button" class="sfp-settings-item" id="sfpSettingsChangeItem" onclick="closeSfpSettingsMenu(); openSfpNicknameEditor();">Change nickname</button>
-                <button type="button" class="sfp-settings-item" id="sfpSettingsPinItem" onclick="closeSfpSettingsMenu(); openForumPinModal();" style="display:none;">Your PIN</button>
-                <button type="button" class="sfp-settings-item" id="sfpSettingsExitItem" onclick="closeSfpSettingsMenu(); openForumExitDeviceModal();" style="display:none;">Exit on this device</button>
-                <button type="button" class="sfp-settings-item sfp-settings-item-danger" id="sfpSettingsDeleteItem" onclick="closeSfpSettingsMenu(); if (window.openAccountDeleteModal) openAccountDeleteModal();" style="display:none;">Delete account</button>
-              </div>
-        </div>
-      </div>
-      <div class="sfp-nums" id="sfpGrid">
-        <div class="sfp-cell"><div class="sfp-label">My forum messages</div><div class="sfp-value" id="sfpMyMessages">—</div></div>
-        <div class="sfp-cell"><div class="sfp-label">My practice exams</div><div class="sfp-value" id="sfpMyQuizzes">—</div></div>
-        <div class="sfp-cell"><div class="sfp-label">Forum participants</div><div class="sfp-value" id="sfpDialParticipants">—</div></div>
-        <div class="sfp-cell"><div class="sfp-label">Total visits</div><div class="sfp-value" id="sfpDialVisits">—</div></div>
-        <div class="sfp-cell"><div class="sfp-label">Practice exams taken</div><div class="sfp-value" id="sfpDialQuizzes">—</div></div>
-      </div>
-    </section>
-
-    <!-- Everything under the panel comes from practice exams only. -->
-    <p class="stats-mode-note" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5"></path><path d="M12 7.6h.01"></path></svg>Everything below counts practice exams only, not Entire set.</p>
-
-    <!-- Scores over time: Mode | the sets as chips | the chart
-         (renderFilters, drawChart in js/stats.js). -->
-    <section class="stats-chart-card" aria-labelledby="statsChartH">
-      <div class="stats-card-head">
-        <h2 class="stats-card-title" id="statsChartH">Scores over time</h2>
-        <div class="stats-seg" id="statsModeSeg" role="radiogroup" aria-label="Mode"></div>
-      </div>
-      <div class="stats-set-chips" id="statsSetChips"></div>
-      <div class="stats-chart-wrap">
-        <!-- Shown instead of the chart while nothing is plotted. -->
-        <div class="stats-empty stats-chart-empty" id="statsChartEmpty" hidden>It takes at least two dots to make a line, go and create them!</div>
-        <canvas id="statsChart"></canvas>
-        <div class="chart-tooltip" id="chartTooltip"></div>
-      </div>
-    </section>
-
-    <div id="statsTableWrap"></div>
-    <!-- ML guidance: each problem's chance for this student, a row per topic
-         (renderAdaptiveMap in js/stats.js); empty without a model. -->
-    <div id="statsAdaptiveMapWrap"></div>
-    <!-- All problems: every problem of a set, coloured by its last or best
-         result (renderProblemsOverview). -->
-    <div id="statsProblemsOverviewWrap"></div>
-    <!-- Topics: average and best per topic (renderTopicPerformance). -->
-    <div id="statsTopicsWrap"></div>
-  </div>
-</div>
-
-<!-- A past attempt from Stats (renderAttemptReview, js/stats.js): the same
-     look as the Review tab after an attempt. ‹ back to Stats, Set #N and
-     its line, the score with a chip per problem (each scrolls to its card),
-     then the cards, read-only. -->
-<div id="reviewScreen">
-  <div class="review-wrap">
-    <div class="rd-title-row">
-      <button type="button" class="rd-back" onclick="closeAttemptReview()" aria-label="Stats" title="Stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-      <h1 class="rd-title" id="reviewTitle">Attempt</h1>
-    </div>
-    <p class="rd-lead review-line" id="reviewMeta"></p>
-    <div class="rd-review-summary" id="reviewScoreBoxes"></div>
-    <div class="review-problems results-shown" id="reviewProblems"></div>
-  </div>
-</div>
-
-<!-- ── Forum Screen ── -->
-<div id="forumScreen">
-  <!-- The canvas's Forum board: a chat. ‹ back, the problem (when opened
-       from one), the messages with the newest at the bottom, and the
-       message box docked under them: who you are, the thread (what you see
-       and where you post), search, the bell, then ∑ | message | send.
-       #forumMessageList stays newest-first in the DOM (js/forum.js) and is
-       shown reversed (css/forum.css); day lines are added by
-       forumSyncDayLines. -->
-  <div class="forum-wrap">
-    <div class="fm-back-row">
-      <button type="button" class="fm-back" onclick="closeForumScreen()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg><span id="forumBackLabel">Home</span></button>
-    </div>
-    <div class="db-offline-box"></div>
-    <!-- Opened from a problem (openForumForProblem, js/forum.js): the
-         problem itself, folded away by its own row. -->
-    <div class="forum-problem-context" id="forumProblemContext" style="display:none;">
-      <button type="button" class="forum-problem-context-toggle" id="forumProblemContextToggle" onclick="toggleForumProblemContext()">Show problem</button>
-      <div class="forum-problem-context-body" id="forumProblemContextBody" style="display:none;"></div>
-    </div>
-
-    <div class="forum-scroll" id="forumScroll">
-      <div class="forum-scroll-inner">
-        <button class="forum-load-more-btn" id="forumLoadMoreBtn" onclick="loadForumOlder()" style="display:none;">Load older messages</button>
-        <!-- Pinned welcome message (id in COURSES.<course>.pinnedMessageId,
-         js/course-config.js) —
-         painted here by renderForumPinnedBanner() every time the forum
-         opens, from any entry point and any filter, until dismissed (own ✕)
-         or 24h after first shown, at which point it's just an ordinary
-         message again. Sits between the filters and the ordinary message
-         list — after the name/message panel and filters, right before the
-         rest of the thread. -->
-        <div class="forum-pinned-wrap" id="forumPinnedWrap" style="display:none;">
-          <!-- Rendered by renderForumPinnedBanner() -->
-        </div>
-        <div class="forum-list-wrap">
-          <div class="forum-list" id="forumMessageList">
-            <!-- Rendered by loadForumInitial() -->
-          </div>
-        </div>
-      </div>
-      <div class="forum-new-msgs-pill" id="forumNewMsgsPill" style="display:none;" onclick="scrollForumToTop()"></div>
-    </div>
-
-    <div class="forum-composer" id="forumComposer">
-      <!-- Hidden until the search button is tapped. Searches every message
-           in every thread, whatever the thread picked (runForumSearch). -->
-      <div class="forum-search-bar" id="forumSearchBar" style="display:none;">
-        <input type="search" id="forumSearchInput" class="forum-search-input" placeholder="Search all messages…" aria-label="Search all messages" oninput="onForumSearchInput()">
-        <button type="button" class="forum-search-clear-btn" id="forumSearchClearBtn" onclick="exitForumSearch()" title="Close search" aria-label="Close search">✕</button>
-      </div>
-      <div class="forum-ban-banner" id="forumBanBanner" style="display:none;">
-        <span class="banner-icon">🚫</span>
-        <span class="banner-text">You're temporarily banned from posting (repeated flagged messages). Time left: <strong id="forumBanRemaining">—</strong></span>
-      </div>
-      <div class="forum-reply-banner" id="forumReplyBanner" style="display:none;">
-        <span id="forumReplyBannerText"></span>
-        <button type="button" onclick="cancelForumReply()" aria-label="Cancel reply">✕</button>
-      </div>
-      <div class="fm-meta-row">
-        <div class="forum-identity-area" id="forumIdentityArea">
-        <div class="forum-identity-unclaimed" id="forumIdentityUnclaimed">
-          <!-- No account yet: one button into Getting started (the same window
-               Send opens without an account). The old free-name field stays
-               hidden, for the code that still reads it. -->
-          <button type="button" class="forum-identity-btn forum-gs-btn" onclick="openForumGettingStarted()">Getting started</button>
-          <input type="text" id="forumNameInput" class="forum-name-input" placeholder="Your name" maxlength="40" hidden oninput="saveForumName(this.value.trim())">
-        </div>
-        <div class="forum-identity-claimed" id="forumIdentityClaimed" style="display:none;">
-          <span class="forum-identity-label">
-            <span class="forum-identity-avatar" id="forumIdentityAvatar"></span>
-            <strong id="forumIdentityNicknameText">—</strong>
-          </span>
-          <div class="forum-identity-actions">
-            <button type="button" class="forum-identity-btn" onclick="openForumPinModal()" title="Show my PIN">PIN</button>
-            <button type="button" class="forum-identity-btn" onclick="openForumChangeNicknameModal()" title="Change nickname">Change</button>
-            <button type="button" class="forum-identity-btn" onclick="openForumExitDeviceModal()" title="Exit this device (keeps your nickname claimed)">Exit</button>
-          </div>
-        </div>
-      </div>
-        <span class="fm-sep" aria-hidden="true">|</span>
-        <!-- The thread: what the list shows and where a message goes. -->
-        <div class="forum-composer-scope-row" id="forumComposerScopeRow">
-          <span class="fm-thread-label">Thread</span>
-          <select id="forumScopeQuizSelect" class="forum-scope-select" aria-label="Set" onchange="onForumScopeQuizChange()">
-            <option value="global">Global</option>
-          </select>
-          <select id="forumScopeProblemSelect" class="forum-scope-select" aria-label="Problem" style="display:none;" onchange="onForumScopeProblemChange()"></select>
-        </div>
-        <!-- Opened from a problem: its thread, fixed. -->
-        <span class="fm-thread-lock" id="forumThreadLock" hidden><span class="fm-thread-label">Thread</span><span class="fm-lock-chip" id="forumThreadLockChip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span id="forumThreadLockText"></span></span></span>
-        <span class="fm-meta-tools">
-          <button type="button" class="forum-search-toggle-btn" id="forumSearchToggleBtn" onclick="toggleForumSearch()" title="Search all messages" aria-label="Search all messages"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></button>
-          <button type="button" class="forum-push-toggle-btn" id="forumPushToggleBtn" title="Get notified when someone tags you, even with the site closed" aria-label="Get notified when someone tags you, even with the site closed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg></button>
-        </span>
-      </div>
-      <div class="forum-composer-body-row">
-        <button type="button" id="forumEqBtn" class="forum-eq-btn" onclick="openForumEquationModal()" title="Insert equation" aria-label="Insert equation">∑</button>
-        <div class="forum-body-input-wrap" id="forumBodyInputWrap">
-          <textarea id="forumBodyInput" class="forum-body-input" placeholder="Write a message, use LaTeX, tag your peers, or call @gemini" maxlength="1000" rows="1" aria-label="Message"></textarea>
-          <div class="forum-body-mirror" id="forumBodyMirror" aria-hidden="true"></div>
-          <div class="forum-mention-suggest" id="forumMentionSuggest" style="display:none;"></div>
-        </div>
-        <div class="forum-composer-actions" id="forumComposerActions">
-          <button id="forumSendBtn" class="forum-send-btn" onclick="submitForumMessage()" title="Send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg></button>
-          <button type="button" id="forumRetryLatexBtn" class="forum-send-btn forum-latex-retry-btn" style="display:none;" onclick="submitForumMessage()" title="Try converting again">↻</button>
-          <button type="button" id="forumForceSendBtn" class="forum-send-btn forum-latex-force-btn" style="display:none;" onclick="submitForumMessage({ forceLatex: true })" title="Post without converting">Post as is</button>
-        </div>
-      </div>
-      <div class="forum-composer-status" id="forumComposerStatus"></div>
-    </div>
-
-    <!-- The old Show row: the thread picker above does its job now. Kept,
-         hidden, for js/forum.js, which still keeps it in step. -->
-    <div class="forum-filters sf-group" id="forumFilters" hidden>
-      <span class="sf-label">Show</span>
-      <button class="sf-chip active" data-filter="all" onclick="setForumFilter('all')">All</button>
-      <button class="sf-chip" data-filter="global" onclick="setForumFilter('global')">🌐 Global</button>
-      <button class="sf-chip" data-filter="q1" style="--chip-color:var(--q1)" onclick="setForumFilter('q1')">Set 1</button>
-      <button class="sf-chip" data-filter="q2" style="--chip-color:var(--q2)" onclick="setForumFilter('q2')">Set 2</button>
-      <button class="sf-chip" data-filter="q3" style="--chip-color:var(--q3)" onclick="setForumFilter('q3')">Set 3</button>
-      <button class="sf-chip" data-filter="q4" style="--chip-color:var(--q4)" onclick="setForumFilter('q4')">Set 4</button>
-      <select id="forumFilterProblemSelect" class="forum-filter-subselect" style="display:none;" onchange="onForumFilterProblemChange()"></select>
-    </div>
-  </div>
-</div>
-
-<!-- ── Settings screen ──
-     Phase 0: infra only — storage/migration layer + panel shell + one
-     dummy "wiring test" toggle proving the full loop (click -> save ->
-     reload -> persists) works. Real toggles land in later phases; see
-     SETTINGS_DEFAULTS in js/settings.js for the registry they get added
-     to. Structurally mirrors #manualScreen (same open/close animation,
-     same header layout) — see openSettingsScreen/closeSettingsScreen in
-     js/settings.js. -->
-<div id="settingsScreen">
-  <!-- The canvas's Settings board: ‹ Settings, then a side column (search,
-       the four sections) and the rows, a card per heading
-       (renderSettingsScreen in js/settings.js). Phones stack the two. -->
-  <div class="settings-wrap">
-    <div class="rd-title-row set-title-row">
-      <button type="button" class="rd-back" onclick="closeSettingsScreen()" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-      <h1 class="set-title" id="settingsTitle">Settings</h1>
-    </div>
-    <div class="set-layout">
-      <aside class="set-side">
-        <!-- Typing shows the matching rows in place of the section
-             (js/settings-search.js). -->
-        <label class="set-search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
-          <input type="search" id="settingsSideSearch" placeholder="Search settings" aria-label="Search settings"
-                 autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-        </label>
-        <nav class="settings-tabs" id="settingsTabs" aria-label="Settings sections">
-          <!-- Rendered by renderSettingsTabs() in js/settings.js -->
-        </nav>
-      </aside>
-      <div class="settings-body" id="settingsBody">
-        <!-- Rendered by renderSettingsBody() in js/settings.js -->
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ── User manual screen ──
-     Structurally mirrors #forumScreen/#statsScreen (same open/close
-     animation, same header layout — see openManualScreen/closeManualScreen
-     in js/manual.js). Body is a two-column layout: a collapsible section/
-     subsection tree on the left (.manual-sidebar) and the selected
-     subsection's content on the right (.manual-content), empty until
-     something's picked. Content supports inline ($...$) and display
-     ($$...$$) LaTeX via the same renderMathIn() helper (js/math-render.js)
-     the forum and quiz screens use. -->
-<div id="manualScreen">
-  <!-- The canvas's Manual board: ‹ Manual, then the chapters (search, a
-       coloured tile each, folding open to their pages), the page, and On
-       this page. Below 1024px the chapters live in a sheet opened by
-       Contents, and the page's sections become chips (js/manual.js). -->
-  <div class="manual-wrap">
-    <div class="rd-title-row man-title-row">
-      <button type="button" class="rd-back" onclick="closeManualScreen()" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-      <h1 class="man-title" id="manualTitle">Manual</h1>
-      <button type="button" class="man-contents-btn" id="manualContentsBtn" aria-expanded="false" aria-controls="manualSheet" onclick="openManualSheet()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h10"></path></svg>Contents</button>
-    </div>
-    <div class="manual-body">
-      <aside class="man-side" aria-label="Manual contents">
-        <label class="set-search man-search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
-          <input type="search" id="manualSearch" placeholder="Search the manual" aria-label="Search the manual" autocomplete="off" spellcheck="false" oninput="onManualSearch(this.value)">
-        </label>
-        <nav class="manual-sidebar" id="manualSidebar">
-          <!-- Rendered by renderManualSidebar() in js/manual.js -->
-        </nav>
-      </aside>
-      <article class="manual-content" id="manualContent">
-        <!-- Rendered by renderManualContent() in js/manual.js -->
-      </article>
-      <aside class="man-toc" id="manualToc" aria-label="On this page"></aside>
-    </div>
-  </div>
-  <!-- Phones and tablets: the contents as a sheet from the bottom. -->
-  <div class="man-sheet" id="manualSheet" hidden onclick="if (event.target === this) closeManualSheet()">
-    <div class="man-sheet-panel" role="dialog" aria-label="Manual contents">
-      <span class="man-sheet-grip" aria-hidden="true"></span>
-      <div class="man-sheet-head"><span>Contents</span><button type="button" class="man-sheet-done" onclick="closeManualSheet()">Done</button></div>
-      <nav id="manualSheetNav"></nav>
-    </div>
-  </div>
-</div>
-
-<!-- ── License screen (js/license.js, css/license.css) ──
-     Opened from the "Copyright" link under the changelog button. Statements
-     first, then the two full license texts behind tabs. Keep the wording in
-     sync with the License section of README.md. -->
-<div id="licenseScreen">
-  <div class="license-wrap">
-    <main class="lic-main">
-      <div class="rd-title-row lic-title-row">
-        <button type="button" class="rd-back" onclick="closeLicenseScreen()" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-        <h1 class="lic-title" id="licenseTitle">Copyright</h1>
-      </div>
-      <p class="lic-lead">Who owns what on this site, and what you may do with it.</p>
-
-      <section class="license-card" id="lic-noncommercial" aria-labelledby="lic-noncommercial-h">
-        <div class="lic-card-head">
-          <span class="lic-tile" style="background: #ff375f;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path></svg></span>
-          <h2 id="lic-noncommercial-h">Non-commercial project</h2>
-          
-        </div>
-        <p>This site is a free, non-commercial study project. It has no ads, no paid features and no fees, and nobody earns money from it.</p>
-      </section>
-
-      <section class="license-card" id="lic-problems" aria-labelledby="lic-problems-h">
-        <div class="lic-card-head">
-          <span class="lic-tile" style="background: #5e5ce6;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2Z"></path><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8Z"></path></svg></span>
-          <h2 id="lic-problems-h">Problems and figures</h2>
-          
-        </div>
-        <p>The problem statements, numerical data, answers and figures used on this site are the intellectual property of Nazarbayev University, or of the original sources from which Nazarbayev University obtained them. They are not covered by the licenses below, and this project claims no rights to them.</p>
-        <p>All legal inquiries concerning this material should be addressed directly to Nazarbayev University.</p>
-      </section>
-
-      <section class="license-card" id="lic-solutions" aria-labelledby="lic-solutions-h">
-        <div class="lic-card-head">
-          <span class="lic-tile" style="background: #ff9f0a;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16Z"></path></svg></span>
-          <h2 id="lic-solutions-h">Worked solutions</h2>
-          <span class="license-badge lic-badge-red">All rights reserved</span>
-        </div>
-        <p>Solutions written for this site, including their figures, are © their authors, who are credited under each solution, and are published here with their permission. All rights reserved.</p>
-        <p>They may not be copied, republished, adapted or used commercially without permission. To ask for permission, contact the corresponding author using the link below.</p>
-        <!-- Filled by renderLicenseSolutionAuthors() in js/license.js. -->
-        <div class="license-authors" id="licenseSolutionAuthors" hidden></div>
-        <p>The idea of adding worked solutions to the site, and of figures that build up step by step, came from <a href="https://t.me/abzalozhentay" target="_blank" rel="noopener">@abzalozhentay</a>. Thank you!</p>
-      </section>
-
-      <section class="license-card" id="lic-code" aria-labelledby="lic-code-h">
-        <div class="lic-card-head">
-          <span class="lic-tile" style="background: #0a84ff;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4"></path><path d="m16 8 4 4-4 4"></path><path d="m14 5-4 14"></path></svg></span>
-          <h2 id="lic-code-h">Site code</h2>
-          <span class="license-badge lic-badge-blue">AGPL-3.0</span>
-        </div>
-        <p>The source code of this site is © 2026 Ansar Seitkali and contributors, licensed under the <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener license">GNU Affero General Public License v3.0</a>.</p>
-        <p>You may use, modify and share it, as long as modified versions stay under the same license and keep their source code available, including to people who use a modified version over a network, such as a hosted copy of this site. Copyright and attribution notices must be kept. The source code is on <a href="https://github.com/{{site.githubRepo}}" data-github-path="" target="_blank" rel="noopener">GitHub</a>.</p>
-      </section>
-
-      <section class="license-card" id="lic-names" aria-labelledby="lic-names-h">
-        <div class="lic-card-head">
-          <span class="lic-tile" style="background: #30b158;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8Z"></path><path d="M7.5 7.5h.01"></path></svg></span>
-          <h2 id="lic-names-h">Names and logos</h2>
-          <span class="license-badge lic-badge-grey">Not licensed</span>
-        </div>
-        <p>The names “Impulse”, “Lumen”, “Flux”, “Impulsus” and “Lumenus”, the site logos and the app icons are © 2026 Ansar Seitkali. They are not covered by the AGPL or any other license here, as section 7(e) of the AGPL allows.</p>
-        <p>Copies and modified versions of the code must use a different name and logo, and must not present themselves as this site or as connected to it.</p>
-      </section>
-
-      <section class="license-card" id="lic-avatars" aria-labelledby="lic-avatars-h">
-        <div class="lic-card-head">
-          <span class="lic-tile" style="background: #bf5af2;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z"></path><path d="M9 10h.01"></path><path d="M15 10h.01"></path><path d="M9 15c1.5 1.3 4.5 1.3 6 0"></path></svg></span>
-          <h2 id="lic-avatars-h">Fan avatars</h2>
-          <span class="license-badge lic-badge-grey">Not licensed</span>
-        </div>
-        <p>The small pixel avatars shown in Stats to visitors without a nickname are fan drawings of Sans and Papyrus from <em>Undertale</em> (© Toby Fox) and the Knight from <em>Hollow Knight</em> (© Team Cherry). The characters and game names belong to their owners.</p>
-        <p>This site is not affiliated with, endorsed or sponsored by Toby Fox or Team Cherry. The drawings are used non-commercially, are not covered by the AGPL or any other license here, and will be removed at the request of the rights holders.</p>
-      </section>
-
-      <section class="license-card" id="lic-third-party" aria-labelledby="lic-third-party-h">
-        <div class="lic-card-head">
-          <span class="lic-tile" style="background: #8e8e93;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"></path><path d="M3 8l9 5 9-5"></path><path d="M12 13v8"></path></svg></span>
-          <h2 id="lic-third-party-h">Third-party components</h2>
-          
-        </div>
-        <p>Bundled libraries and fonts keep their own licenses: MathJax, DOMPurify and SheetJS (Apache 2.0), jsPDF, svg2pdf, html-to-image and QR Code Generator (MIT), IBM Plex and STIX Two fonts (SIL Open Font License 1.1) and TikZJax. Their license files are kept with them in <code>vendor/</code>.</p>
-        <p>The site name next to the logo is set in Kanit, © 2020 The Kanit Project Authors (<a href="https://github.com/cadsondemak/kanit" target="_blank" rel="noopener">github.com/cadsondemak/kanit</a>), loaded from Google Fonts (exported PDFs use the copy in <code>vendor/fonts/kanit</code>) under the <a href="https://openfontlicense.org" target="_blank" rel="noopener license">SIL Open Font License 1.1</a>. So are the fonts offered in Settings → Display → Font (Atkinson Hyperlegible Next, Golos Text, Hanken Grotesk, Mona Sans, Outfit and Source Sans 3), each © its authors. The letters ğ, ū, ş and İ that Fredoka (the Twilight theme) lacks are built from its own shapes, under the same license, in <code>vendor/fonts/fredoka-extra</code>.</p>
-      </section>
-
-      <section class="license-card" id="lic-engine" aria-labelledby="lic-engine-h">
-        <div class="lic-card-head">
-          <span class="lic-tile" style="background: #32ade6;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3"></path><path d="M12 18v3"></path><path d="M3 12h3"></path><path d="M18 12h3"></path><path d="M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z"></path></svg></span>
-          <h2 id="lic-engine-h">Answer engine</h2>
-          <span class="license-badge lic-badge-green">MIT</span>
-        </div>
-        <p>Since October 17, 2026, the engine behind the answer field is adapted from <a href="https://github.com/omgaXD/pt-nu-phys161" target="_blank" rel="noopener">pt-nu-phys161</a> by <a href="https://t.me/omgaxd" target="_blank" rel="noopener">@omgaxd</a>, © 2026, released under the MIT License. Thank you!</p>
-        <p>For this site its expression parser and unit table were rewritten. Its license file is kept with it in <code>vendor/pt-answer/</code>.</p>
-      </section>
-
-      <section class="license-card" id="lic-holders" aria-labelledby="lic-holders-h">
-        <div class="lic-card-head">
-          <span class="lic-tile" style="background: #636366;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3Z"></path><path d="m3 7 9 6 9-6"></path></svg></span>
-          <h2 id="lic-holders-h">Copyright holders</h2>
-          
-        </div>
-        <p>If you hold the rights to any material on this site and believe it is used without permission, or want it removed, please contact <a href="https://t.me/Aoi_Kuro" target="_blank" rel="noopener">@Aoi_Kuro</a> on Telegram.</p>
-      </section>
-
-      <!-- The full texts: the project's LICENSE and the answer engine's
-           (renderLicenseTabs, renderLicenseText in js/license.js). -->
-      <section class="license-card lic-full" id="lic-full" aria-labelledby="lic-full-h">
-        <div class="lic-full-head">
-          <h2 id="lic-full-h">Full license text</h2>
-          <div class="lic-tabs" id="licenseTabs" role="tablist" aria-label="License"></div>
-        </div>
-        <pre class="license-text" id="licenseText"></pre>
-      </section>
-    </main>
-
-    <!-- Wide screens: the sections, to jump to. -->
-    <nav class="lic-toc" aria-label="On this page">
-      <span class="lic-toc-title">On this page</span>
-        <a href="#lic-noncommercial" onclick="return scrollToLicenseSection('lic-noncommercial')">Non-commercial project</a>
-        <a href="#lic-problems" onclick="return scrollToLicenseSection('lic-problems')">Problems and figures</a>
-        <a href="#lic-solutions" onclick="return scrollToLicenseSection('lic-solutions')">Worked solutions</a>
-        <a href="#lic-code" onclick="return scrollToLicenseSection('lic-code')">Site code</a>
-        <a href="#lic-names" onclick="return scrollToLicenseSection('lic-names')">Names and logos</a>
-        <a href="#lic-avatars" onclick="return scrollToLicenseSection('lic-avatars')">Fan avatars</a>
-        <a href="#lic-third-party" onclick="return scrollToLicenseSection('lic-third-party')">Third-party components</a>
-        <a href="#lic-engine" onclick="return scrollToLicenseSection('lic-engine')">Answer engine</a>
-        <a href="#lic-holders" onclick="return scrollToLicenseSection('lic-holders')">Copyright holders</a>
-    </nav>
-  </div>
-</div>
-
-<!-- ── Forum: hover preview for $...$/$$...$$ typed directly in the message box ── -->
-<div class="forum-eq-hover-preview" id="forumEqHoverPreview"></div>
-
-<!-- ── Forum: insert-equation modal ── -->
-<div class="forum-eq-modal-backdrop" id="forumEqModalBackdrop" onclick="if(event.target===this) closeForumEquationModal()">
-  <!-- Our card: Equation and ✕, the LaTeX, the keys, how it will look,
-       then Own line | Cancel | Insert. -->
-  <div class="forum-eq-modal-box" role="dialog" aria-labelledby="forumEqTitle">
-    <div class="forum-eq-modal-header">
-      <span id="forumEqTitle">Equation</span>
-      <button type="button" class="fm-dlg-close" onclick="closeForumEquationModal()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg></button>
-    </div>
-    <textarea id="forumEqInput" class="forum-eq-input" rows="2" placeholder="E = mc^2" aria-label="LaTeX" oninput="updateForumEquationPreview()"></textarea>
-    <div class="forum-eq-quick-grid" id="forumEqQuickGrid">
-      <!-- Rendered by renderForumEqQuickGrid() -->
-    </div>
-    <div class="forum-eq-preview" id="forumEqPreview" aria-live="polite">—</div>
-    <div class="forum-eq-modal-actions">
-      <label class="forum-eq-display-toggle">
-        <span class="settings-switch"><input type="checkbox" id="forumEqDisplayToggle" onchange="updateForumEquationPreview()"><span class="settings-switch-track"></span></span>
-        Own line
-      </label>
-      <button type="button" class="forum-eq-modal-btn" onclick="closeForumEquationModal()">Cancel</button>
-      <button type="button" class="forum-eq-modal-btn primary" onclick="insertForumEquation()">Insert</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── Getting Started screen: shown once, before the nickname-claim modal,
-     the first time a device (no nickname claimed yet) hits quiz Start —
-     see startSelected() in js/quiz-engine.js. Purely informational: its
-     own button doesn't claim anything, it just hands off to
-     openForumClaimModal('create', ...) same as before. Lives in its own
-     .stats-modal-box (widened via .gs-modal-box) so the FAQ list has room
-     to breathe; see css/forum.css for the FAQ accordion rules and
-     js/forum.js for openGettingStartedModal()/toggleGsFaq(). -->
-<!-- The backdrop and buttons work before js/forum.js has loaded too: the
-     limit on solutions without an account (js/solutions.js) can show this
-     screen straight from the markup while the late scripts still load. -->
-<div class="stats-modal-backdrop" id="gettingStartedModalBackdrop" onclick="if(event.target===this) { if (window.closeGettingStartedModal) closeGettingStartedModal(); else this.classList.remove('visible'); }">
-  <div class="stats-modal-box gs-modal-box gs-dlg" role="dialog" aria-labelledby="gsTitle">
-    <!-- The canvas's Getting started, step 1: the cube, the title and one
-         line, I'm new | I have an account, then Questions folded away. -->
-    <div class="gs-intro">
-      <svg class="gs-cube" width="40" height="44" viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1 23 7 12 13 1 7Z" fill="#d93a3a"></path><path d="M1 7 12 13 12 25 1 19Z" fill="var(--rd-cube-left)"></path><path d="M23 7 12 13 12 25 23 19Z" fill="#3b7ddd"></path></svg>
-      <h2 class="stats-modal-title" id="gsTitle">Getting started</h2>
-      <p class="gs-lead">All it takes is a nickname. No email, no phone number, no real name.</p>
-    </div>
-    <!-- Shown only while the database is offline (js/offline-account.js). -->
-    <!-- Shown when the limit on solutions without an account opened this
-         screen (js/solutions.js). -->
-    <div class="gs-offline-note" id="gsSolutionsNote" style="display:none;">You've read 5 solutions without an account. Make one to keep reading: it's free and takes just a nickname.</div>
-    <div class="gs-offline-note" id="gsOfflineNote" style="display:none;">The database is offline right now. You can still start: your account is made on this device and registered once the database is back.</div>
-    <div class="gs-start-row">
-      <button type="button" class="gs-go-btn gs-start-btn" onclick="window.chooseGettingStarted && chooseGettingStarted('create')">I’m new</button>
-      <button type="button" class="gs-alt-btn gs-start-btn" onclick="window.chooseGettingStarted && chooseGettingStarted('restore')">I have an account</button>
-    </div>
-    <div class="gs-faq" id="gsFaq">
-      <button type="button" class="gs-faq-toggle" id="gsFaqToggle" aria-expanded="false" onclick="window.toggleGsFaqList && toggleGsFaqList()">
-        <span>Questions</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-      </button>
-      <div class="gs-faq-list" hidden>
-      <div class="gs-faq-item">
-        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
-          <span>What is a nickname?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-        </button>
-        <div class="gs-faq-a">A short display name that is shown next to your forum posts and used to sync your progress across your devices. No email, phone number, or real name involved. The nickname is not seen by anybody until you create your first post.</div>
-      </div>
-      <div class="gs-faq-item">
-        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
-          <span>Is my data being tracked?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-        </button>
-        <div class="gs-faq-a">Only what the site needs: your forum posts under your nickname (seen by anybody), a random ID for your browser (saved with your posts), and your practice exam attempts, progress and settings (for sync across your devices). No email or real name. The full list, and what the service providers keep, is under “Privacy and your data” below.</div>
-      </div>
-      <div class="gs-faq-item">
-        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
-          <span>Why do I need to make a nickname?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-        </button>
-        <div class="gs-faq-a">It's what your attempts and posts are labeled with, and what lets your stats follow you if you switch devices or use multiple of them. Your stats are only seen by you.</div>
-      </div>
-      <div class="gs-faq-item">
-        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
-          <span>Can I go without a nickname?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-        </button>
-        <div class="gs-faq-a">Unfortunately, no; a nickname is required to start. That said, you're still fully anonymous: it's just a name you make up so that the system can function properly, not tied to your real identity in any way.</div>
-      </div>
-      <div class="gs-faq-item">
-        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
-          <span>Can I change my nickname later?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-        </button>
-        <div class="gs-faq-a">Yes, any time, from the Stats screen. You'll need the 5-digit PIN you're given when you first claim a name, so keep it somewhere safe (or see it again in the forum panel).</div>
-      </div>
-      <div class="gs-faq-item">
-        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
-          <span>What if I use the app on a different device?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-        </button>
-        <div class="gs-faq-a">Enter your existing nickname and PIN there to restore it: your stats and forum identity will carry over instead of starting fresh. You can use the platform simultaneously on both devices, though.</div>
-      </div>
-      <div class="gs-faq-item">
-        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
-          <span>Can I delete my account?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-        </button>
-        <div class="gs-faq-a">Yes, any time: Stats → ⚙︎ next to your name → Delete account. You can download a copy of your data first. The account is hidden at once and deleted after 30 days; your practice exam attempts are kept without your name, for course statistics.</div>
-      </div>
-      <button type="button" class="gs-privacy-link" onclick="if (window.closeGettingStartedModal) closeGettingStartedModal(); if (window.openManualScreen) openManualScreen('stats-tracking');">Privacy and your data</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ── Forum: claim / restore nickname modal ──
-     Modes, set by openForumClaimModal(mode):
-       'create'  — "I'm new": just a name, the server hands back a PIN.
-       'restore' — "I have an account", or "Already claimed a nickname on
-                   another device?" — both fields editable.
-       'verify'  — auto-claim on Send found the typed name already taken;
-                   nickname is prefilled/locked, only the PIN is needed,
-                   and on success the pending message is sent automatically. -->
-<div class="stats-modal-backdrop" id="forumClaimModalBackdrop" onclick="if(event.target===this) closeForumClaimModal()">
-  <div class="stats-modal-box gs-dlg gs-claim" role="dialog" aria-labelledby="forumClaimModalTitle">
-    <div class="stats-modal-title" id="forumClaimModalTitle">Restore your nickname</div>
-    <div class="stats-modal-desc" id="forumClaimModalDesc">
-      Enter the nickname and the 5-digit PIN you saved when you first claimed it.
-    </div>
-    <input type="text" id="forumClaimNicknameInput" class="forum-name-input gs-input" placeholder="Nickname" aria-label="Nickname" maxlength="40" autocomplete="off" spellcheck="false" oninput="this.value = this.value.replace(/\s+/g, '')" onkeydown="if(event.key==='Enter'){event.preventDefault();forumClaimNicknameEnter();}">
-    <div id="forumClaimPinRow">
-      <input type="text" id="forumClaimPinInput" class="forum-name-input forum-pin-input gs-input" placeholder="5-digit PIN" aria-label="5-digit PIN" maxlength="5" inputmode="numeric" pattern="[0-9]*" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitForumClaimModal();}">
-    </div>
-    <div class="forum-claim-hint" id="forumClaimPinHint">Your PIN is on any device you're logged in on: Stats → ⚙︎ next to your name → Your PIN.</div>
-    <div class="forum-composer-status" id="forumClaimModalStatus"></div>
-    <button type="button" class="forum-identity-link-btn" id="forumClaimModalRestoreLink" style="display:none;" onclick="openForumClaimModal('restore', document.getElementById('forumClaimNicknameInput').value.trim(), forumClaimModalOnSuccess)">Already claimed a name on another device?</button>
-    <div class="gs-actions">
-      <button type="button" class="gs-back-btn" id="forumClaimModalCancel" onclick="cancelForumClaimModal()">Cancel</button>
-      <button type="button" class="gs-go-btn" id="forumClaimModalSubmit" onclick="submitForumClaimModal()">Claim</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── Forum: show-PIN modal ── -->
-<div class="stats-modal-backdrop" id="forumPinModalBackdrop" onclick="if(event.target===this) closeForumPinModal()">
-  <div class="stats-modal-box acct-dlg" role="dialog" aria-labelledby="forumPinTitle">
-  <span class="acct-grip" aria-hidden="true"></span>
-  <div class="acct-head">
-    <span class="acct-tile acct-tile-blue" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7a4 4 0 1 1-3.9 4.9L4 19v2h3l1-1v-2h2l1.5-1.5"></path><path d="M16 7h.01"></path></svg></span>
-    <div class="acct-head-text">
-      <h2 class="stats-modal-title" id="forumPinTitle">Your PIN</h2>
-      <p class="acct-lead">Keep it secret: with it, anyone can take your nickname.</p>
-    </div>
-  </div>
-    <!-- One box per digit (openForumPinModal, js/forum.js). -->
-    <div class="acct-pin" id="forumPinModalDisplay">—</div>
-    <div class="acct-note" id="forumPinModalPendingNote" style="display:none;">Your account registers once the database is back. Until then it lives only in this browser, so don't clear this site's data.</div>
-    <div class="acct-btns">
-      <button type="button" class="acct-btn" id="forumPinCopyBtn" onclick="copyForumPin()">Copy</button>
-      <button type="button" class="acct-btn primary" onclick="closeForumPinModal()">Close</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── Account made offline: new name needed (js/offline-account.js) ──
-     After a failed sync it stands in front of Quizzes and Solve them all:
-     no backdrop close, and Back only goes back to where you were. Also the
-     rename for an account that hasn't synced yet (Stats → Change nickname). -->
-<div class="stats-modal-backdrop" id="offlineRenameModalBackdrop">
-  <div class="stats-modal-box acct-dlg acct-modal" role="dialog" aria-labelledby="offlineRenameTitle">
-    <span class="acct-grip" aria-hidden="true"></span>
-    <div class="stats-modal-title" id="offlineRenameTitle">Choose a new nickname</div>
-    <p class="acct-text" id="offlineRenameDesc"></p>
-    <div class="acct-fields" id="offlineRenameField">
-      <input type="text" id="offlineRenameInput" class="acct-input" placeholder="New nickname" aria-label="New nickname" maxlength="40" autocomplete="off" spellcheck="false" oninput="this.value = this.value.replace(/\s+/g, '')" onkeydown="if(event.key==='Enter'){event.preventDefault();submitOfflineRename();}">
-      <div class="forum-composer-status" id="offlineRenameStatus"></div>
-    </div>
-    <div class="acct-btns">
-      <button type="button" class="acct-link" id="offlineRenameMineBtn" style="display:none;" onclick="offlineRenameLogIn()">It's mine: log in</button>
-      <button type="button" class="acct-btn" onclick="closeOfflineRenameModal()">Back</button>
-      <button type="button" class="acct-btn primary" id="offlineRenameSave" onclick="submitOfflineRename()">Save</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── Account made offline, a week on (js/offline-account.js) ── -->
-<div class="stats-modal-backdrop" id="offlineExpiredModalBackdrop">
-  <div class="stats-modal-box acct-dlg acct-modal" role="dialog" aria-label="Your account is still offline">
-    <span class="acct-grip" aria-hidden="true"></span>
-    <div class="stats-modal-title">Your account is still offline</div>
-    <p class="acct-text" id="offlineExpiredDesc"></p>
-    <p class="acct-text acct-text-quiet">Practice exams and Entire Set are paused until it's back. Your attempts are safe on this device.</p>
-    <div class="acct-label">Send this to the admin</div>
-    <div class="offline-message-box" id="offlineExpiredMessage"></div>
-    <div class="forum-composer-status" id="offlineExpiredStatus"></div>
-    <div class="acct-btns">
-      <button type="button" class="acct-btn" onclick="closeOfflineExpiredModal()">Back</button>
-      <button type="button" class="acct-btn" onclick="copyOfflineAdminMessage()">Copy message</button>
-      <a class="acct-btn primary acct-btn-link" id="offlineExpiredTelegram" href="https://t.me/Aoi_Kuro" target="_blank" rel="noopener">Open Telegram</a>
-    </div>
-  </div>
-</div>
-
-<!-- ── Forum: change-nickname modal ── -->
-<div class="stats-modal-backdrop" id="forumChangeNicknameModalBackdrop" onclick="if(event.target===this) closeForumChangeNicknameModal()">
-  <div class="stats-modal-box acct-dlg" role="dialog" aria-labelledby="forumRenameTitle">
-  <span class="acct-grip" aria-hidden="true"></span>
-  <div class="acct-head">
-    <span class="acct-tile acct-tile-blue" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16Z"></path></svg></span>
-    <div class="acct-head-text">
-      <h2 class="stats-modal-title" id="forumRenameTitle">Change nickname</h2>
-      <p class="acct-lead">Pick a new name. Your PIN stays the same.</p>
-    </div>
-  </div>
-    <div class="acct-fields">
-      <input type="text" id="forumChangeNicknameInput" class="acct-input" placeholder="New nickname" aria-label="New nickname" maxlength="40" autocomplete="off" spellcheck="false" oninput="this.value = this.value.replace(/\s+/g, '')" onkeydown="if(event.key==='Enter'){event.preventDefault();submitForumChangeNickname();}">
-      <div class="forum-composer-status" id="forumChangeNicknameStatus"></div>
-    </div>
-    <div class="acct-btns">
-      <button type="button" class="acct-btn" onclick="closeForumChangeNicknameModal()">Cancel</button>
-      <button type="button" class="acct-btn primary" onclick="submitForumChangeNickname()">Save</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── Forum: exit-this-device confirmation modal ── -->
-<div class="stats-modal-backdrop" id="forumExitDeviceModalBackdrop" onclick="if(event.target===this) closeForumExitDeviceModal()">
-  <div class="stats-modal-box acct-dlg" role="dialog" aria-labelledby="forumExitTitle">
-  <span class="acct-grip" aria-hidden="true"></span>
-  <div class="acct-head">
-    <span class="acct-tile acct-tile-amber" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"></path><path d="M10 12H3"></path><path d="m6 9-3 3 3 3"></path></svg></span>
-    <div class="acct-head-text">
-      <h2 class="stats-modal-title" id="forumExitTitle">Exit this device?</h2>
-      <p class="acct-lead">This only signs <strong id="forumExitDeviceName">this nickname</strong> out on this device.</p>
-    </div>
-  </div>
-    <ul class="acct-checks">
-      <li><span class="acct-mark ok" aria-hidden="true">✓</span>The nickname stays claimed and your PIN keeps working.</li>
-      <li><span class="acct-mark ok" aria-hidden="true">✓</span>Your other devices stay signed in.</li>
-      <li><span class="acct-mark warn" aria-hidden="true">!</span>To come back here you'll need the nickname and its PIN, so save the PIN first.</li>
-    </ul>
-    <div class="forum-composer-status" id="forumExitDeviceStatus"></div>
-    <div class="acct-btns">
-      <button type="button" class="acct-btn" onclick="closeForumExitDeviceModal()">Cancel</button>
-      <button type="button" class="acct-btn primary" onclick="submitForumExitDevice()">Yes, exit</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── Deleting an account (js/account-delete.js) ──
-     Three steps in one window: what happens (with a copy of the data to
-     download), nickname + PIN to confirm, then the date it happens. What
-     the text promises is what superbase/migrations/020_account_deletion.sql
-     does; change both together. -->
-<div class="stats-modal-backdrop" id="accountDeleteModalBackdrop" onclick="if(event.target===this) closeAccountDeleteModal()">
-  <div class="stats-modal-box acct-dlg acct-modal" role="dialog" aria-label="Delete account">
-  <span class="acct-grip" aria-hidden="true"></span>
-    <div id="accountDeleteStep-intro" class="acct-step">
-  <div class="acct-head">
-    <span class="acct-tile acct-tile-red" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M6 7l1 13h10l1-13"></path><path d="M9 7V4h6v3"></path></svg></span>
-    <div class="acct-head-text">
-      <h2 class="stats-modal-title">Delete account</h2>
-      <p class="acct-lead">It signs out everywhere and hides <span class="acct-name account-delete-name"></span> at once. After <span id="accountDeleteDays">30</span> days it's gone for good:</p>
-    </div>
-  </div>
-      <div class="acct-fate">
-        <div class="acct-fate-row"><span class="acct-fate-tile acct-tile-red" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M6 7l1 13h10l1-13"></path><path d="M9 7V4h6v3"></path></svg></span><span><strong>Deleted</strong><span>Your nickname, PIN, Entire set progress and settings. The nickname becomes free for others.</span></span></div>
-        <div class="acct-fate-row"><span class="acct-fate-tile acct-tile-blue" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11"></path><path d="M10 20V5"></path><path d="M16 20v-7"></path><path d="M22 20v-11"></path></svg></span><span><strong>Kept without your name</strong><span>Your practice exam attempts, for course statistics.</span></span></div>
-        <div class="acct-fate-row"><span class="acct-fate-tile acct-tile-grey" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"></path></svg></span><span><strong>Kept, shown as “Deleted account”</strong><span>Your forum messages.</span></span></div>
-      </div>
-      <p class="acct-quiet">Changed your mind? Log in with your nickname and PIN within those days to cancel.</p>
-      <div class="acct-data">
-        <span class="acct-data-text"><strong>Your data</strong><span>A JSON file with everything stored for this account.</span></span>
-        <button type="button" class="acct-chip" onclick="accountDownloadData()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>Download my data</button>
-      </div>
-      <div class="acct-fields" id="accountExportPinRow" style="display:none;">
-        <input type="text" id="accountExportPinInput" class="acct-input acct-pin-input" placeholder="Your 5-digit PIN" aria-label="5-digit PIN" maxlength="5" inputmode="numeric" pattern="[0-9]*" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();accountDownloadData();}">
-      </div>
-      <div class="forum-composer-status" id="accountExportStatus"></div>
-      <div class="acct-btns">
-        <button type="button" class="acct-btn primary" onclick="closeAccountDeleteModal()">Keep my account</button>
-        <button type="button" class="acct-btn" onclick="accountDeleteContinue()">Continue</button>
-      </div>
-    </div>
-
-    <div id="accountDeleteStep-confirm" class="acct-step" style="display:none;">
-  <div class="acct-head">
-    <span class="acct-tile acct-tile-red" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M6 7l1 13h10l1-13"></path><path d="M9 7V4h6v3"></path></svg></span>
-    <div class="acct-head-text">
-      <h2 class="stats-modal-title">Delete account</h2>
-      <p class="acct-lead">Type your nickname, <span class="acct-name account-delete-name"></span>, and your PIN to confirm.</p>
-    </div>
-  </div>
-      <div class="acct-fields">
-        <input type="text" id="accountDeleteNicknameInput" class="acct-input" placeholder="Your nickname" aria-label="Your nickname" maxlength="40" autocomplete="off" spellcheck="false" oninput="this.value = this.value.replace(/\s+/g, '')">
-        <input type="text" id="accountDeletePinInput" class="acct-input acct-pin-input" placeholder="Your 5-digit PIN" aria-label="5-digit PIN" maxlength="5" inputmode="numeric" pattern="[0-9]*" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitAccountDelete();}">
-        <div class="forum-composer-status" id="accountDeleteStatus"></div>
-      </div>
-      <p class="acct-quiet">Your PIN is in Stats, under your account menu.</p>
-      <div class="acct-btns">
-        <button type="button" class="acct-btn" onclick="accountDeleteShowStep('intro')">Back</button>
-        <button type="button" class="acct-btn danger" id="accountDeleteSubmit" onclick="submitAccountDelete()">Delete account</button>
-      </div>
-    </div>
-
-    <div id="accountDeleteStep-done" class="acct-step" style="display:none;">
-  <div class="acct-head">
-    <span class="acct-tile acct-tile-amber" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z"></path><path d="M12 7v5l3 2"></path></svg></span>
-    <div class="acct-head-text">
-      <h2 class="stats-modal-title">Deletion requested</h2>
-      <p class="acct-lead"><span class="acct-name account-delete-name"></span> is signed out everywhere and will be deleted for good on <strong id="accountDeleteWhen"></strong>. Log in with your nickname and PIN before then to cancel.</p>
-    </div>
-  </div>
-      <div class="acct-btns">
-        <button type="button" class="acct-btn primary" onclick="closeAccountDeleteModal()">OK</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- An account waiting to be deleted: on its other devices, or on login. -->
-<div class="stats-modal-backdrop" id="accountPendingModalBackdrop">
-  <div class="stats-modal-box acct-dlg acct-modal" role="dialog" aria-labelledby="accountPendingTitle">
-  <span class="acct-grip" aria-hidden="true"></span>
-  <div class="acct-head">
-    <span class="acct-tile acct-tile-amber" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z"></path><path d="M12 7v5l3 2"></path></svg></span>
-    <div class="acct-head-text">
-      <h2 class="stats-modal-title" id="accountPendingTitle">This account is being deleted</h2>
-      <p class="acct-lead">Deleting <span class="acct-name" id="accountPendingName"></span> was asked for from <strong id="accountPendingAsked"></strong>. It will be deleted for good on <strong id="accountPendingPurge"></strong>.</p>
-    </div>
-  </div>
-    <p class="acct-text">If that wasn't you, or you've changed your mind, cancel the deletion with your PIN.</p>
-    <p class="acct-text" id="accountPendingSignOutText">Otherwise sign out. This device's copy of the account's data is then removed.</p>
-    <div class="acct-fields" id="accountPendingPinRow" style="display:none;">
-      <input type="text" id="accountPendingPinInput" class="acct-input acct-pin-input" placeholder="Your 5-digit PIN" aria-label="5-digit PIN" maxlength="5" inputmode="numeric" pattern="[0-9]*" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();accountPendingCancel();}">
-    </div>
-    <div class="forum-composer-status" id="accountPendingStatus"></div>
-    <div class="acct-btns">
-      <button type="button" class="acct-btn" id="accountPendingSignOut" onclick="accountPendingSignOut()">Sign out</button>
-      <button type="button" class="acct-btn primary" onclick="accountPendingCancel()">Cancel deletion</button>
-    </div>
-  </div>
-</div>
-
-<!-- The account was deleted while this device was away. -->
-<div class="stats-modal-backdrop" id="accountDeletedModalBackdrop">
-  <div class="stats-modal-box acct-dlg acct-modal" role="dialog" aria-labelledby="accountDeletedTitle">
-  <span class="acct-grip" aria-hidden="true"></span>
-  <div class="acct-head">
-    <span class="acct-tile acct-tile-green" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg></span>
-    <div class="acct-head-text">
-      <h2 class="stats-modal-title" id="accountDeletedTitle">Account deleted</h2>
-      <p class="acct-lead"><span class="acct-name" id="accountDeletedName"></span> has been deleted. Its copy on this device has been removed too.</p>
-    </div>
-  </div>
-    <div class="acct-btns">
-      <button type="button" class="acct-btn primary" onclick="closeAccountDeletedModal()">OK</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── Forum: edit message modal ── -->
-<div class="stats-modal-backdrop" id="forumEditMessageModalBackdrop" onclick="if(event.target===this) closeForumEditMessageModal()">
-  <div class="stats-modal-box">
-    <div class="stats-modal-title">Edit message</div>
-    <div class="forum-composer-scope-row" style="margin-bottom:0.5rem;">
-      <select id="forumEditQuizSelect" class="forum-scope-select" onchange="onForumEditQuizChange()">
-        <option value="global">🌐 Global</option>
-      </select>
-      <select id="forumEditProblemSelect" class="forum-scope-select" style="display:none;" onchange="onForumEditProblemChange()"></select>
-    </div>
-    <textarea id="forumEditBodyInput" class="forum-body-input forum-edit-body-input" maxlength="1000" rows="3"></textarea>
-    <div class="forum-composer-status" id="forumEditMessageStatus"></div>
-    
-    <div class="stats-modal-actions">
-      <button class="stats-modal-btn" onclick="closeForumEditMessageModal()">Cancel</button>
-      <button class="stats-modal-btn primary" onclick="submitForumEditMessage()">Save</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── Forum: mention profile popup (tapping an @name chip in a message) ──
-     Deliberately its own markup/classes (forum-profile-modal-*), not
-     stats-modal-box like the other modals below — that class is the same
-     "Import Stats" merge-modal skin used for claim/PIN/rename/exit-device/
-     edit-message dialogs too, so reusing it here made this popup visually
-     read as "the Stats screen" opening rather than a person's profile. -->
-<div class="stats-modal-backdrop" id="forumMentionModalBackdrop" onclick="if(event.target===this) closeForumMentionProfile()">
-  <div class="forum-profile-modal-box rd-small-dlg rd-profile" role="dialog" aria-labelledby="forumMentionModalName">
-    <div class="forum-profile-modal-avatar" id="forumMentionModalAvatar" aria-hidden="true"></div>
-    <div class="forum-profile-modal-name" id="forumMentionModalName">—</div>
-    <div class="forum-profile-modal-stats" id="forumMentionModalBody">Loading…</div>
-    <div class="rd-dlg-btns">
-      <button type="button" class="acct-btn primary" onclick="closeForumMentionProfile()">Close</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── Export format picker modal ──
-     Custom in-app modal (not a native OS file-type picker) offering the
-     4 export formats. Rendered by openExportFormatModal()/
-     closeExportFormatModal() in js/stats-export.js; runExport(format)
-     dispatches to the CSV/TXT/Excel/PDF generators in that file. -->
-<div class="stats-modal-backdrop" id="exportFormatModal" onclick="if(event.target===this) closeExportFormatModal()">
-  <div class="stats-modal-box rd-small-dlg" role="dialog" aria-labelledby="exportFormatTitle">
-    <div class="rd-dlg-head">
-      <div class="stats-modal-title" id="exportFormatTitle">Export stats</div>
-      <div class="stats-modal-desc">Choose a format for your attempt log.</div>
-    </div>
-    <!-- A tap starts the download (runExport, js/stats.js). -->
-    <div class="rd-format-grid">
-      <button type="button" class="rd-format" onclick="runExport('pdf')"><span class="rd-format-tile" style="background:#ff453a">PDF</span>PDF</button>
-      <button type="button" class="rd-format" onclick="runExport('xlsx')"><span class="rd-format-tile" style="background:#30b158">XLS</span>Excel (.xlsx)</button>
-      <button type="button" class="rd-format" onclick="runExport('csv')"><span class="rd-format-tile" style="background:#0a84ff">CSV</span>CSV</button>
-      <button type="button" class="rd-format" onclick="runExport('txt')"><span class="rd-format-tile" style="background:#8e8e93">TXT</span>Text (.txt)</button>
-    </div>
-    <div class="rd-dlg-btns">
-      <button type="button" class="acct-btn" onclick="closeExportFormatModal()">Cancel</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── Forum: push-notification pre-permission modal ──
-     Our own explanation dialog shown before the real browser permission
-     prompt, so the person knows what they're agreeing to before Chrome's
-     own dialog (which just says "examphys wants to notify you") appears.
-     Tapping Allow here is what triggers subscribeToPush() -> the actual
-     Notification.requestPermission() call; tapping "Not now" just closes
-     this and never shows the browser prompt at all. See
-     openPushPermissionModal()/closePushPermissionModal() in
-     js/push-notifications.js. -->
-<div class="stats-modal-backdrop" id="pushPermissionModalBackdrop" onclick="if(event.target===this) closePushPermissionModal()">
-  <div class="stats-modal-box fm-push-box" role="dialog" aria-labelledby="pushPermissionTitle">
-    <span class="fm-push-tile" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg></span>
-    <div class="stats-modal-title" id="pushPermissionTitle">Tag notifications</div>
-    <div class="stats-modal-desc">Only when someone tags you, even with the site closed. Nothing else.</div>
-    <div class="stats-modal-actions">
-      <button class="stats-modal-btn" onclick="closePushPermissionModal()">Not now</button>
-      <button class="stats-modal-btn primary" id="pushPermissionAllowBtn" onclick="onPushPermissionModalAllow()">Allow</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── Floating Forum button (bottom-left) ──
-     A second entry point to the Forum, separate from the main-screen "💬
-     Forum" button — visible on any screen other than the landing screen
-     itself or a plain "Random 6" quiz (see syncForumFabVisibility() in
-     forum.js, which toggles .forum-fab-visible on this wrapper). Once
-     tapped open (from solve-all, mistakes, stats, or choice), it now stays
-     put instead of vanishing, and tapping it again closes the forum — see
-     toggleForumFab() in forum.js. Uses the same unread-count + "@ tagged
-     you" badges as the main-screen button, just a separate pair of
-     elements (see setForumUnreadBadge in forum.js, which updates both
-     pairs together). -->
-<div class="forum-fab-wrap" id="forumFabWrap">
-  <button class="forum-fab" id="forumFabBtn" onclick="toggleForumFab()" title="Forum" aria-label="Open forum">💬</button>
-  <span class="forum-badge" id="forumFabUnreadBadge" style="display:none;"></span>
-  <span class="forum-at-badge" id="forumFabUnreadAtBadge" title="Someone tagged you">@</span>
-</div>
-
-<!-- ── Full-screen loading transition (shown while a large solve-all batch
-       is being built + typeset — see math-render.js) ── -->
-<div class="loading-screen" id="solveAllLoadingScreen" aria-hidden="true">
-  <div class="rd-load">
-    <span class="rd-load-bar"><span></span></span>
-    <div class="loading-screen-label">Rendering equations…</div>
-    <div class="loading-screen-sub" id="solveAllLoadingSub">The first time takes a few seconds. Later visits are instant.</div>
-  </div>
-</div>
+<!-- include: html/page/loading.html -->
 
 <!-- ── Easter egg (Pi Day / Pi Hour) — loads first to show before main UI ── -->
-<script src="js/banner-manager.js"></script>
-<script src="js/theme-colors.js"></script>
-<script src="js/themes.js"></script>
-<script src="js/home-rest.js"></script>
-<script src="js/demon-scene.js"></script>
-<script src="js/holiday-art.js"></script>
-<script src="js/garland.js"></script>
-<script src="js/splash.js"></script>
-<script src="js/easter.js"></script>
+<script src="js/core/banner-manager.js"></script>
+<script src="js/core/theme-colors.js"></script>
+<script src="js/core/themes.js"></script>
+<script src="js/home/home-rest.js"></script>
+<script src="js/home/demon-scene.js"></script>
+<script src="js/home/holiday-art.js"></script>
+<script src="js/top-bar/garland.js"></script>
+<script src="js/home/splash.js"></script>
+<script src="js/home/easter.js"></script>
 
 <!-- ── Problem data: one file per quiz set ── -->
 <!-- Load data files first so QUIZZES registry can reference them -->
@@ -2351,75 +224,89 @@
 <script src="course/quizzes/quizzes.js"></script>
 
 <!-- ── Answer checking: the pt-answer engine (vendor-src/pt-answer) and the
-     course's rules on it. Before stats + quiz-engine, which grade with it. ── -->
+     course's rules on it. Before stats and the exam files, which grade with it. ── -->
 <script src="vendor/pt-answer/pt-answer.min.js"></script>
-<script src="js/answer-check.js"></script>
-<script src="js/common-mistakes.js"></script>
-<script src="js/card-layout.js"></script>
-<script src="js/rd-motion.js"></script>
+<script src="js/problems/answer-check.js"></script>
+<script src="js/problems/common-mistakes.js"></script>
+<script src="js/problems/card-layout.js"></script>
+<script src="js/core/rd-motion.js"></script>
 
-<!-- ── Stats module (must load before quiz-engine) ── -->
-<script src="js/stats.js"></script>
-<script src="js/stats-export.js"></script>
-<script src="js/attempts-sync.js"></script>
-<script src="js/solve-all-sync.js"></script>
-<!-- Adaptive ML picks: reads Stats attempts, used by quiz-engine. -->
-<script src="js/adaptive.js"></script>
+<!-- ── Stats module (must load before the exam files) ── -->
+<script src="js/screens/stats.js"></script>
+<script src="js/screens/stats-export.js"></script>
+<script src="js/account/attempts-sync.js"></script>
+<script src="js/account/solve-all-sync.js"></script>
+<!-- Adaptive ML picks: reads Stats attempts, used by the exam files. -->
+<script src="js/exam/adaptive.js"></script>
 
-<!-- ── Persistent MathJax render cache (must load before quiz-engine) ── -->
-<script src="js/math-speech.js"></script>
-<script src="js/math-cache.js"></script>
-<script src="js/math-render.js"></script>
+<!-- ── Persistent MathJax render cache (must load before the exam files) ── -->
+<script src="js/maths/math-speech.js"></script>
+<script src="js/maths/math-cache.js"></script>
+<script src="js/maths/math-render.js"></script>
 
 <!-- ── Quiz engine: all app logic ── -->
 <!-- Worked solutions: figure.js + solution-render.js are shared with the
      solutions authoring tool, so both render a solution identically.
      DOMPurify sanitizes every figure SVG before it is inlined. -->
 <script src="vendor/dompurify/purify.min.js"></script>
-<script src="js/figure.js"></script>
-<script src="js/solution-render.js"></script>
-<script src="js/solutions.js"></script>
+<script src="js/maths/figure.js"></script>
+<script src="js/maths/solution-render.js"></script>
+<script src="js/screens/solutions.js"></script>
 <!-- Flag button at the top right of every problem card. -->
-<script src="js/problem-flags.js"></script>
+<script src="js/problems/problem-flags.js"></script>
 <!-- Exam handout button after the number of a problem whose quiz has one. -->
-<script src="js/handout.js"></script>
+<script src="js/problems/handout.js"></script>
 <!-- Long-press affordance on the site logo for the solutions authors (see
      the file's own header). Nothing is rendered until the hold completes. -->
 <!-- One screen at a time: quick taps wait their turn. Before the files that
      open screens. -->
-<script src="js/screen-turns.js"></script>
+<script src="js/core/screen-turns.js"></script>
 <!-- Personal cabinet (👤 → Stats) beside the logo; placed before
      editor-access.js so the Editorial link lines up after it. -->
-<script src="js/cabinet-link.js"></script>
+<script src="js/account/cabinet-link.js"></script>
 <!-- Top bar links and account button (Forum | Stats | Settings, Log in),
      and Home (clock, greeting, set picker). -->
-<script src="js/top-nav.js"></script>
-<script src="js/home.js"></script>
-<script src="js/exam-setup.js"></script>
-<script src="js/entire-setup.js"></script>
-<script src="js/scenarios.js"></script>
+<script src="js/top-bar/top-nav.js"></script>
+<script src="js/home/home.js"></script>
+<script src="js/exam/exam-setup.js"></script>
+<script src="js/entire-set/entire-setup.js"></script>
+<script src="js/home/scenarios.js"></script>
 
 <!-- Footer at the bottom of the long screens (Random N, Solve them all, Stats,
      the end of the forum, Settings, Manual). -->
-<script src="js/site-footer.js"></script>
-<script src="js/editor-access.js"></script>
-<script src="js/quiz-engine.js"></script>
+<script src="js/core/site-footer.js"></script>
+<script src="js/screens/editor-access.js"></script>
+<!-- Practice exam and Entire set. The order matters: quiz-state.js first (what
+     is chosen and drawn), set-picker.js after everything its "Boot" uses. -->
+<script src="js/exam/quiz-state.js"></script>
+<script src="js/exam/exam-filter.js"></script>
+<script src="js/exam/exam-timer.js"></script>
+<script src="js/exam/exam.js"></script>
+<script src="js/exam/exam-results.js"></script>
+<script src="js/entire-set/entire-set.js"></script>
+<script src="js/entire-set/entire-set-cards.js"></script>
+<script src="js/entire-set/entire-set-overview.js"></script>
+<script src="js/core/light-dark.js"></script>
+<script src="js/core/screens.js"></script>
+<script src="js/home/set-picker.js"></script>
+<script src="js/core/update-check.js"></script>
+<script src="js/exam/exam-fullscreen.js"></script>
 <!-- Logo cube tumble whenever the main menu appears, and once everything
      (tier 2 below included) has loaded. -->
-<script src="js/logo-tumble.js"></script>
+<script src="js/top-bar/logo-tumble.js"></script>
 <!-- Course name soaked into the cube during a Random N attempt. -->
-<script src="js/logo-wordmark.js"></script>
-<script src="js/logo-offline.js"></script>
+<script src="js/top-bar/logo-wordmark.js"></script>
+<script src="js/top-bar/logo-offline.js"></script>
 <!-- Now and then, a card in place of the empty scenario slots: a theme to
      try, the app to install, ML practice, or a practice exam often started
      saved as a scenario (shared rules in home-offers.js). -->
-<script src="js/home-offers.js"></script>
-<script src="js/theme-offer.js"></script>
-<script src="js/app-offer.js"></script>
-<script src="js/ml-offer.js"></script>
-<script src="js/scenario-offer.js"></script>
+<script src="js/home/home-offers.js"></script>
+<script src="js/home/theme-offer.js"></script>
+<script src="js/home/app-offer.js"></script>
+<script src="js/home/ml-offer.js"></script>
+<script src="js/home/scenario-offer.js"></script>
 <!-- The address after # follows the screen and its choices; links open them. -->
-<script src="js/address.js"></script>
+<script src="js/core/address.js"></script>
 
 <!-- ── Tier 2: everything below is cosmetic/non-critical once the landing
      screen is up (fig-attr tooltips, top-bar scroll/tips, the changelog
@@ -2437,10 +324,10 @@
      bytes never race tier 1's. Dependency order is preserved: each item
      still waits for the previous one, and manual.js/settings.js — which
      don't touch the forum/Supabase stack — load before the heavier
-     Supabase-client → site-visits.js → forum.js → push-notifications.js
+     Supabase-client → site-visits.js → the forum files → push-notifications.js
      chain (same relative order that chain always needed), so the two
      other always-visible top-bar buttons (Manual, Settings) become usable
-     sooner instead of queueing behind forum.js's 187KB. -->
+     sooner instead of queueing behind the forum's 187KB. -->
 <script>
   (function () {
     // Loads scripts one at a time, in the given order, each starting only
@@ -2450,7 +337,7 @@
     function loadSequentially(srcs, i) {
       i = i || 0;
       if (i >= srcs.length) {
-        // js/logo-tumble.js waits for this before its "site is ready" tumble.
+        // js/top-bar/logo-tumble.js waits for this before its "site is ready" tumble.
         window.tier2Loaded = true;
         window.dispatchEvent(new Event('tier2-loaded'));
         return;
@@ -2463,7 +350,7 @@
     }
 
     loadSequentially([
-      'js/fig-attribution.js',
+      'js/maths/fig-attribution.js',
       'course/figures/quiz1.js',
       'course/figures/quiz2.js',
       'course/figures/quiz3.js',
@@ -2475,37 +362,50 @@
       'course/animations/quiz3.js',
       'course/animations/quiz4.js',
       'course/animations/manual.js',
-      'js/figure-anim.js',
-      'js/figure-style.js',
-      'js/scrollbars.js',
-      'js/top-bar-scroll.js',
-      'js/top-bar-tips.js',
-      'js/top-bar-quiz-status.js',
-      'js/solve-all-celebrate.js',
+      'js/maths/figure-anim.js',
+      'js/maths/figure-style.js',
+      'js/core/scrollbars.js',
+      'js/top-bar/top-bar-scroll.js',
+      'js/top-bar/top-bar-tips.js',
+      'js/top-bar/top-bar-quiz-status.js',
+      'js/entire-set/solve-all-celebrate.js',
       // After figure-style.js: the PDF check fingerprints redrawn figures.
-      'js/pdf-export.js',
-      'js/changelog.js',
-      'js/manual.js',
-      'js/license.js',
-      'js/settings.js',
-      'js/settings-search.js',
-      'js/offline-mode.js',
-      'js/app-update.js',
+      'js/entire-set/pdf-export.js',
+      'js/screens/changelog.js',
+      'js/screens/manual.js',
+      'js/screens/license.js',
+      'js/screens/settings.js',
+      'js/screens/settings-search.js',
+      'js/core/offline-mode.js',
+      'js/core/app-update.js',
       'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-      'js/site-visits.js',
-      'js/forum.js',
-      'js/nickname-rules.js',
-      'js/offline-account.js',
-      'js/push-notifications.js',
-      'js/settings-sync.js',
-      'js/account-delete.js',
+      'js/core/site-visits.js',
+      'js/forum/forum-core.js',
+      'js/forum/forum-live.js',
+      'js/forum/forum-avatars.js',
+      'js/forum/forum-account.js',
+      'js/forum/forum-messages.js',
+      'js/forum/forum-motion.js',
+      'js/forum/forum-gemini.js',
+      'js/forum/forum-equations.js',
+      'js/forum/forum-mentions.js',
+      'js/forum/forum-feed.js',
+      'js/forum/forum-compose.js',
+      'js/forum/forum-send.js',
+      'js/forum/forum-problem-buttons.js',
+      'js/forum/forum-screen.js',
+      'js/account/nickname-rules.js',
+      'js/account/offline-account.js',
+      'js/forum/push-notifications.js',
+      'js/account/settings-sync.js',
+      'js/account/account-delete.js',
     ]);
   })();
 </script>
 
 <!-- Registers sw.js. Originally just the offline.html fallback (see that
      file's own header comment); now also enforces Settings > Offline &
-     Sync's 24h full-offline window once js/offline-mode.js's "Go offline"
+     Sync's 24h full-offline window once js/core/offline-mode.js's "Go offline"
      has been used — same file, two jobs layered together rather than a
      second service worker (only one is allowed per scope anyway). Only
      takes effect from the NEXT navigation onward, since the very first
@@ -2521,105 +421,7 @@
 </script>
 
 
-<!-- ── Solution Screen (js/solutions.js) — a full screen like the forum,
-     not an overlay: problem on top, then the figure, then the solution. ── -->
-<div id="solutionScreen">
-  <div class="solution-wrap">
-    <!-- ‹ (back to where it was opened from, named in its label:
-         solutionBackLabel in js/solutions.js) "Solution | P23 Set #2" | Share.
-         The ‹ is the setup pages' round back button. -->
-    <div class="solution-header">
-      <div class="rd-title-row sol-title-row">
-        <button type="button" class="rd-back" id="solutionCloseBtn" onclick="closeSolutionScreen()" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-        <h1 class="solution-title" id="solutionTitle">Solution</h1>
-      </div>
-      <button type="button" class="sol-share" id="problemForumBtn" onclick="openProblemForum()" title="Forum thread of this problem" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a7.5 7.5 0 0 1-7.5 7.5H5l1.6-2.6A7.5 7.5 0 1 1 20 12z"></path></svg><span>Forum</span></button>
-      <button type="button" class="sol-share" id="solutionShareBtn" onclick="shareSolutionLink()" title="Copy a link to this solution"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg><span id="solutionShareLabel">Share</span></button>
-    </div>
-
-    <section class="solution-problem" id="solutionProblem" aria-label="Problem">
-      <div class="problem-text" id="solutionProblemText"></div>
-      <!-- Opened from the ML guidance map: its chance (problemFactsHtml). -->
-      <div class="sol-problem-facts" id="solutionProblemFacts" hidden></div>
-    </section>
-
-    <!-- On the problem page (openProblemPage in js/solutions.js) this bar
-         folds everything in the box; on the Solution page it is hidden and
-         the box is always open. -->
-    <div class="sol-fold" id="solutionFold">
-    <button type="button" class="sol-fold-bar" id="solutionFoldBar" onclick="toggleProblemSolution()" aria-expanded="false" aria-controls="solutionFoldBody" hidden><span id="solutionFoldLabel">Solution</span><svg class="sol-list-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
-    <div class="sol-fold-body" id="solutionFoldBody">
-    <!-- "Default | By @name | …" when a problem has more than one published
-         solution (renderSolutionTabs in js/solutions.js). -->
-    <div class="solution-versions" id="solutionTabs" hidden>
-      <div class="solution-list-title">Versions</div>
-      <div class="solution-tabs" id="solutionTabList" role="tablist" aria-label="Versions"></div>
-    </div>
-
-    <!-- Under the problem, so the problem doesn't move when it goes. -->
-    <div class="solution-loading" id="solutionLoading" hidden>Loading…</div>
-
-    <div class="solution-stale" id="solutionStale" hidden>
-      This problem has been edited since the solution was written, so some numbers may no longer match.
-    </div>
-
-    <!-- The figure (sticky on the left on wide screens) and the text. -->
-    <div class="sol-columns">
-      <section class="solution-figwrap" id="solutionFigureWrap" aria-label="Figure" hidden>
-        <!-- The figure and the magnifier lens over it — js/solutions.js,
-             "Figure zoom & magnifier". -->
-        <div class="solution-figstage" id="solutionFigStage">
-          <div class="fig" id="solutionFigure"></div>
-          <div class="fig fig-lens" id="solutionFigLens" aria-hidden="true" hidden></div>
-        </div>
-        <div class="solution-nav" id="solutionNav">
-          <button type="button" class="solution-navbtn" id="solutionPrev" aria-label="Previous step" onclick="solutionStep(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-          <div class="solution-nav-mid">
-            <div class="solution-dots" id="solutionDots"></div>
-            <div class="solution-stepno" id="solutionStepNo"></div>
-          </div>
-          <button type="button" class="solution-navbtn" id="solutionNext" aria-label="Next step" onclick="solutionStep(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
-        </div>
-        <div class="solution-caption sol-text" id="solutionCaption" role="status"></div>
-        <div class="fig-tools" id="solutionFigTools" role="toolbar" aria-label="Figure zoom">
-          <button type="button" class="fig-toolbtn" id="solutionZoomOut" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
-          <button type="button" class="fig-toolbtn" id="solutionZoomIn" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
-          <button type="button" class="fig-toolbtn" id="solutionLensBtn" aria-pressed="false" aria-label="Magnifier" title="Magnifier"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"></circle><path d="m20 20-5-5"></path></svg></button>
-          <!-- Figure above the text, larger, and back (toggleSolutionFigWide). -->
-          <button type="button" class="fig-toolbtn" id="solutionFigWideBtn" aria-pressed="false" aria-label="Figure above the text" title="Figure above the text"><svg class="sol-wide-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"></path><path d="M20 4l-6 6"></path><path d="M10 20H4v-6"></path><path d="M4 20l6-6"></path></svg><svg class="sol-wide-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10h-6V4"></path><path d="M14 10l6-6"></path><path d="M4 14h6v6"></path><path d="M10 14l-6 6"></path></svg></button>
-        </div>
-      </section>
-
-      <article class="solution-main" id="solutionMain" aria-label="Solution text">
-        <div class="sol-text" id="solutionBody"></div>
-        <div class="solution-credit" id="solutionCredit" hidden></div>
-      </article>
-    </div>
-    </div>
-    </div>
-
-    <!-- Previous / next problem with a published solution in this set, and
-         between them the button that opens and closes the Solution list
-         (renderSolutionPager, toggleSolutionList in js/solutions.js). -->
-    <div class="solution-pager" id="solutionPager" hidden>
-      <button type="button" class="solution-pager-btn sol-pager-prev" id="solutionPrevProblem"></button>
-      <button type="button" class="solution-pager-btn sol-pager-list" id="solutionListBtn" onclick="toggleSolutionList()" aria-expanded="false" aria-controls="solutionList" title="Every problem of this set">Solution list<svg class="sol-list-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
-      <button type="button" class="solution-pager-btn sol-pager-next" id="solutionNextProblem"></button>
-    </div>
-
-    <section class="solution-list" id="solutionList" aria-labelledby="solutionListH" hidden>
-      <div class="solution-list-head">
-        <h2 class="solution-list-title" id="solutionListH">Solution list</h2>
-        <div class="sol-legend" aria-hidden="true">
-          <span><i class="sol-legend-dot rd-mark-correct"></i>Solved</span>
-          <span><i class="sol-legend-dot rd-mark-wrong"></i>Missed</span>
-        </div>
-        <div class="solution-list-sets" id="solutionListSets" role="group" aria-label="Set"></div>
-      </div>
-      <div class="solution-list-grid" id="solutionListGrid"></div>
-    </section>
-  </div>
-</div>
+<!-- include: html/screens/solution.html -->
 
 </body>
 </html>

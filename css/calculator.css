@@ -1,4 +1,4 @@
-/* Lockdown calculator (js/calculator.js): the canvas's panel at the bottom
+/* Lockdown calculator (js/exam/calculator.js): the canvas's panel at the bottom
    right. A rounded panel; the head (drag it by this) and ✕; a screen with
    what was typed, the number, and "M = … | Degrees"; four keys to a row,
    the functions in the maths font, = across the width. Loaded only inside

@@ -1,5 +1,5 @@
 // Adaptive ML model for this course: written by the smart-practice study
-// (export_model.py), never edited by hand. Read by js/adaptive.js.
+// (export_model.py), never edited by hand. Read by js/exam/adaptive.js.
 //
 // P(right) = sigmoid(intercept + easiness of the problem
 //                    + the student's own skill: overall, in the set, in the topic

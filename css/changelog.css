@@ -1,0 +1,118 @@
+/* css/changelog.css
+   The changelog page (js/screens/changelog.js). */
+
+/* ═══ Changelog page (js/screens/changelog.js) ═══
+   The canvas's Changelog board, drawn at 78% from 600px up like the setup
+   pages: ‹ Changelog | Field lines | GitHub, the version line, then the
+   versions on a rail. The field lines are a canvas behind the page. */
+#landingScreen:not([data-view="changelog"]) .changelog-page,
+#landingScreen[data-view="changelog"] .home-footer { display: none; }
+@media (min-width: 600px) {
+  .changelog-page { zoom: 0.78; }
+}
+.changelog-page { position: relative; z-index: 1; max-width: 820px; display: flex; flex-direction: column; }
+.cl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cl-head .rd-title-row { flex: 1; min-width: 0; }
+.cl-actions { display: flex; gap: 8px; }
+.cl-chip {
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-chip);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.cl-chip:hover { background: color-mix(in srgb, var(--rd-chip) 85%, var(--text)); }
+.cl-chip[aria-pressed="true"] { background: rgba(var(--accent-rgb), 0.16); color: var(--accent); }
+.cl-chip svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cl-chip .cl-out { width: 13px; height: 13px; margin-left: -2px; }
+.cl-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.changelog-page .rd-lead strong { color: var(--text); font-weight: 600; }
+
+/* The rail, and a dot on it for every version. */
+.cl-timeline { position: relative; margin-top: 24px; padding-left: 28px; }
+.cl-timeline::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.cl-item { position: relative; }
+.cl-dot { position: absolute; border-radius: 50%; box-shadow: 0 0 0 4px var(--bg); }
+/* X.0.0: a card, the version in blue, the headline in the logo's italic. */
+.cl-major { padding: 14px 0; }
+.cl-major .cl-dot { left: -27px; top: 34px; width: 14px; height: 14px; background: var(--accent); }
+.cl-card { padding: 18px 20px; border-radius: 18px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+.cl-card-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.cl-card .cl-ver { font-family: var(--font-display); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); }
+.cl-headline { font-family: var(--font-brand); font-size: 34px; font-weight: 900; font-style: italic; letter-spacing: 0.01em; line-height: 1.1; color: var(--text); }
+.cl-card-note { margin: 0; font-size: 15px; line-height: 1.55; color: var(--rd-text2); }
+/* X.Y.0 and X.Y.Z: rows, the patches indented with a small grey dot. */
+.cl-minor,
+.cl-patch { display: flex; align-items: baseline; gap: 14px; }
+.cl-minor { padding: 10px 0; }
+.cl-patch { padding: 6px 0; margin-left: 22px; }
+.cl-minor .cl-dot { left: -25px; top: 17px; width: 10px; height: 10px; background: var(--text); }
+.cl-patch .cl-dot { left: -45px; top: 13px; width: 6px; height: 6px; background: var(--muted); }
+.cl-minor .cl-ver,
+.cl-patch .cl-ver { flex: 0 0 52px; font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+.cl-minor .cl-ver { font-size: 15px; font-weight: 600; color: var(--text); }
+.cl-patch .cl-ver { font-size: 13px; font-weight: 500; color: var(--muted); }
+.cl-note { flex: 1; min-width: 0; line-height: 1.5; }
+.cl-minor .cl-note { font-size: 15px; color: var(--rd-text2); }
+.cl-patch .cl-note { font-size: 14px; color: var(--muted); }
+.cl-hidden-run[hidden] { display: none; }
+/* Updates for the other course: one quiet button that shows them. */
+.cl-gap {
+  margin: 6px 0 6px 22px;
+  padding: 4px 12px;
+  border: 1px dashed var(--rd-line);
+  border-radius: 980px;
+  background: none;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-grid;
+  transition: border-color .2s ease, background-color .2s ease;
+}
+/* Both labels share one grid cell, so the button keeps the wider one's
+   size and they crossfade on hover (swapping them changed its width under
+   the pointer, and the hover flickered on and off). */
+.cl-gap > span { grid-area: 1 / 1; text-align: center; transition: opacity .2s ease, transform .2s ease; }
+.cl-gap-hover { opacity: 0; transform: translateY(3px); color: var(--text); }
+.cl-gap:hover, .cl-gap:focus-visible { border-color: color-mix(in srgb, var(--muted) 60%, transparent); background: color-mix(in srgb, var(--rd-chip) 50%, transparent); }
+.cl-gap:hover .cl-gap-rest, .cl-gap:focus-visible .cl-gap-rest { opacity: 0; transform: translateY(-3px); }
+.cl-gap:hover .cl-gap-hover, .cl-gap:focus-visible .cl-gap-hover { opacity: 1; transform: none; }
+/* The updates it shows slide in. */
+.cl-hidden-run.cl-run-in { animation: clRunIn .4s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes clRunIn { from { opacity: 0; transform: translateY(-6px); } }
+html.settings-reduce-motion .cl-hidden-run.cl-run-in { animation: none; }
+/* The field lines, behind the page. */
+.cl-field { display: none; position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; }
+.cl-field.on { display: block; }
+@media (max-width: 1023px) {
+  .cl-headline { font-size: 30px; }
+}
+@media (max-width: 599px) {
+  .cl-headline { font-size: 24px; }
+  .cl-card { padding: 16px; border-radius: 16px; }
+  .cl-chip { height: 34px; padding: 0 12px; font-size: 13px; }
+  /* One line with the title: Field lines is just its bolt here. */
+  #fieldLinesToggle { width: 34px; padding: 0; justify-content: center; }
+  #fieldLinesToggle .cl-chip-label { display: none; }
+  .cl-head { flex-wrap: nowrap; }
+}

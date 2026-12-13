@@ -1,4 +1,4 @@
-/* ─── Entire Set → Export PDF window, and the PDF check (js/pdf-export.js) ──
+/* ─── Entire Set → Export PDF window, and the PDF check (js/entire-set/pdf-export.js) ──
    Both sit on the shared .stats-modal-backdrop / .stats-modal-box skin
    (css/stats.css); this file adds the option groups, the figure previews,
    the progress bar and the check results. */
@@ -12,7 +12,12 @@
 }
 /* Above the main page's changelog button (z-index 9991 in css/style.css),
    which otherwise glows through the middle of the window. */
-.pdfx-backdrop { z-index: 9995; }
+.pdfx-backdrop {
+  z-index: 9995;
+  background: rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
 
 /* Opening and closing: the backdrop fades (css/stats.css) while the window
    rises into place and settles, and sinks back out on close. */
@@ -153,53 +158,6 @@ html.settings-reduce-motion .pdfx-topics { transition: none; }
 .pdfx-page-swatch.light { background: #fff; }
 .pdfx-page-swatch.dark { background: #000; }
 
-/* Figure previews: the set's first redrawn drawing, as it would print, next
-   to the original picture it replaces. */
-.pdfx-fig-previews { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
-.pdfx-fig-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.78rem;
-  color: var(--text);
-  cursor: pointer;
-  border: 1px solid var(--border);
-  border-radius: calc(6px * var(--radius-mult));
-  padding: 0.45rem;
-  position: relative;
-}
-.pdfx-fig-card:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.pdfx-fig-card input { position: absolute; top: 0.4rem; left: 0.4rem; margin: 0; accent-color: var(--accent); }
-.pdfx-fig-thumb {
-  width: 100%;
-  height: 92px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 3px;
-}
-/* The redrawn drawing as the site shows it, in the current theme, so it
-   reads apart from the original picture next to it. */
-.pdfx-fig-thumb.pdfx-fig-redrawn {
-  background: var(--bg);
-  border: 1px solid var(--border);
-}
-.pdfx-fig-redrawn svg.fig-redrawn {
-  color: var(--text);
-  --svg-fill-white: var(--surface);
-  --svg-dark: var(--bg);
-  --svg-gold: var(--partial);
-}
-body.light .pdfx-fig-redrawn svg.fig-redrawn { --svg-dark: var(--text); }
-.pdfx-fig-redrawn svg.fig-redrawn text { font-family: 'STIX Two Text', 'Times New Roman', serif; }
-.pdfx-fig-thumb.pdfx-fig-original { background: #fff; }
-.pdfx-fig-thumb svg { width: auto !important; max-width: 100%; height: 100% !important; max-height: 88px; }
-.pdfx-fig-thumb img { max-width: 100%; max-height: 88px; display: block; }
-/* The PDF prints the still drawing: no play control on the preview. */
-.pdfx-fig-thumb .fig-anim-ctl { display: none !important; }
-
 .pdfx-progress { margin-top: 0.9rem; }
 .pdfx-bar {
   height: 6px;
@@ -290,11 +248,6 @@ body.light .pdfx-fig-redrawn svg.fig-redrawn { --svg-dark: var(--text); }
    options (pills and chips over the same radios and boxes); Reset | Cancel
    | Export PDF. Building: the progress in place of the options. Check a
    PDF: the same header and footer. Phones: a sheet, the preview above. */
-.pdfx-backdrop {
-  background: rgba(0, 0, 0, 0.5);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-}
 body.light .pdfx-backdrop { background: rgba(0, 0, 0, 0.25); }
 body { --pdfx-stage: #141416; }
 body.light { --pdfx-stage: #f0f0f3; }
@@ -440,7 +393,17 @@ body.light { --pdfx-stage: #f0f0f3; }
 .pdfx-form[data-scope="type"] .pdfx-types { display: flex; }
 .pdfx-box .pdfx-types.dim { opacity: 1; }
 .pdfx-box .pdfx-topics { margin: 0; padding: 0; border: none; }
-.pdfx-box .pdfx-topics-inner { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; border: none; background: none; max-height: none; }
+.pdfx-box .pdfx-topics-inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  max-height: none;
+  flex-direction: row;
+  align-items: center;
+}
 .pdfx-box .pdfx-chip {
   position: relative;
   height: 32px;
@@ -583,6 +546,5 @@ body.light { --pdfx-stage: #f0f0f3; }
   .pdfx-head, .pdfx-box .pdfx-form, .pdfx-check-body { padding-left: 20px; padding-right: 20px; }
   .pdfx-box .pdfx-actions { padding: 12px 20px calc(28px + env(safe-area-inset-bottom, 0px)); }
 }
-.pdfx-box .pdfx-topics-inner { flex-direction: row; align-items: center; }
 .pdfx-box .pdfx-topics-inner > .pdfx-chip { width: auto; flex: none; }
 .pdfx-box.building #pdfxGoBtn { display: none; }

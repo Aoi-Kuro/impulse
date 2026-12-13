@@ -1,0 +1,75 @@
+<!-- ── "Leave this attempt?" (confirmLeaveRandomQuiz in js/core/screens.js).
+     Outside #appPage: #appPage's fadeInPage/fadeOutPage keyframes apply a
+     `transform`, which would make this modal's `position: fixed` center on
+     #appPage's own (huge, scrolled) box instead of the viewport. Same as
+     #stickyScore below. ── -->
+<div class="modal-backdrop" id="leaveQuizModal" onclick="if (event.target === this) resolveLeaveQuiz(false)">
+  <div class="modal-box" role="alertdialog" aria-labelledby="leaveQuizTitle">
+    <div class="modal-title" id="leaveQuizTitle">Leave this attempt?</div>
+    <div class="modal-desc">Your answers and time on this exam will be lost.</div>
+    <div class="modal-choices">
+      <button class="modal-choice-btn" onclick="resolveLeaveQuiz(false)">Stay</button>
+      <button class="modal-choice-btn modal-choice-btn-danger" onclick="resolveLeaveQuiz(true)">Leave</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── All problems of the open Entire set, in a window (openSolveAllGrid in
+     js/entire-set/entire-set-overview.js). Outside #appPage for the same reason. ── -->
+<div class="modal-backdrop" id="saGridModal" onclick="if (event.target === this) closeSolveAllGrid()">
+  <div class="modal-box sa-pop" role="dialog" aria-modal="true" aria-labelledby="saGridTitle">
+    <div class="sa-pop-head">
+      <h2 id="saGridTitle">All problems</h2>
+      <button type="button" class="sa-pop-close" id="saGridClose" onclick="closeSolveAllGrid()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    </div>
+    <div class="problems-overview-legend" aria-hidden="true">
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-correct"></span>Correct</span>
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-partial"></span>Almost correct</span>
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-wrong"></span>Wrong</span>
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-unattempted"></span>Not tried</span>
+    </div>
+    <div class="sa-overview-grid" id="saGridPop"></div>
+  </div>
+</div>
+
+<!-- ── Sticky score badge (outside #appPage to avoid transform containing-block issue) ── -->
+<aside id="stickyScore" aria-label="Progress">
+  <div class="rd-prog-top">
+    <span class="rd-prog-num"><span id="stickyNum">0</span><span class="rd-prog-den"> / <span id="stickyDen">0</span></span></span>
+    <span class="sfp-live-dot sfp-live-dot-syncing" id="solveAllSyncDot" title="Not synced yet"></span>
+  </div>
+  <span class="rd-prog-label">solved</span>
+  <span class="rd-prog-bar" aria-hidden="true"><span id="stickyBar"></span></span>
+  <div class="rd-prog-counts">
+    <span class="rd-prog-count" id="stickyCorrectWrap"><span class="rd-prog-dot rd-mark-correct" aria-hidden="true"></span><span id="stickyCorrect">0</span></span>
+    <span class="rd-prog-count" id="stickyPartialWrap"><span class="rd-prog-dot rd-mark-partial" aria-hidden="true"></span><span id="stickyPartial">0</span></span>
+    <span class="rd-prog-count" id="stickyWrongWrap"><span class="rd-prog-dot rd-mark-wrong" aria-hidden="true"></span><span id="stickyWrong">0</span></span>
+  </div>
+  <!-- None, one or both of these, sharing the line; with both, only their
+       icons and the number (.rd-prog-tools, css/entire-set.css).
+       Flagged only (js/problems/problem-flags.js): shown while a problem of this set
+       is flagged, with how many are. All problems: once the card above
+       problem 1 has scrolled away, the same grid in a window
+       (openSolveAllGrid, js/entire-set/entire-set-overview.js). -->
+  <div class="rd-prog-tools" id="stickyTools"><div class="rd-prog-tools-row">
+  <button class="sticky-flag-filter-btn" id="stickyFlagFilterBtn" type="button" aria-pressed="false"
+    title="Show only flagged problems" onclick="toggleSolveAllFlagFilter()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="problem-flag-cloth" d="M5.5 3.5 19 8.75 5.5 14Z"/><path d="M5.5 21.5V3.5"/></svg>
+    <span class="rd-flag-label"><span class="rd-flag-showing">Showing </span><span id="stickyFlagCount">0</span><span class="rd-flag-word"> flagged</span></span>
+  </button>
+  <button class="sticky-flag-filter-btn" id="stickyGridBtn" type="button" title="All problems" aria-label="All problems" aria-haspopup="dialog" onclick="openSolveAllGrid()">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M3.5 9.3h17M3.5 14.7h17M9.2 4v16M14.8 4v16"/></svg>
+    <span class="rd-grid-label">All problems</span>
+  </button>
+  </div></div>
+</aside>
+
+<!-- ── Live quiz timer (outside #appPage for the same transform containing-
+     block reason as #stickyScore above; never visible at the same time as
+     it — this one's shown during a plain Random 6/cumulative attempt,
+     #stickyScore during Solve-All — so they safely share the same corner).
+     Turned on/off via startLiveQuizTimer()/stopLiveQuizTimer() (js/exam/
+     exam-timer.js) and the Study tab's "Show live timer" setting (js/screens/settings.js). ── -->
+<div id="liveQuizTimer">
+  <span class="live-timer-min" id="liveQuizTimerMin">00</span><span class="live-timer-colon">:</span><span class="live-timer-sec" id="liveQuizTimerSec">00</span>
+</div>

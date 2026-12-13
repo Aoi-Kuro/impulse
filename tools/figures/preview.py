@@ -11,6 +11,8 @@ import os, shutil, sys, importlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..'))
+sys.path.insert(0, os.path.join(HERE, '..', 'themes'))
+import build_themes  # noqa: E402
 import courses  # noqa: E402
 
 args = sys.argv[1:]
@@ -23,21 +25,14 @@ OUT = os.path.join(HERE, 'preview', COURSE, f'q{quiz}')
 IMG_SRC = os.path.join(OWN, 'images', f'quiz_{quiz}')
 os.makedirs(os.path.join(OUT, 'img'), exist_ok=True)
 
-# Site theme tokens (css/style.css): bg, surface, border, text, muted, svg-blue, svg-red, svg-gold(=--partial)
-THEMES = {
-    'default': {'dark': ('#0d1117', '#161b22', '#21262d', '#e6edf3', '#7d8590', '#79AFFF', '#FF8A98', '#d29922'),
-                'light': ('#ffffff', '#f2f2f2', '#d0d7de', '#1f2328', '#656d76', '#2C6DD5', '#C73A4A', '#9a6700')},
-    'nord': {'dark': ('#2E3440', '#3B4252', '#434C5E', '#ECEFF4', '#8391A6', '#88C0D0', '#B48EAD', '#EBCB8B'),
-             'light': ('#ECEFF4', '#E5E9F0', '#D8DEE9', '#2E3440', '#4C566A', '#4C7EA8', '#8067A8', '#B5892E')},
-    'sakura': {'dark': ('#241A20', '#34222A', '#4A2F3A', '#F7E9EE', '#B98FA0', '#FF7AA8', '#8FD6A8', '#F0C987'),
-               'light': ('#FFF5F7', '#FFE9EF', '#FFD3DE', '#4A2530', '#A97C8C', '#E8558A', '#4FAE7A', '#C89A3F')},
-    'cyber': {'dark': ('#05060A', '#0D0F1A', '#1C2438', '#D8F8FF', '#6E7A95', '#00F0FF', '#FF2FD0', '#FFCF3D'),
-              'light': ('#F2F4FB', '#E6E9F7', '#C7CDF0', '#0A0C14', '#5B6480', '#7A00E0', '#D6009C', '#B57E00')},
-    'forest': {'dark': ('#141A13', '#1E281C', '#2C3A28', '#E4ECDF', '#8BA585', '#4F9D7A', '#D98A3D', '#D9B23D'),
-               'light': ('#F5F2E8', '#ECE5D3', '#D8CDB0', '#2B2517', '#7C7256', '#3F7D55', '#B5651D', '#A9821E')},
-    'solar': {'dark': ('#002B36', '#073642', '#0F4A58', '#F0ECD7', '#6F8A8C', '#2AA1D6', '#D98032', '#D9A02A'),
-              'light': ('#FDF6E3', '#EEE8D5', '#D9CFA8', '#43403A', '#93866F', '#1B7BAB', '#B85C1E', '#A87A1E')},
-}
+# The site's themes (tools/themes/build_themes.py): bg, surface, border, text, muted, svg-blue, svg-red, svg-gold (= --partial)
+def theme(p):
+    border = f"color-mix(in srgb, {p['text']} 14%, {p['bg']})"
+    return (p['bg'], p['surface'], border, p['text'], p['muted'], p['svgb'], p['svgr'], p['part'])
+
+
+THEMES = {'default': {mode: theme(p) for mode, p in build_themes.impulse().items()},
+          **{tid: {mode: theme(t[mode]) for mode in ('dark', 'light')} for tid, t in build_themes.THEMES.items()}}
 NAMES = ('--bg', '--surface', '--border', '--text', '--muted', '--svg-blue', '--svg-red', '--svg-gold')
 
 

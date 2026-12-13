@@ -1,0 +1,20 @@
+<!-- ── Forum: push-notification pre-permission modal ──
+     Our own explanation dialog shown before the real browser permission
+     prompt, so the person knows what they're agreeing to before Chrome's
+     own dialog (which just says "examphys wants to notify you") appears.
+     Tapping Allow here is what triggers subscribeToPush() -> the actual
+     Notification.requestPermission() call; tapping "Not now" just closes
+     this and never shows the browser prompt at all. See
+     openPushPermissionModal()/closePushPermissionModal() in
+     js/forum/push-notifications.js. -->
+<div class="stats-modal-backdrop" id="pushPermissionModalBackdrop" onclick="if(event.target===this) closePushPermissionModal()">
+  <div class="stats-modal-box fm-push-box" role="dialog" aria-labelledby="pushPermissionTitle">
+    <span class="fm-push-tile" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg></span>
+    <div class="stats-modal-title" id="pushPermissionTitle">Tag notifications</div>
+    <div class="stats-modal-desc">Only when someone tags you, even with the site closed. Nothing else.</div>
+    <div class="stats-modal-actions">
+      <button class="stats-modal-btn" onclick="closePushPermissionModal()">Not now</button>
+      <button class="stats-modal-btn primary" id="pushPermissionAllowBtn" onclick="onPushPermissionModalAllow()">Allow</button>
+    </div>
+  </div>
+</div>

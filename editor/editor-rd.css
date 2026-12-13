@@ -1,6 +1,6 @@
 /* Editor redesign (desktop only): the site's new look over editor.css.
    Loaded after editor.css; the old rules stay for layout and behaviour.
-   Palette: a copy of css/redesign.css's two token blocks (keep in step);
+   Palette: a copy of css/base.css's two token blocks (keep in step);
    design themes come from css/themes.css. */
 
 :root {
@@ -94,7 +94,7 @@ body.ed {
   --edx-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 ::selection { background: rgba(var(--accent-rgb), 0.3); }
-.top-bar-backdrop, .ed-topleft, .theme-toggle-wrap { display: none !important; }
+.top-bar-backdrop, .theme-toggle-wrap { display: none !important; }
 .edx-compat { display: none !important; }
 
 /* Every panel that appears plays this once (display none → shown). */
@@ -165,7 +165,6 @@ body.sb-closed .edx-iconbtn#sbToggle { background: var(--rd-chip); }
 .ed-who { font-family: var(--sans); font-size: 14px; color: var(--text); }
 .ed-who-name { font: inherit; font-weight: 500; color: var(--text); background: none; border: 0; padding: 8px 0; cursor: pointer; }
 .ed-who-name:hover { text-decoration: none; color: var(--accent); }
-.ed-face, .ed-who-label { display: none !important; }
 .ed-mock { color: var(--partial); font-size: 12px; }
 .edx-level {
   height: 22px; padding: 0 9px; border-radius: 980px; margin-left: -14px;
@@ -553,7 +552,6 @@ body.fig-closed #edRight > [data-pane="figure"] { display: none !important; }
 .ed-gate.edx-leaving { animation: edxFadeOut .38s ease .06s forwards; pointer-events: none; }
 .ed-gate.edx-leaving .ed-gate-box { animation: edxGateOut .34s var(--edx-ease) forwards; }
 body.edx-entering .ed-app { animation: edxFade .6s ease .12s both; }
-.ed-gate-eyebrow { font-family: var(--sans); font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--muted); margin-top: 4px; }
 .ed-gate-title { margin: -6px 0 0; font-family: var(--font-display); font-size: 19px; font-weight: 600; }
 .ed-gate-sub { margin: -4px 0 4px; font-size: 14px; }
 .ed-gate-input { height: 44px; padding: 0 14px; border-radius: 12px; font-family: var(--mono); font-size: 15px; }
@@ -567,7 +565,7 @@ body.edx-entering .ed-app { animation: edxFade .6s ease .12s both; }
 .ed-btn.primary:hover { background: var(--rd-btn-hover); filter: none; }
 .ed-btn.primary:active { transform: scale(.98); }
 .ed-gate-consent { font-size: 12px; line-height: 1.5; }
-/* Holiday drawing above the window (js/holiday-art.js decides the day). */
+/* Holiday drawing above the window (js/home/holiday-art.js decides the day). */
 .edx-holiday {
   position: absolute; left: 50%; bottom: calc(100% + 18px); width: 220px; height: 160px;
   margin-left: -110px; color: var(--text); pointer-events: none;
@@ -708,7 +706,7 @@ body:has(#edGate:not([hidden])) #sbToggle { visibility: hidden; }
 /* 5. Full preview's "Loading" in the new font. */
 .ed-preview-wait { font-family: var(--sans); font-size: 14px; }
 
-/* 4. TikZ | SVG glides like the other switches (js/rd-motion.js). */
+/* 4. TikZ | SVG glides like the other switches (js/core/rd-motion.js). */
 .ed-seg.rd-seg { position: relative; display: inline-flex; }
 
 /* 6. The state panel and the problem text open and close smoothly, and
@@ -788,7 +786,7 @@ body.prob-closed .ed-main > .ed-prob { display: block !important; }
 /* ═══ Editor manual = the site's Manual ═══
    index.html wraps it in #manualScreen.visible, so css/manual.css's
    redesign rules (scoped to #manualScreen) apply as on the site. Here: the
-   bits those rules borrow from css/redesign.css and css/settings.css (not
+   bits those rules borrow from css/base.css and css/settings.css (not
    loaded in the editor), and the changes for a layer that scrolls by
    itself instead of the window. */
 #edManual { --rd-gutter: max(48px, calc((100% - 1240px) / 2)); }
@@ -827,7 +825,7 @@ body.prob-closed .ed-main > .ed-prob { display: block !important; }
 }
 #edManual .edm-demo { margin: 18px 0 22px; }
 #edManual .edm-code { margin: 14px 0 18px; }
-#edManual .edm-bar, #edManual .edm-code-bar {
+#edManual .edm-bar {
   padding: 8px 10px 8px 16px; gap: 8px; background: none; border-bottom: 1px solid var(--rd-line);
   font-family: var(--sans); font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--muted);
 }

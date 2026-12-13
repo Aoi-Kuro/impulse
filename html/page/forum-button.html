@@ -1,0 +1,16 @@
+<!-- ── Floating Forum button (bottom-left) ──
+     A second entry point to the Forum, separate from the main-screen "💬
+     Forum" button — visible on any screen other than the landing screen
+     itself or a plain "Random 6" quiz (see syncForumFabVisibility() in
+     forum-screen.js, which toggles .forum-fab-visible on this wrapper). Once
+     tapped open (from solve-all, mistakes, stats, or choice), it now stays
+     put instead of vanishing, and tapping it again closes the forum — see
+     toggleForumFab() in forum-screen.js. Uses the same unread-count + "@ tagged
+     you" badges as the main-screen button, just a separate pair of
+     elements (see setForumUnreadBadge in forum-live.js, which updates both
+     pairs together). -->
+<div class="forum-fab-wrap" id="forumFabWrap">
+  <button class="forum-fab" id="forumFabBtn" onclick="toggleForumFab()" title="Forum" aria-label="Open forum">💬</button>
+  <span class="forum-badge" id="forumFabUnreadBadge" style="display:none;"></span>
+  <span class="forum-at-badge" id="forumFabUnreadAtBadge" title="Someone tagged you">@</span>
+</div>

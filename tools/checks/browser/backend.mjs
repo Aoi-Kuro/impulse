@@ -18,6 +18,9 @@ export class Backend {
   attempts = [];          // rows as sync-quiz-attempts returns them
   solveAll = new Map();   // '1_s' -> { data } (data null: reset)
   messages = [];          // forum_messages_public rows
+  solutions = [];         // published problem_solutions rows
+  settings = { rev: 0, data: {} }; // the account's settings_sync row: code -> { v, t, d }
+  nickname = null;        // who this test's device is signed in as
   calls = [];             // every function call: { name, body }
   unknown = [];           // requests this stand-in has no answer for
   failing = new Set();    // functions that answer 500
@@ -27,12 +30,23 @@ export class Backend {
 
   addMessage(author, body, extra = {}) {
     const row = {
-      id: 1001 + this.messages.length, // clear of the pinned message's id (js/course-config.js)
+      id: 1001 + this.messages.length, // clear of the pinned message's id (js/core/course-config.js)
       created_at: new Date().toISOString(), author_name: author, device_id: 'another-device',
       identity_id: null, body, scope: 'global', problem_key: null, flag_status: null, flag_reason: null, edited_at: null,
       avatar_svg: null, reply_to_id: null, reply_to_author_name: null, reply_to_body: null, reply_to_flag_status: null, ...extra,
     };
     this.messages.push(row);
+    return row;
+  }
+
+  addSolution(problemKey, extra = {}) {
+    const now = new Date().toISOString();
+    const row = {
+      id: this.solutions.length + 1, problem_key: problemKey, is_default: true, status: 'published',
+      solution: `The solution of ${problemKey}.`, figure: null, author: null, author_link: null, problem_hash: null,
+      created_at: now, updated_at: now, ...extra,
+    };
+    this.solutions.push(row);
     return row;
   }
 
@@ -85,22 +99,28 @@ export class Backend {
       if (single) return rows.length ? reply(rows[0]) : reply({ code: 'PGRST116', message: 'no rows' }, 406);
       return reply(rows);
     }
-    if (table && table[1] === 'problem_solutions') return reply([]);
-    if (url.pathname.startsWith('/rest/v1/rpc/')) return reply(url.pathname.includes('total') ? 0 : []);
+    if (table && table[1] === 'problem_solutions') return reply(this.#filter(this.solutions, url.searchParams));
+    if (url.pathname === '/rest/v1/rpc/get_stats_panel') {
+      const mine = this.messages.filter((m) => m.author_name === this.nickname).length;
+      return reply([{ joined_at: new Date().toISOString(), my_total_messages: mine, total_participants: this.accounts.size, total_unique_participants: 1, total_visits: 321 }]);
+    }
+    if (url.pathname.startsWith('/rest/v1/rpc/')) return reply(url.pathname.includes('total') ? this.attempts.length : []);
     this.unknown.push(url.pathname);
     return reply({ message: 'not found' }, 404);
   }
 
-  // The PostgREST filters js/forum.js uses.
+  // The PostgREST filters the forum files use.
   #filter(rows, params) {
     let out = [...rows];
     for (const [column, value] of params) {
-      const m = /^(eq|gt|gte|lt|lte|neq)\.(.*)$/.exec(value);
+      const m = /^(eq|gt|gte|lt|lte|neq|ilike)\.(.*)$/.exec(value);
       if (!m || ['select', 'order', 'limit'].includes(column)) continue;
       const [, op, want] = m;
       const test = {
         eq: (v) => String(v) === want, neq: (v) => String(v) !== want, gt: (v) => Number(v) > Number(want),
         gte: (v) => Number(v) >= Number(want), lt: (v) => Number(v) < Number(want), lte: (v) => Number(v) <= Number(want),
+        // Only what the search sends: %words%, with % _ and \ escaped.
+        ilike: (v) => String(v).toLowerCase().includes(want.slice(1, -1).replace(/\\(.)/g, '$1').toLowerCase()),
       }[op];
       out = out.filter((row) => test(row[column]));
     }
@@ -113,17 +133,48 @@ export class Backend {
     'check-ban': () => ({ ok: true, banned_until: null }),
     'save-push-subscription': () => ({ ok: true }),
     'account-delete': () => ({ ok: true, pending: false }),
-    'sync-settings': () => ({ ok: true, rev: 1, data: {}, server_now: Date.now(), identity_id: IDENTITY }),
+    'sync-settings': ({ changes = {}, known_rev, device_id }) => {
+      const { settings } = this;
+      let changed = false;
+      for (const [code, { v, t }] of Object.entries(changes)) {
+        if (settings.data[code] && settings.data[code].t >= t) continue;
+        settings.data[code] = { v, t, d: device_id };
+        changed = true;
+      }
+      if (changed) settings.rev++;
+      const base = { ok: true, rev: settings.rev, server_now: Date.now(), identity_id: IDENTITY };
+      return !changed && known_rev === settings.rev ? { ...base, unchanged: true } : { ...base, data: settings.data };
+    },
 
-    'claim-nickname': ({ nickname, pin }) => {
+    // A new name: claimed, or the signed-in account renamed. A known one: its PIN.
+    'claim-nickname': ({ nickname, pin, rename }) => {
       const known = this.accounts.get(nickname);
+      const mine = this.nickname;
+      if (known === undefined && mine) {
+        if (pin !== this.accounts.get(mine)) return { status: 403, ok: false, error: 'wrong_pin' };
+        this.accounts.delete(mine);
+        this.accounts.set(nickname, pin);
+        for (const m of this.messages) if (m.author_name === mine) m.author_name = nickname;
+        this.nickname = nickname;
+        return { ok: true, nickname, renamed: true };
+      }
       if (known === undefined) {
         if (pin) return { status: 404, ok: false, error: 'not_found' };
         this.accounts.set(nickname, '24680');
+        this.nickname = nickname;
         return { ok: true, nickname, created: true, pin: '24680' };
       }
-      if (!pin) return { status: 409, ok: false, error: 'taken' };
-      return pin === known ? { ok: true, nickname } : { status: 403, ok: false, error: 'wrong_pin' };
+      if (mine === nickname) return { ok: true, nickname, unchanged: true };
+      if (!pin || rename) return { status: 409, ok: false, error: 'taken' };
+      if (pin !== known) return { status: 403, ok: false, error: 'wrong_pin' };
+      this.nickname = nickname;
+      return { ok: true, nickname, linked: true };
+    },
+
+    'drop-nickname': () => {
+      if (!this.nickname) return { status: 404, ok: false, error: 'not_found' };
+      this.nickname = null;
+      return { ok: true, exited: true, clear_identity_token: true };
     },
 
     'sync-quiz-attempts': ({ attempts = [] }) => {
@@ -131,6 +182,11 @@ export class Backend {
         if (!this.attempts.some((b) => b.attempt_hash === a.attempt_hash)) this.attempts.push(a);
       }
       return { ok: true, attempts: this.attempts, identity_id: IDENTITY };
+    },
+
+    'delete-quiz-attempt': ({ attempt_hash }) => {
+      this.attempts = this.attempts.filter((a) => a.attempt_hash !== attempt_hash);
+      return { ok: true };
     },
 
     'sync-solve-all': ({ action, quiz_num, cumulative, data }) => {
@@ -146,6 +202,15 @@ export class Backend {
     'post-message': ({ author_name, body, scope, problem_key, device_id }) => {
       const { id, created_at } = this.addMessage(author_name, body, { scope, problem_key, device_id });
       return { ok: true, message: { id, created_at, author_name, body, scope, problem_key } };
+    },
+
+    'edit-message': ({ message_id, body, scope, problem_key, device_id }) => {
+      const row = this.messages.find((m) => m.id === message_id);
+      if (!row) return { status: 404, ok: false, error: 'not_found' };
+      if (row.device_id !== device_id) return { status: 403, ok: false, error: 'not_your_message' };
+      if (body !== undefined) Object.assign(row, { body, flag_status: null, flag_reason: null, edited_at: new Date().toISOString() });
+      if (scope !== undefined) Object.assign(row, { scope, problem_key: scope === 'problem' ? problem_key : null });
+      return { ok: true, edited: true, reopened_for_review: body !== undefined };
     },
   };
 }

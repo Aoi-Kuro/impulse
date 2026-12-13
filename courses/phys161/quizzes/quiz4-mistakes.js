@@ -1,6 +1,6 @@
 // Common wrong answers for Quiz 4, from the attempts up to 28 Nov 2026.
 // Each mistake was recomputed from the problem's own numbers and matched
-// to what at least 2 students typed. js/common-mistakes.js shows them.
+// to what at least 2 students typed. js/problems/common-mistakes.js shows them.
 // A problem's mistakes are in order, most common first.
 //
 //   v  the wrong value, in the problem's answer unit (matched within ±1%,

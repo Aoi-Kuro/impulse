@@ -1,0 +1,45 @@
+<!-- ── User manual screen ──
+     Structurally mirrors #forumScreen/#statsScreen (same open/close
+     animation, same header layout — see openManualScreen/closeManualScreen
+     in js/screens/manual.js). Body is a two-column layout: a collapsible section/
+     subsection tree on the left (.manual-sidebar) and the selected
+     subsection's content on the right (.manual-content), empty until
+     something's picked. Content supports inline ($...$) and display
+     ($$...$$) LaTeX via the same renderMathIn() helper (js/maths/math-render.js)
+     the forum and quiz screens use. -->
+<div id="manualScreen">
+  <!-- The canvas's Manual board: ‹ Manual, then the chapters (search, a
+       coloured tile each, folding open to their pages), the page, and On
+       this page. Below 1024px the chapters live in a sheet opened by
+       Contents, and the page's sections become chips (js/screens/manual.js). -->
+  <div class="manual-wrap">
+    <div class="rd-title-row man-title-row">
+      <button type="button" class="rd-back" onclick="closeManualScreen()" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+      <h1 class="man-title" id="manualTitle">Manual</h1>
+      <button type="button" class="man-contents-btn" id="manualContentsBtn" aria-expanded="false" aria-controls="manualSheet" onclick="openManualSheet()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h10"></path></svg>Contents</button>
+    </div>
+    <div class="manual-body">
+      <aside class="man-side" aria-label="Manual contents">
+        <label class="set-search man-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input type="search" id="manualSearch" placeholder="Search the manual" aria-label="Search the manual" autocomplete="off" spellcheck="false" oninput="onManualSearch(this.value)">
+        </label>
+        <nav class="manual-sidebar" id="manualSidebar">
+          <!-- Rendered by renderManualSidebar() in js/screens/manual.js -->
+        </nav>
+      </aside>
+      <article class="manual-content" id="manualContent">
+        <!-- Rendered by renderManualContent() in js/screens/manual.js -->
+      </article>
+      <aside class="man-toc" id="manualToc" aria-label="On this page"></aside>
+    </div>
+  </div>
+  <!-- Phones and tablets: the contents as a sheet from the bottom. -->
+  <div class="man-sheet" id="manualSheet" hidden onclick="if (event.target === this) closeManualSheet()">
+    <div class="man-sheet-panel" role="dialog" aria-label="Manual contents">
+      <span class="man-sheet-grip" aria-hidden="true"></span>
+      <div class="man-sheet-head"><span>Contents</span><button type="button" class="man-sheet-done" onclick="closeManualSheet()">Done</button></div>
+      <nav id="manualSheetNav"></nav>
+    </div>
+  </div>
+</div>

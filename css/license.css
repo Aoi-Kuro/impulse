@@ -1,10 +1,10 @@
-/* ─── Copyright screen (js/license.js) ───────────────────────────────────── */
+/* ─── Copyright screen (js/screens/license.js) ───────────────────────────────────── */
 /* The canvas's Copyright board at the site's scale: ‹ Copyright and its
    line, a card per statement (a coloured icon tile, the title, a badge for
    how it is licensed), then the full license texts behind two tabs. Wide
    screens add "On this page" on the right. Same open/close fade as
    #manualScreen. The title follows the site's page-title rule (see the
-   "Page titles" section of css/redesign.css). */
+   "Page titles" section of css/base.css). */
 
 #licenseScreen {
   display: none;
@@ -92,7 +92,7 @@
 .license-card a:hover { text-decoration: underline; }
 .license-card code { font-family: var(--mono); font-size: 0.86em; color: var(--muted); }
 
-/* Solution authors inside "Worked solutions" (js/license.js). Rows of one
+/* Solution authors inside "Worked solutions" (js/screens/license.js). Rows of one
    author have no line between them; the line runs under each author's
    last row. */
 .license-authors[hidden] { display: none; }

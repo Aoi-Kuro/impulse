@@ -14,7 +14,11 @@ courses/<id>/ are not part of the site: course.json and drawings/ (the sources
 tools/figures/export.py draws the course's figures from).
 
 Shared pages name the course with placeholders, {{site.appName}} and so on,
-filled in from js/course-config.js and course.json (site_values below).
+filled in from js/core/course-config.js and course.json (site_values below).
+
+A page can be written in pieces: a line <!-- include: html/… --> in index.html
+(or in a piece) is replaced by that file. The site gets the joined page; html/
+itself is never served or deployed. tools/checks/pages.mjs joins the same way.
 """
 import html
 import json
@@ -29,15 +33,16 @@ OWN_FOLDERS = ('favicon', 'downloads')      # served at /favicon/ and /downloads
 NOT_SERVED = ('course.json', 'drawings')
 FILLED_EXT = {'.html', '.js', '.json', '.webmanifest', '.ts'}
 MANIFEST = 'site-version.json'
+INCLUDE = re.compile(r'^[ \t]*<!-- include: (\S+) -->$', re.M)
 PLACEHOLDER = re.compile(r'\{\{site\.(\w+)\}\}')
 
 
 def config_block(course):
-    """The course's entry in js/course-config.js, as text."""
-    with open(os.path.join(ROOT, 'js', 'course-config.js'), encoding='utf-8') as fh:
+    """The course's entry in js/core/course-config.js, as text."""
+    with open(os.path.join(ROOT, 'js', 'core', 'course-config.js'), encoding='utf-8') as fh:
         m = re.search(r'^  ' + re.escape(course) + r': \{$(.*?)^  \},$', fh.read().replace('\r\n', '\n'), re.S | re.M)
     if not m:
-        raise SystemExit(f'js/course-config.js has no course "{course}"')
+        raise SystemExit(f'js/core/course-config.js has no course "{course}"')
     return m.group(1)
 
 
@@ -77,6 +82,17 @@ def fill(text, course, ext, where=''):
     return PLACEHOLDER.sub(value, text)
 
 
+def join_pieces(text, where=''):
+    """text with each <!-- include: html/… --> line replaced by that file."""
+    def piece(m):
+        path = os.path.join(ROOT, *m.group(1).split('/'))
+        if not os.path.isfile(path):
+            raise SystemExit(f'{where}: there is no {m.group(1)} to include')
+        with open(path, encoding='utf-8') as fh:
+            return join_pieces(fh.read(), m.group(1)).removesuffix('\n')
+    return INCLUDE.sub(piece, text)
+
+
 def own_address(rel):
     """Where the site shows courses/<id>/<rel>, or None if it doesn't."""
     top = rel.split('/')[0]
@@ -104,6 +120,8 @@ def read_text(course, address):
         raise FileNotFoundError(f'{address} ({course})')
     with open(path, encoding='utf-8') as fh:
         text = fh.read()
+    if address.endswith('.html'):
+        text = join_pieces(text, address)
     if address == MANIFEST:
         text = with_course_settings(text, course_json(course))
     return fill(text, course, os.path.splitext(address)[1].lower(), address)

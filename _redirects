@@ -1,7 +1,7 @@
 # Cloudflare Pages redirects and rewrites
 # (https://developers.cloudflare.com/pages/configuration/redirects/).
 #
-# /check is the check link printed on exported PDFs (js/pdf-export.js):
+# /check is the check link printed on exported PDFs (js/entire-set/pdf-export.js):
 # the site's own page, served at /check so the link stays short. The
 # page reads the check code from the #fragment. 200 = a rewrite, the
 # address bar keeps /check. The target is "/", not /index.html: Pages
@@ -11,3 +11,8 @@
 # The Download page is downloads/index.html (/downloads); the
 # singular address leads there too.
 /download  /downloads  301
+
+# Scripts loaded only when needed moved into folders on 2026-12-13. A tab
+# opened before that still asks for the old address.
+/js/pdf-build.js  /js/entire-set/pdf-build.js  301
+/js/stats-pdf.js  /js/screens/stats-pdf.js  301

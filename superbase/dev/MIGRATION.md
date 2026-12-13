@@ -16,7 +16,7 @@ Placeholders below: `OLD_REF` / `NEW_REF` = the projects' refs (the
 | [`../migrations/ALL.sql`](../migrations/ALL.sql) | Builds an empty project into the current schema in one go (all migrations folded). Keep it up to date: fold every new migration into it. |
 | [`restore_backup.py`](restore_backup.py) | Copies the data, checks it. Commands: `schema` (compare structure), `db --dry-run` (rehearse), `db` (copy), `verify` (compare data). |
 | [`supabase/functions/export-secrets/`](supabase/functions/export-secrets/index.ts) | Temporary function that reads back the Edge Function secrets (the dashboard never shows their values). |
-| [`stage_functions.py`](stage_functions.py) | Puts `../edge-functions/*.ts` into the folder layout the CLI deploys from. |
+| [`stage_functions.py`](stage_functions.py) | Puts `../edge-functions/*.ts`, each with a copy of `_shared/`, into the folder layout the CLI deploys from. |
 | [`freeze.sql`](freeze.sql) / [`unfreeze.sql`](unfreeze.sql) | Make the old database refuse every write / undo that. |
 
 ## Things to know first
@@ -85,7 +85,7 @@ What must be copied **with identical values**, or things break:
 | `DEVICE_TOKEN_SECRET` | harmless (12 h tokens are reissued) — copy anyway |
 | `SOLUTIONS_KEY_PEPPER` | every editor key stops working |
 | `SOLUTIONS_ADMIN_KEY` | only the admin key changes |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | push subscriptions die (public key is also in `js/course-config.js`) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | push subscriptions die (public key is also in `js/core/course-config.js`) |
 | `GEMINI_API_KEY`, `OPENAI_API_KEY` | can be re-taken from Google / OpenAI |
 
 `VAPID_SUBJECT` is optional (post-message.ts has a fallback). Skip every
@@ -117,19 +117,19 @@ afterwards.
 
 **7. Edit the files** (all of it before the freeze, so the read-only window
 stays short):
-- `js/course-config.js` → this course's `supabase.url` and `publishableKey`
+- `js/core/course-config.js` → this course's `supabase.url` and `publishableKey`
   (new project → Project Settings → API Keys, `sb_publishable_…`).
 - `courses/<id>/course.json` → `databasePlace`, the database's city in the
   manual's privacy section.
 - Version bump only if the user asks (`site-version.json`, `CURRENT_VERSION`
-  in `js/quiz-engine.js`, changelog entry), and set/clear `DEPLOY_MESSAGE`.
+  in `js/core/update-check.js`, changelog entry), and set/clear `DEPLOY_MESSAGE`.
 - Optional: `min_version` = the new version in `site-version.json`, so open
   tabs on the old version reload soon (otherwise they keep using the frozen
   old database for up to 48 h; their writes wait on the device meanwhile).
 
 **8. Test build** — `python minify.py <course>` (no deploy), and check that
 `git status` contains nothing you don't want to ship. Check the Pages
-project: `pagesProject` in `js/course-config.js` is this course's.
+project: `pagesProject` in `js/core/course-config.js` is this course's.
 
 ## Part C — The switch (≈ 5 min read-only; pick a quiet time)
 
@@ -151,7 +151,7 @@ left the old database, nothing is lost.
 ## Part D — Check and clean up
 
 **13. Check:**
-- the live `js/course-config.js` contains `NEW_REF` (fetch it from the site);
+- the live `js/core/course-config.js` contains `NEW_REF` (fetch it from the site);
 - new rows arrive in the new database (`site_visits`, `quiz_attempts`, …);
 - you: forum (post a test message, live update on a 2nd device), stats,
   sign-in with nickname + PIN on another browser, editor key, a solution.

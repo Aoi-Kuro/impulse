@@ -18,7 +18,7 @@ every course, one after the other.
 in cloudflare/ — the shared solution links (/s/<key>) and their previews,
 /db-status and /solutions-copy: a zip uploaded by hand deploys the static
 files only. The functions are given the course's Supabase project and names
-from js/course-config.js, and the build goes to that course's own Pages
+from js/core/course-config.js, and the build goes to that course's own Pages
 project (pagesProject there).
 
 Never writes into this project folder: the copy is built in a temporary
@@ -33,7 +33,7 @@ What it does
     cloudflare/ (Pages Functions, deployed beside the site by --deploy),
     vendor-src/ (sources the vendor/ builds are made from),
     tools/ (the generator behind the redrawn figures: tools/figures),
-    README.md, *.zip and the scripts (*.py)
+    README.md, START-HERE.md, *.zip and the scripts (*.py)
   - minifies our own .js and .css with esbuild: whitespace, syntax and the
     names of LOCAL variables only. Top-level names are never renamed — the
     pages share globals across <script> files, inline onclick="…" calls
@@ -50,14 +50,14 @@ Checks before zipping (the build fails instead of shipping a broken site)
   - every minified script, including inline ones, still parses
   - every top-level name of the originals is still present
   - every JSON file holds the same data
-  - the nickname rules in js/nickname-rules.js and claim-nickname.ts are the
+  - the nickname rules in js/account/nickname-rules.js and claim-nickname.ts are the
     same block, word for word
   - nickname-hashes.json comes from this course's own database (or its last
     good copy)
   - --deploy only: the published solutions, from the same database (or its
     last copy), go into cloudflare/shared/solutions-copy.bin, brotli
     compressed, for reading while the database is off (build_solutions_copy)
-  - site-version.json: only known keys and sane values (js/site-config.js),
+  - site-version.json: only known keys and sane values (js/core/site-config.js),
     "version" matching CURRENT_VERSION and the changelog, "min_version" not
     above "version". What the file will make open tabs do, compared with the
     last commit (reloads, slower polling, Realtime off, sync paused, cache
@@ -76,8 +76,8 @@ import courses  # noqa: E402
 
 COURSE = None     # the course being built, set in main()
 SELF = os.path.basename(__file__)
-SKIP_DIRS = {'.git', '.github', 'superbase', 'supabase', 'cloudflare', '.netlify', '.wrangler', 'vendor-src', 'tools', 'courses', '.claude', '.vscode', 'node_modules', '__pycache__'}
-SKIP_ROOT_FILES = {'README.md', SELF, 'nickname-hashes.json'}   # the last is always built fresh
+SKIP_DIRS = {'.git', '.github', 'superbase', 'supabase', 'cloudflare', '.netlify', '.wrangler', 'vendor-src', 'tools', 'courses', 'html', '.claude', '.vscode', 'node_modules', '__pycache__'}
+SKIP_ROOT_FILES = {'README.md', 'START-HERE.md', SELF, 'nickname-hashes.json'}   # the last is always built fresh
 SKIP_FILES = {'.gitignore', 'seb/127.0.0.1.seb'}   # the second: a config for testing on this computer
 SKIP_EXT = {'.zip', '.py'}
 MINIFY_EXT = {'.js', '.css', '.html', '.json', '.webmanifest'}
@@ -246,10 +246,10 @@ def _css_bundle(out, page_rel, refs, problems):
         parts.append(css)
     return '\n'.join(parts) + '\n'
 
-# What only Safe Exam Browser needs is listed in js/lockdown.js rather than in a
+# What only Safe Exam Browser needs is listed in js/exam/lockdown.js rather than in a
 # page, so everyone else never downloads it. Called before the pages are
 # bundled, because lockdown.js is itself inside one of their bundles.
-LOCKDOWN_LOADER = 'js/lockdown.js'
+LOCKDOWN_LOADER = 'js/exam/lockdown.js'
 LOCKDOWN_LIST = re.compile(r'\[\s*"css/lockdown-session\.css"[^\]]*\]')
 
 def bundle_lockdown(out, problems):
@@ -353,10 +353,10 @@ def check_html(rel, minified, problems):
 
 # ── site-version.json ───────────────────────────────────────────────────
 # Every open tab reads this file every few minutes, and besides the version
-# it can carry settings that act on all of them at once (js/site-config.js
+# it can carry settings that act on all of them at once (js/core/site-config.js
 # describes each key). A typo there reaches everyone within minutes, so the
 # build checks it and lists what it will do. The poll limits and the "off"
-# names are read from js/site-config.js itself, so the two can't drift apart.
+# names are read from js/core/site-config.js itself, so the two can't drift apart.
 MANIFEST = 'site-version.json'
 MANIFEST_KEYS = {'version', 'editor', 'min_version', 'poll', 'off', 'sync_paused', 'purge_id', 'app'}
 VERSION_RE = re.compile(r'^\d+(?:\.\d+)*$')
@@ -372,7 +372,7 @@ def _vcmp(a, b):
     return (pa > pb) - (pa < pb)
 
 def _app_name():
-    """The course's appName (js/course-config.js), as in <App>-setup.exe."""
+    """The course's appName (js/core/course-config.js), as in <App>-setup.exe."""
     return course_field('appName')
 
 def _read(rel):
@@ -381,7 +381,7 @@ def _read(rel):
 
 def _site_config_tables():
     """SITE_POLL as {name: (default, min, max, label)} and SITE_OFF_NAMES."""
-    js = _read('js/site-config.js')
+    js = _read('js/core/site-config.js')
     body = re.search(r'const SITE_POLL = \{(.*?)\n\};', js, re.S).group(1)
     poll = {}
     for m in re.finditer(r'^\s*(\w+):\s*\[\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\],\s*//\s*(.*)$', body, re.M):
@@ -419,7 +419,7 @@ def check_manifest(problems):
         return []
     poll_table, off_names = _site_config_tables()
     if 'update' not in poll_table or not off_names:
-        bad('could not read SITE_POLL / SITE_OFF_NAMES from js/site-config.js to check against')
+        bad('could not read SITE_POLL / SITE_OFF_NAMES from js/core/site-config.js to check against')
         return []
     prev = _committed_manifest()
     old = prev if isinstance(prev, dict) else {}
@@ -435,9 +435,9 @@ def check_manifest(problems):
         bad(f'"version" must look like "12.5.1", got {version!r}')
         version = None
     else:
-        m = re.search(r"const CURRENT_VERSION = '([^']+)'", _read('js/quiz-engine.js'))
+        m = re.search(r"const CURRENT_VERSION = '([^']+)'", _read('js/core/update-check.js'))
         if not m or m.group(1) != version:
-            bad(f'"version" is {version} but CURRENT_VERSION in js/quiz-engine.js is {m.group(1) if m else "missing"}: '
+            bad(f'"version" is {version} but CURRENT_VERSION in js/core/update-check.js is {m.group(1) if m else "missing"}: '
                 'tabs would be told to update to a version the page never reports')
         m = re.search(r'const CHANGELOG = \[\s*\{\s*version:\s*"([^"]+)"', _read('js/data/changelog.js'))
         if not m or m.group(1) != version:
@@ -459,7 +459,7 @@ def check_manifest(problems):
     if isinstance(data.get('poll'), dict) and isinstance(data['poll'].get('update'), (int, float)):
         update_s = data['poll']['update']
 
-    # "app": the newest Windows app per channel (js/app-update.js); older apps lock until updated.
+    # "app": the newest Windows app per channel (js/core/app-update.js); older apps lock until updated.
     if 'app' in data:
         av = data['app']
         if not isinstance(av, dict) or set(av) - {'exe', 'store'}:
@@ -556,17 +556,17 @@ COURSE_SLOT = 'JSON.parse("null")'
 
 
 def _course_block(config, course):
-    """The `<course>: { … }` entry of COURSES in js/course-config.js."""
+    """The `<course>: { … }` entry of COURSES in js/core/course-config.js."""
     m = re.search(r'^  ' + re.escape(course) + r': \{\n(.*?)^  \},$', config, re.S | re.M)
     return m.group(1) if m else None
 
 
 def function_course(problems):
-    """What the functions need about this course, from js/course-config.js."""
+    """What the functions need about this course, from js/core/course-config.js."""
     course = course_id()
-    block = course and _course_block(_read('js/course-config.js'), course)
+    block = course and _course_block(_read('js/core/course-config.js'), course)
     if not block:
-        problems.append(f'Pages Functions: no "{course}" course in js/course-config.js')
+        problems.append(f'Pages Functions: no "{course}" course in js/core/course-config.js')
         return None
     def field(name):
         m = re.search(r'\b' + name + r":\s*(['\"])(.*?)\1,", block)
@@ -574,7 +574,7 @@ def function_course(problems):
     values = {k: field(k) for k in ('url', 'publishableKey', 'appName', 'ogDescription')}
     missing = [k for k, v in values.items() if not v]
     if missing:
-        problems.append(f'Pages Functions: {course} in js/course-config.js has no {", ".join(missing)}')
+        problems.append(f'Pages Functions: {course} in js/core/course-config.js has no {", ".join(missing)}')
         return None
     return {
         'supabaseUrl': values['url'].rstrip('/'),
@@ -613,14 +613,14 @@ def stage_functions(stage, problems, solutions_copy=None):
 
 # ── Search engines ──────────────────────────────────────────────────────
 # One index.html serves both courses, so the course-specific search tags are
-# filled in here from the built course's display block in js/course-config.js
+# filled in here from the built course's display block in js/core/course-config.js
 # (siteUrl, ogDescription, appName as the site name), and robots.txt,
 # sitemap.xml and Google Search Console's verification file are written next
 # to the page. The verification file name is the site owner's account, the same for both courses (as is the
 # google-site-verification meta tag in index.html).
 GOOGLE_VERIFY_FILE = 'google99a60ffe12c3bcb8.html'
 # Not for search results: the solutions editor, the Safe Exam Browser files,
-# the offline fallback page and the PDF check (js/pdf-export.js).
+# the offline fallback page and the PDF check (js/entire-set/pdf-export.js).
 # The pages in sitemap.xml, after the site's address: the main page, the
 # Download page (downloads/index.html) and the privacy policy (privacy.html,
 # which Cloudflare Pages serves at /privacy).
@@ -630,7 +630,7 @@ ROBOTS_DISALLOW = ('/editor/', '/seb/', '/offline.html', '/check')
 
 def stamp_build_date(out, problems):
     """The changelog's "You're on X.Y.Z (date)": the day this build was
-    made, into index.html's #changelogDate data-built (js/changelog.js
+    made, into index.html's #changelogDate data-built (js/screens/changelog.js
     shows it; empty = no brackets, as when the page runs unbuilt)."""
     page = os.path.join(out, 'index.html')
     text = open(page, encoding='utf-8').read()
@@ -645,22 +645,22 @@ def stamp_build_date(out, problems):
 
 def seo_files(out, problems):
     course = course_id()
-    block = course and _course_block(_read('js/course-config.js'), course)
+    block = course and _course_block(_read('js/core/course-config.js'), course)
     if not block:
-        problems.append(f'search tags: no "{course}" course in js/course-config.js')
+        problems.append(f'search tags: no "{course}" course in js/core/course-config.js')
         return
     def field(name):
         m = re.search(r'\b' + name + r":\s*(['\"])(.*?)\1,", block)
         return m.group(2).replace("\\'", "'") if m else None
     url, desc, name = field('siteUrl'), field('ogDescription'), field('appName')
     if not url or not re.fullmatch(r'https://[a-z0-9.-]+/', url) or 'your-domain' in url:
-        problems.append(f'search tags: {course} siteUrl in js/course-config.js must be the live https address ending in "/" (got {url!r})')
+        problems.append(f'search tags: {course} siteUrl in js/core/course-config.js must be the live https address ending in "/" (got {url!r})')
         return
     if not desc:
-        problems.append(f'search tags: {course} has no ogDescription in js/course-config.js')
+        problems.append(f'search tags: {course} has no ogDescription in js/core/course-config.js')
         return
     if not name:
-        problems.append(f'search tags: {course} has no appName in js/course-config.js')
+        problems.append(f'search tags: {course} has no appName in js/core/course-config.js')
         return
     # The site name Google shows above the result; without it, the host's.
     site_ld = json.dumps({'@context': 'https://schema.org', '@type': 'WebSite', 'name': name, 'url': url},
@@ -695,9 +695,9 @@ def seo_files(out, problems):
 
 
 # ── Nickname list for signing up offline ────────────────────────────────
-# js/offline-account.js checks a new nickname against nickname-hashes.json
+# js/account/offline-account.js checks a new nickname against nickname-hashes.json
 # while the database is offline. The file comes from THIS course's database
-# (the Supabase project js/course-config.js names) via
+# (the Supabase project js/core/course-config.js names) via
 # nickname_hashes() (superbase/migrations/019): 20-bit hashes, never names. It
 # says which course and project it was built from, and the page ignores a file
 # that isn't its own. No database answer: the last good list for the same
@@ -706,7 +706,7 @@ def seo_files(out, problems):
 # without one (offline sign-up is then off: the page lets quizzes start
 # unregistered, as before).
 NICKNAME_HASHES = 'nickname-hashes.json'
-NICKNAME_RULES = (os.path.join('js', 'nickname-rules.js'), os.path.join('superbase', 'edge-functions', 'claim-nickname.ts'))
+NICKNAME_RULES = (os.path.join('js', 'account', 'nickname-rules.js'), os.path.join('superbase', 'edge-functions', 'claim-nickname.ts'))
 NICKNAME_RULES_BLOCK = re.compile(r'// <nickname-rules>\n.*?// </nickname-rules>', re.S)
 
 
@@ -728,9 +728,9 @@ def course_id():
 
 
 def course_field(name):
-    """A plain 'string' field of this course's entry in js/course-config.js."""
+    """A plain 'string' field of this course's entry in js/core/course-config.js."""
     course = course_id()
-    block = course and _course_block(_read('js/course-config.js'), course)
+    block = course and _course_block(_read('js/core/course-config.js'), course)
     m = block and re.search(r'\b' + name + r":\s*(['\"])(.*?)\1,", block)
     return m.group(2) if m else None
 
@@ -749,7 +749,7 @@ def build_nickname_hashes(out, problems):
         return None
     ref = re.match(r'https://([a-z0-9]+)\.supabase\.co$', edge['supabaseUrl'])
     if not course or not ref:
-        problems.append(f'{NICKNAME_HASHES}: no course in index.html, or js/course-config.js has no *.supabase.co url for it')
+        problems.append(f'{NICKNAME_HASHES}: no course in index.html, or js/core/course-config.js has no *.supabase.co url for it')
         return None
     ref = ref.group(1)
     cache = _hashes_cache(course, ref)
@@ -791,12 +791,12 @@ def build_nickname_hashes(out, problems):
 
 # ── Solutions copy for a database that is off (--deploy) ─────────────────
 # cloudflare/functions/solutions-copy.ts hands out every published solution
-# while the database is off, and a 404 while it's up; js/solutions.js asks for
+# while the database is off, and a 404 while it's up; js/screens/solutions.js asks for
 # it only when its indicator says the database is offline. The copy is part of
 # that function (cloudflare/shared/solutions-copy.bin, empty in the repo),
 # never a file of the site, so it can't be downloaded past that check. Built
 # here from THIS course's database: the columns Go offline downloads
-# (SOLUTIONS_ROW_COLUMNS in js/solutions.js), without each figure's TikZ source
+# (SOLUTIONS_ROW_COLUMNS in js/screens/solutions.js), without each figure's TikZ source
 # (the page only draws the compiled steps), brotli quality 5 (by Node, which
 # wrangler needs anyway). No database answer: the last copy for the same course
 # and project, kept outside the project. None at all: deployed without a copy
@@ -824,9 +824,9 @@ def _solutions_copy_cache(course, ref):
 
 
 def _fetch_published_solutions(edge):
-    m = re.search(r"const SOLUTIONS_ROW_COLUMNS = '([a-z_,]+)';", _read(os.path.join('js', 'solutions.js')))
+    m = re.search(r"const SOLUTIONS_ROW_COLUMNS = '([a-z_,]+)';", _read(os.path.join('js', 'screens', 'solutions.js')))
     if not m:
-        raise ValueError('js/solutions.js has no SOLUTIONS_ROW_COLUMNS')
+        raise ValueError('js/screens/solutions.js has no SOLUTIONS_ROW_COLUMNS')
     rows = []
     while True:
         req = urllib.request.Request(
@@ -853,7 +853,7 @@ def build_solutions_copy(problems):
         return None, None
     ref = re.match(r'https://([a-z0-9]+)\.supabase\.co$', edge['supabaseUrl'])
     if not course or not ref:
-        problems.append('solutions copy: no course in index.html, or js/course-config.js has no *.supabase.co url for it')
+        problems.append('solutions copy: no course in index.html, or js/core/course-config.js has no *.supabase.co url for it')
         return None, None
     ref = ref.group(1)
     cache = _solutions_copy_cache(course, ref)
@@ -951,7 +951,7 @@ DRAFT_BRANCH = 'preview'       # any other name makes a preview deployment
 def check_deploy_project(problems):
     """--deploy only: the course must name its own Pages project."""
     if not course_field('pagesProject'):
-        problems.append(f'js/course-config.js: {course_id()} has no pagesProject, so the build has nowhere to go. '
+        problems.append(f'js/core/course-config.js: {course_id()} has no pagesProject, so the build has nowhere to go. '
                         'Add it before deploying')
 
 
@@ -1110,6 +1110,7 @@ def build(flags, zip_path):
             kind = 'copied'
             if not rel_web.startswith('vendor/') and ext in MINIFY_EXT:
                 text = _read(rel_web)
+                before = len(text.encode('utf-8'))      # index.html: with its pieces from html/
                 if ext == '.js':
                     mini, kind = esbuild(text, 'js'), 'js'
                     check_js(rel_web, text, mini, problems)

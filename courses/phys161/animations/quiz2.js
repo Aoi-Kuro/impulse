@@ -1,5 +1,5 @@
 // Figure animations for quiz_2, keyed like course/figures/quiz2.js by the
-// original image's file name. Played by js/figure-anim.js (see its header for
+// original image's file name. Played by js/maths/figure-anim.js (see its header for
 // the spec shape). The moving parts and their geometry are tagged in
 // tools/figures/quiz2.py (data-part, data-geom); everything else in a drawing
 // stays where it is. Motion is qualitative, but where energy decides it

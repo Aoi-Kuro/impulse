@@ -1,5 +1,5 @@
 // Builds courses/<course>/math/q<N>.json: every problem's typeset maths, per set, for
-// js/math-cache.js's loadPrebuiltMath (Entire set then opens without MathJax
+// js/maths/math-cache.js's loadPrebuiltMath (Entire set then opens without MathJax
 // running, even on a first visit).
 //
 //   node tools/math/prebuild.mjs phys161    (minify.py runs it before packing)

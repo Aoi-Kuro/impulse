@@ -1,5 +1,5 @@
 /* Editor manual — the Manual button of /editor.
-   The practice site's manual (js/manual.js, css/manual.css and its
+   The practice site's manual (js/screens/manual.js, css/manual.css and its
    #manualScreen redesign rules): ‹ Editor manual, then the chapters (search,
    a coloured tile each, folding open to their pages), the page (chapter
    above its title, sections, Previous | Next) and On this page. Content

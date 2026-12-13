@@ -1,0 +1,587 @@
+/* css/windows.css
+   Small windows and messages shared by every screen: the update banners, the
+   database-offline box, the pop-ups. */
+
+#update-banner .banner-icon { font-size: 1rem; }
+#update-forced-banner.critical,
+#update-done-banner.critical { --forced-tint: var(--wrong, var(--accent)); }
+#update-forced-banner.visible,
+#update-done-banner.visible { display: flex; }
+#update-forced-banner .forced-icon,
+#update-done-banner .forced-icon {
+  flex-shrink: 0;
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: var(--forced-tint);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  animation: forced-icon-blink 2.4s ease-in-out infinite;
+}
+#update-forced-banner .forced-icon-dot { fill: var(--forced-tint); stroke: none; }
+#update-done-banner .forced-icon { animation: none; stroke-linejoin: round; }
+@keyframes forced-icon-blink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.25; }
+}
+#update-done-banner .banner-text { color: var(--muted); line-height: 1.4; }
+#update-done-banner .banner-text strong { color: var(--text); font-weight: 600; }
+#update-done-banner {
+  border-color: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#update-done-banner .banner-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+/* pathLength="100" in the markup: the dash runs 100 → 0 whatever the
+   banner's size, so only the corner radius needs measuring (JS). */
+#update-done-banner .banner-ring rect {
+  fill: none;
+  stroke: var(--forced-tint);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 0;
+}
+#update-done-banner.running .banner-ring rect {
+  animation: update-done-ring var(--done-ms, 10000ms) linear forwards;
+}
+#update-done-banner.paused .banner-ring rect { animation-play-state: paused; }
+@keyframes update-done-ring { to { stroke-dashoffset: 100; } }
+#update-forced-banner .banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+#update-forced-banner .banner-text strong { color: var(--text); font-weight: 600; }
+#update-forced-banner .forced-time {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-display);
+  font-size: 1.15em;
+  font-weight: 400;
+  color: var(--forced-tint);
+}
+#update-forced-banner .banner-reload:hover { opacity: 0.85; }
+/* Waiting for a timed quiz to end: ✕ instead of Reload now, since a
+   reload would throw the attempt away. */
+#update-forced-banner .banner-dismiss {
+  display: none;
+  flex-shrink: 0;
+  background: none; border: none; cursor: pointer;
+  font-size: 1rem; line-height: 1; padding: 0 0.1rem; transition: color 0.15s;
+}
+#update-forced-banner .banner-dismiss:hover { color: var(--text); }
+#update-forced-banner.waiting .banner-reload { display: none; }
+#update-forced-banner.waiting .banner-dismiss { display: block; }
+@media (prefers-reduced-motion: reduce) {
+  #update-forced-banner .forced-icon { animation: none; }
+}
+#fullscreen-hint-banner.visible { display: flex; }
+#fullscreen-hint-banner:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#fullscreen-hint-banner .banner-icon { font-size: 1rem; color: var(--accent); }
+#fullscreen-hint-banner .banner-text strong { color: var(--text); }
+.fullscreen-hint-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.fullscreen-hint-ring rect {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ── Modal ── */
+/* Fades in and out rather than popping: kept in the layout and hidden
+   with opacity + visibility (visibility flips only after the fade-out,
+   so the box stays visible while it fades and can't be clicked once it's
+   gone). Reduce motion makes the fade instant (css/settings.css). */
+.modal-backdrop {
+  display: flex;
+  position: fixed; inset: 0;
+  background: color-mix(in srgb, var(--shadow) calc(0.72 * 100%), transparent);
+  z-index: 900;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .2s ease, visibility 0s linear .2s;
+}
+.modal-backdrop.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity .2s ease;
+}
+.modal-backdrop .modal-box { transform: scale(.97); transition: transform .2s ease; }
+.modal-backdrop.open .modal-box { transform: none; }
+
+.modal-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: calc(8px * var(--radius-mult));
+  padding: 2rem 2.2rem 1.8rem;
+  width: min(420px, 90vw);
+  position: relative;
+}
+
+.modal-title {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 0.9rem;
+}
+
+.modal-desc {
+  font-size: 0.85rem;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-bottom: 1.4rem;
+}
+
+.modal-choices {
+  display: flex;
+  gap: 0.8rem;
+  margin-bottom: 0.5rem;
+}
+
+.modal-choice-btn {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
+  border: 1px solid var(--border);
+  border-radius: calc(4px * var(--radius-mult));
+  padding: 0.75rem 0.5rem;
+  cursor: pointer;
+  background: var(--bg);
+  color: var(--text);
+  transition: all 0.18s;
+  text-align: center;
+}
+
+/* ═══ Other windows (the canvas's Other windows board) ═══
+   01 the update banners, 02 the database-offline box, 03 Leave this
+   attempt?, 04 Export stats, 07 a profile from a name, 09 the made-offline
+   windows (acct-dlg, css/forum.css), 10 the solutions-limit note, 11 the
+   full-screen hint, 13 the flag colours. ALL SOLVED keeps its own
+   animation (js/entire-set/solve-all-celebrate.js). */
+body { --rd-warn: #ffb340; --rd-warn-bg: rgba(255, 179, 64, 0.14); }
+body.light { --rd-warn: #9a5200; --rd-warn-bg: rgba(201, 90, 0, 0.1); }
+
+/* 01 Update banners: still floating at the bottom (their countdown rings
+   are drawn to their shape), in the canvas's colours. */
+#update-banner {
+  gap: 14px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  font-family: var(--sans);
+  font-size: 15px;
+}
+#update-banner .banner-text { color: var(--text); }
+#update-banner .banner-text strong { font-weight: 600; }
+.rd-banner-tile {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--rd-on-btn);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.rd-banner-tile svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#update-banner .banner-reload,
+#update-forced-banner .banner-reload {
+  height: 34px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-btn);
+  color: var(--rd-on-btn);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+#update-forced-banner .banner-reload {
+  flex-shrink: 0;
+  /* Tinted rather than filled: light themes' --wrong is too dark for
+       dark text and --partial too light for white, in some palettes. */
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s;
+  background: var(--forced-tint);
+  color: #1d1d1f;
+}
+#update-banner .banner-dismiss,
+#update-forced-banner .banner-dismiss { width: 34px; height: 34px; border-radius: 50%; color: var(--muted); }
+#update-forced-banner {
+  --forced-tint: var(--rd-warn);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--forced-tint) 14%, var(--surface-2));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  font-family: var(--sans);
+}
+#update-forced-banner.critical { --forced-tint: var(--rd-bad); }
+
+/* 02 The database is offline: an amber box with the database icon */
+.db-offline-box {
+  position: relative;
+  margin: 0 0 16px;
+  padding: 16px 16px 16px 48px;
+  border: none;
+  border-radius: 14px;
+  background: var(--rd-warn-bg);
+  color: var(--rd-text2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.db-offline-box::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  width: 20px;
+  height: 20px;
+  background: var(--rd-warn);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3Z'/%3E%3Cpath d='M4 6v6c0 1.7 3.6 3 8 3'/%3E%3Cpath d='M4 12v6c0 1.7 3.6 3 8 3'/%3E%3Cpath d='m16 16 5 5'/%3E%3Cpath d='m21 16-5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3Z'/%3E%3Cpath d='M4 6v6c0 1.7 3.6 3 8 3'/%3E%3Cpath d='M4 12v6c0 1.7 3.6 3 8 3'/%3E%3Cpath d='m16 16 5 5'/%3E%3Cpath d='m21 16-5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.db-offline-box a { color: var(--accent); }
+
+/* 03 Leave this attempt? Stay is blue, Leave is red. */
+#leaveQuizModal { background: rgba(0, 0, 0, 0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#leaveQuizModal .modal-box {
+  box-sizing: border-box;
+  max-width: none;
+  border: none;
+  background: var(--surface-2);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+}
+#leaveQuizModal .modal-title { margin: 0; font-family: var(--font-display); font-weight: 600; letter-spacing: -0.02em; text-align: left; color: var(--text); text-transform: none; }
+#leaveQuizModal .modal-desc { margin: 0; font-family: var(--sans); color: var(--muted); text-align: left; }
+#leaveQuizModal .modal-choices { margin: 0; display: flex; gap: 10px; }
+#leaveQuizModal .modal-choice-btn {
+  flex: 1;
+  margin: 0;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-btn);
+  color: var(--rd-on-btn);
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+#leaveQuizModal .modal-choice-btn:hover { background: var(--rd-btn-hover); border: none; color: var(--rd-on-btn); }
+#leaveQuizModal .modal-choice-btn-danger,
+#leaveQuizModal .modal-choice-btn-danger:hover { background: var(--rd-bad-bg); color: var(--rd-bad); }
+
+/* 04, 07: small windows */
+.stats-modal-backdrop:has(> .rd-small-dlg) { background: rgba(0, 0, 0, 0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+body.light .stats-modal-backdrop:has(> .rd-small-dlg) { background: rgba(0, 0, 0, 0.25); }
+.rd-small-dlg {
+  box-sizing: border-box;
+  max-width: none;
+  border: none;
+  background: var(--surface-2);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+  text-align: left;
+  font-family: var(--sans);
+  display: flex;
+  flex-direction: column;
+}
+.rd-dlg-head { display: flex; flex-direction: column; gap: 4px; }
+.rd-small-dlg .stats-modal-title { margin: 0; font-family: var(--font-display); font-weight: 600; letter-spacing: -0.02em; text-align: left; color: var(--text); }
+.rd-small-dlg .stats-modal-desc { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); text-align: left; }
+.rd-dlg-btns { display: flex; gap: 10px; justify-content: flex-end; }
+.rd-format-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rd-format {
+  padding: 0 12px;
+  border: 1.5px solid var(--rd-line);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--sans);
+  font-weight: 500;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+  height: 46px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.rd-format:hover { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.1); }
+.rd-format-tile { width: 28px; height: 28px; flex: none; border-radius: 8px; color: #ffffff; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.rd-profile {
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 22px;
+}
+.rd-profile .forum-profile-modal-avatar {
+  box-sizing: border-box;
+  margin: 0;
+  border: none;
+  border-radius: 18px;
+  /* a rounded square, like the avatars themselves */
+  background: var(--rd-chip);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  width: 56px;
+  height: 56px;
+}
+.rd-profile .forum-profile-modal-avatar svg,
+.rd-profile .forum-profile-modal-avatar img { width: 34px !important; height: 34px !important; border-radius: 3px; }
+.rd-profile .forum-profile-modal-avatar > * { display: flex; align-items: center; justify-content: center; width: auto; height: auto; }
+.rd-profile .forum-profile-modal-name {
+  margin: 0;
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 18px;
+}
+.rd-profile .forum-profile-modal-stats { margin: 0; font-family: var(--sans); font-size: 14px; color: var(--muted); }
+.rd-profile .rd-dlg-btns { width: 100%; margin-top: 6px; }
+.rd-profile .rd-dlg-btns .acct-btn { flex: 1; }
+
+/* 09: the made-offline windows' extras */
+.acct-dlg .acct-link { margin-right: auto; padding: 0; border: none; background: none; color: var(--accent); font-family: var(--sans); font-size: 14px; cursor: pointer; }
+.acct-btn-link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.acct-dlg .offline-message-box { padding: 12px 14px; border: none; border-radius: 14px; background: var(--rd-chip); font-size: 14px; color: var(--rd-text2); }
+.acct-dlg .acct-label { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: normal; text-transform: none; color: var(--muted); }
+.acct-dlg .acct-text-quiet { margin: 0; font-size: 14px; color: var(--muted); }
+
+/* 10: Getting started's note when it opens from the solutions limit */
+.gs-dlg #gsSolutionsNote { background: rgba(var(--accent-rgb), 0.14); }
+
+/* 11 Full-screen hint: a dark pill at the bottom */
+#fullscreen-hint-banner {
+  gap: 10px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 980px;
+  background: #2c2c2e;
+  color: #f5f5f7;
+  font-family: var(--sans);
+  font-size: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+body.light #fullscreen-hint-banner { background: #1d1d1f; }
+#fullscreen-hint-banner .banner-text { color: inherit; }
+.rd-fs-icon { display: inline-flex; }
+.rd-fs-icon svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 13 Flag colours: two round swatches in a pill */
+.problem-flag-pop {
+  gap: 6px;
+  padding: 6px;
+  border: none;
+  border-radius: 980px;
+  background: var(--surface-2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.problem-flag-choice {
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: currentColor;
+}
+.problem-flag-choice svg { display: none; }
+.problem-flag-choice[aria-pressed="true"] { border-color: var(--text); }
+.problem-flag-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#fullscreen-hint-banner .rd-fs-icon { color: inherit; opacity: 0.85; }
+
+/* ═══ Popups: one compact size (user 2026-12-04) ═══
+   Every small window matches the tag-notification one: about 380px wide,
+   22px padding, 20px corners, a 19px title, 14px text, 40px buttons,
+   44px fields, 36px tiles. Windows with more inside (deleting an
+   account, the equation, Getting started, lockdown) are a little wider,
+   never larger in type or controls. */
+.stats-modal-box.acct-dlg,
+.rd-small-dlg,
+#leaveQuizModal .modal-box,
+#pushPermissionModalBackdrop .fm-push-box,
+.forum-eq-modal-box {
+  width: min(380px, calc(100vw - 32px));
+  padding: 22px;
+  border-radius: 20px;
+  gap: 14px;
+}
+.stats-modal-box.acct-dlg.acct-modal:has(#accountDeleteStep-intro),
+.forum-eq-modal-box { width: min(420px, calc(100vw - 32px)); }
+.acct-dlg .acct-step { gap: 14px; }
+
+/* Titles and text */
+.acct-dlg .stats-modal-title,
+.rd-small-dlg .stats-modal-title,
+#leaveQuizModal .modal-title,
+#pushPermissionModalBackdrop .stats-modal-title,
+.forum-eq-modal-header { font-size: 19px; }
+.acct-lead,
+.acct-dlg .acct-text,
+.acct-checks li,
+#leaveQuizModal .modal-desc,
+#pushPermissionModalBackdrop .stats-modal-desc { font-size: 14px; line-height: 1.5; }
+.acct-head { gap: 12px; }
+.acct-head-text { gap: 4px; padding-top: 0; }
+
+/* Tiles */
+.acct-tile,
+.fm-push-tile { width: 36px; height: 36px; border-radius: 11px; }
+.acct-tile svg,
+.fm-push-tile svg { width: 18px; height: 18px; }
+
+/* Buttons and fields */
+.acct-btn,
+.rd-dlg-btns .acct-btn,
+#leaveQuizModal .modal-choice-btn,
+.forum-eq-modal-actions .forum-eq-modal-btn,
+#pushPermissionModalBackdrop .stats-modal-btn {
+  min-width: 0;
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+.acct-btns { gap: 8px; }
+.acct-input { height: 44px; font-size: 15px; border-radius: 12px; }
+.acct-chip { height: 36px; padding: 0 14px; font-size: 13px; }
+
+/* Your PIN: smaller digit boxes */
+.acct-pin { gap: 8px; }
+.acct-pin > span { max-width: 56px; height: 56px; border-radius: 12px; font-size: 28px; }
+
+/* Exit, Delete: tighter lists */
+.acct-checks { gap: 8px; }
+.acct-mark { width: 20px; height: 20px; font-size: 11px; }
+.acct-fate { padding: 2px 14px; border-radius: 14px; }
+.acct-fate-row { padding: 10px 0; }
+.acct-fate-row strong { font-size: 14px; }
+.acct-fate-row > span:last-child > span { font-size: 13px; }
+.acct-data { padding: 12px 14px; border-radius: 14px; }
+.acct-quiet { font-size: 13px; }
+
+/* Equation */
+.forum-eq-modal-box .forum-eq-quick-btn { height: 34px; font-size: 13px; }
+.forum-eq-modal-box .forum-eq-input { min-height: 56px; font-size: 14px; }
+.forum-eq-modal-box .forum-eq-preview { min-height: 46px; }
+
+/* Getting started, Choose a nickname, Log in: wider, same controls */
+.stats-modal-box.gs-dlg { width: min(420px, calc(100vw - 32px)); padding: 26px; border-radius: 22px; gap: 16px; }
+.gs-dlg .stats-modal-title { font-size: 24px; }
+.gs-cube { width: 32px; height: 35px; margin-bottom: 4px; }
+.gs-lead, .gs-dlg .stats-modal-desc { font-size: 14px; }
+.gs-go-btn, .gs-alt-btn, .gs-back-btn { height: 42px; padding: 0 20px; font-size: 15px; }
+.gs-dlg .gs-start-btn { flex: 1 1 150px; font-size: 15px; }
+.gs-dlg .gs-faq-toggle { height: 44px; font-size: 15px; padding: 0 16px; }
+.gs-dlg .gs-faq-list { padding: 0 16px 4px; }
+.gs-dlg .gs-faq-q { min-height: 42px; padding: 10px 0; font-size: 14px; }
+.gs-dlg .gs-faq-a { font-size: 13px; }
+.gs-claim .gs-input { height: 46px; font-size: 16px; border-radius: 12px; }
+.lockdown-skip { font-size: 14px; }
+.ld-save-card { max-width: 380px; padding: 26px 22px; border-radius: 20px; gap: 12px; }
+.ld-ok-tile, .ld-save-card .ld-warn-tile { width: 44px; height: 44px; }
+.ld-save-card .lockdown-spinner { width: 40px; height: 40px; }
+
+@media (max-width: 599px) {
+  .stats-modal-box.acct-dlg { width: 100%; padding: 22px 20px calc(28px + env(safe-area-inset-bottom, 0px)); border-radius: 20px 20px 0 0; }
+  .acct-btn { flex: 1 1 0; }
+  .acct-pin > span { height: 52px; font-size: 26px; }
+  .stats-modal-box.gs-dlg { width: 100%; padding: calc(24px + env(safe-area-inset-top, 0px)) 22px calc(30px + env(safe-area-inset-bottom, 0px)); border-radius: 0; }
+}
+
+/* ── Closed windows leave the GPU alone ──
+   Each window's backdrop blurs the whole screen (backdrop-filter). Closed
+   ones were only made transparent, so all fourteen stayed live layers and
+   a phone redid fourteen full-screen blurs on every scroll frame: it fell
+   behind, dropped whole strips of the page (black bands) and the screen
+   flickered. Hidden after their fade-out (visibility, like .modal-backdrop
+   in style.css), the browser drops them; opening fades in as before. */
+.stats-modal-backdrop,
+.forum-eq-modal-backdrop {
+  visibility: hidden;
+  transition: opacity 0.18s, visibility 0s linear 0.18s;
+}
+.stats-modal-backdrop.visible,
+.forum-eq-modal-backdrop.visible {
+  visibility: visible;
+  transition: opacity 0.18s, visibility 0s;
+}
+
+/* ── The editor's hidden door (js/screens/editor-access.js): a press on the logo ── */
+.editor-access-panel {
+  top: calc(var(--top-bar-h, 56px) + env(safe-area-inset-top, 0px) + 8px);
+  min-width: 260px;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--rd-line);
+  border-radius: 18px;
+  background: var(--rd-float);
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.35);
+  font-family: var(--sans);
+  transform: translateY(-6px) scale(.98);
+  transform-origin: top left;
+  transition: opacity .2s ease, transform .2s cubic-bezier(.2,.7,.3,1);
+}
+body.light .editor-access-panel { box-shadow: 0 14px 44px rgba(0, 0, 0, 0.12); }
+/* In the Windows app only Open is offered: the panel fits it and its text. */
+.editor-access-panel.single { min-width: 0; padding-right: 22px; }
+.editor-access-title {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--sans); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--text);
+}
+.editor-access-title svg {
+  width: 18px; height: 18px; flex: none;
+  fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.editor-access-sub { font-family: var(--sans); font-size: 13px; color: var(--muted); }
+.editor-access-row { gap: 8px; margin-top: 8px; }
+.editor-access-btn {
+  height: 34px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-chip);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color .15s ease;
+}
+.editor-access-btn:hover { color: var(--text); background: color-mix(in srgb, var(--rd-chip) 85%, var(--text)); }
+.editor-access-btn.primary { background: var(--rd-btn); color: var(--rd-on-btn); font-weight: 600; }
+.editor-access-btn.primary:hover { background: var(--rd-btn-hover); color: var(--rd-on-btn); filter: none; }
+html.settings-reduce-motion .editor-access-panel { transform: none; }

@@ -1,0 +1,88 @@
+<!-- ── Landing screen: Home and the two setup pages ──
+     data-view="home" is the redesigned Home (date, clock, greeting, the
+     three cards); data-view="exam" is the Practice exam setup
+     (js/exam/exam-setup.js); data-view="entire" is the Entire set setup
+     (js/entire-set/entire-setup.js); data-view="setup" is the older set picker, used
+     only inside Safe Exam Browser (js/home/home.js). -->
+<div id="landingScreen" data-view="home">
+  <div class="landing-box rd-page">
+    <section class="home-view" aria-label="Home">
+      <p class="home-date" id="homeDate"></p>
+      <div class="home-clock" role="timer" aria-label="Current time"><span id="homeTime"></span><span class="home-sec" id="homeSec"></span></div>
+      <h1 class="home-greeting"><span id="homeGreeting"></span> <span class="home-prompt" id="splashText" role="button" tabindex="0" title="Tap for another" onclick="showNewSplash()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showNewSplash();}"></span></h1>
+
+      <div class="home-grid">
+        <div class="home-card home-card-exam">
+          <div class="home-exam-text">
+            <div class="home-exam-copy">
+              <span class="home-eyebrow">Timed</span>
+              <span class="home-card-title home-card-title-lg">Practice exam</span>
+              <span class="home-card-desc" id="homeExamDesc">Random problems, timed like the real exam.</span>
+            </div>
+            <button type="button" class="rd-btn home-start-btn" onclick="openHomeSetup('quiz')">Start</button>
+          </div>
+          <div class="home-ring" aria-hidden="true">
+            <svg viewBox="0 0 160 160"><circle class="home-ring-bg" cx="80" cy="80" r="64"></circle><circle class="home-ring-fg" id="homeRingFg" cx="80" cy="80" r="64"></circle></svg>
+            <div class="home-ring-label"><span class="home-ring-n" id="homeRingN"></span><span class="home-ring-sub">problems</span></div>
+          </div>
+        </div>
+
+        <button type="button" class="home-card home-link" onclick="openHomeSetup('solveall')">
+          <svg class="home-link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2Z"></path><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8Z"></path></svg>
+          <span class="home-link-text">
+            <span class="home-card-title">Entire set</span>
+            <span class="home-card-desc home-desc-long">Every problem, with solutions one tap away.</span>
+            <span class="home-card-desc home-desc-short">Every problem, with solutions.</span>
+          </span>
+          <svg class="home-link-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+        </button>
+
+        <button type="button" class="home-card home-link" onclick="topNavGo('stats')">
+          <svg class="home-link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11"></path><path d="M10 20V5"></path><path d="M16 20v-7"></path><path d="M22 20v-11"></path></svg>
+          <span class="home-link-text">
+            <span class="home-card-title">Your stats</span>
+            <span class="home-card-desc home-desc-long">Progress, accuracy and the problems that still bite.</span>
+            <span class="home-card-desc home-desc-short">Progress and weak spots.</span>
+          </span>
+          <svg class="home-link-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+        </button>
+      </div>
+
+      <!-- Scenario slots: placeholders for now, they do nothing yet. Four on
+           wide screens, two on tablets and phones. -->
+      <!-- Your scenarios: up to four saved practice exams, each started with
+           one tap, then Add scenario (js/home/scenarios.js fills this). -->
+      <div class="home-slots" id="homeSlots">
+        <button type="button" class="home-slot" onclick="openScenarioEditor()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>Add scenario</button>
+        <button type="button" class="home-slot" onclick="openScenarioEditor()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>Add scenario</button>
+        <button type="button" class="home-slot" onclick="openScenarioEditor()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>Add scenario</button>
+        <button type="button" class="home-slot" onclick="openScenarioEditor()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>Add scenario</button>
+      </div>
+    </section>
+
+    <!-- include: html/screens/setup-exam.html -->
+
+    <!-- include: html/screens/setup-scenario.html -->
+
+    <!-- include: html/screens/setup-entire.html -->
+
+    <!-- include: html/screens/setup-lockdown.html -->
+
+    <!-- Signed-in avatar of the old landing screen: the top bar shows it
+         now. Kept, hidden, for js/forum/forum-account.js and the demon easter egg in
+         js/home/splash.js, which still address it. -->
+    <div class="landing-identity-wrap" hidden>
+      <button type="button" class="landing-identity-btn" id="landingIdentityBtn" onclick="handleLandingIdentityClick()" title="Open stats" style="display:none;">
+        <span class="landing-identity-avatar" id="landingIdentityAvatar"></span>
+      </button>
+    </div>
+
+    <footer class="home-footer">
+      <span>Made by <a href="https://t.me/Aoi_Kuro" target="_blank" rel="noopener" class="home-footer-strong home-footer-author" aria-label="Ansar Seitkali (@Aoi_Kuro)"><span class="hf-name">Ansar Seitkali</span></a> | Since 2026</span>
+      <!-- Changelog opens its page (js/screens/changelog.js, data-view="changelog"). -->
+      <span class="changelog-trigger-wrap"><button type="button" class="home-footer-link changelog-ver" onclick="if (typeof openChangelogPage === 'function') openChangelogPage()" title="Changelog">v<span id="changelogBtnVersion">—</span></button> | <button type="button" class="home-footer-link changelog-btn" id="changelogBtn" onclick="if (typeof openChangelogPage === 'function') openChangelogPage()">Changelog</button> | <button type="button" class="home-footer-link changelog-license-link" onclick="if (typeof openLicenseScreen === 'function') openLicenseScreen()">Copyright</button></span>
+    </footer>
+
+    <!-- include: html/screens/changelog.html -->
+  </div>
+</div>

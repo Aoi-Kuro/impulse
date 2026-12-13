@@ -1,0 +1,61 @@
+    <!-- Practice exam setup (js/exam/exam-setup.js fills the choices). -->
+    <section class="exam-setup" id="examSetup" aria-labelledby="examSetupTitle">
+      <div class="rd-title-row">
+        <button type="button" class="rd-back" onclick="closeHomeSetup()" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+        <h1 class="rd-title" id="examSetupTitle">Practice exam</h1>
+      </div>
+      <p class="rd-lead" id="examSetupLead">Random problems from one set. Set it up, then start.</p>
+
+      <div class="exam-layout">
+        <div class="exam-main">
+          <section class="exam-sec" aria-labelledby="examSetH">
+            <h2 class="exam-h2" id="examSetH">Set</h2>
+            <div class="exam-sets" id="examSets" role="radiogroup" aria-label="Set"></div>
+          </section>
+
+          <section class="exam-sec" id="examScopeSec" aria-labelledby="examScopeH" hidden>
+            <h2 class="exam-h2" id="examScopeH">Draw from</h2>
+            <div class="rd-seg exam-seg" id="examScope" role="radiogroup" aria-label="Draw from"></div>
+          </section>
+
+          <section class="exam-ml" id="examMl" aria-label="ML guidance" hidden>
+            <div class="exam-ml-head">
+              <span class="exam-icon-box exam-icon-accent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4H4v16h3"></path><path d="M17 4h3v16h-3"></path><circle cx="9.5" cy="9.5" r="1.3"></circle><circle cx="14.5" cy="9.5" r="1.3"></circle><circle cx="9.5" cy="14.5" r="1.3"></circle><circle cx="14.5" cy="14.5" r="1.3"></circle></svg></span>
+              <span class="exam-ml-text">
+                <span class="exam-ml-title">ML guidance</span>
+                <span class="exam-ml-desc" id="examMlDesc">Let the model choose your problems from how you have done so far.</span>
+              </span>
+              <button type="button" role="switch" class="rd-switch" id="examMlSwitch" aria-checked="false" aria-label="ML guidance" onclick="toggleExamMl()"><span></span></button>
+            </div>
+            <div class="exam-ml-goals" id="examMlGoals" hidden>
+              <div class="exam-goals" id="examGoals" role="radiogroup" aria-label="Goal"></div>
+              <p class="exam-goal-hint" id="examGoalHint"></p>
+            </div>
+          </section>
+
+          <section class="exam-sec" aria-labelledby="examModeH">
+            <h2 class="exam-h2" id="examModeH">Mode</h2>
+            <div class="exam-modes" id="examModes" role="radiogroup" aria-label="Mode"></div>
+          </section>
+
+          <section class="exam-sec" aria-labelledby="examStopH">
+            <h2 class="exam-h2" id="examStopH">When 50 minutes pass</h2>
+            <div class="rd-seg exam-seg" id="examStops" role="radiogroup" aria-label="When 50 minutes pass"></div>
+          </section>
+        </div>
+
+        <aside class="exam-summary" aria-label="Your attempt">
+          <div class="exam-summary-text">
+            <span class="exam-summary-label">Your attempt</span>
+            <span class="exam-summary-title" id="examChosen"></span>
+            <span class="exam-summary-line"><strong id="examSumChosenInline"></strong><span class="exam-summary-sep"> | </span><span id="examSumLine"></span></span>
+          </div>
+          <dl class="exam-summary-rows">
+            <div><dt>Problems</dt><dd id="examSumProblems"></dd></div>
+            <div><dt>Mode</dt><dd id="examSumMode"></dd></div>
+            <div><dt>At 50:00</dt><dd id="examSumStop"></dd></div>
+          </dl>
+          <button type="button" class="rd-btn rd-btn-lg exam-start" onclick="startExamFromSetup()">Start</button>
+        </aside>
+      </div>
+    </section>

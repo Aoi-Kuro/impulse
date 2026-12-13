@@ -4,7 +4,7 @@ The answer engine behind the site's answer field: it reads a typed answer
 (`9.81 m/s^2`) into a number and a unit, converts units, and makes the TeX
 for the live preview. Built into `vendor/pt-answer/pt-answer.min.js`, which
 defines the global `PTAnswer`. The course's own rules on top of it (accepted
-units, `rad`, points, the preview box) are in `js/answer-check.js`.
+units, `rad`, points, the preview box) are in `js/problems/answer-check.js`.
 
 This folder is not deployed (`minify.py` skips `vendor-src/`).
 
@@ -55,7 +55,7 @@ the answer path of its `packages/core` and `packages/ui/src/lib/answer`:
   `tryParseStudentUnit`): after `^` only `2`, `-2` or `(-2)`, as in
   qtype_formulas' `parse_unit` (`answer_unit.php`); `s^(2)`, `s^(+2)`,
   `s^+2` and `m^1.5` are invalid. Units written in problems keep the looser
-  grammar. `js/answer-check.js` then relaxes this for `s^(2)` and `m/s/s`.
+  grammar. `js/problems/answer-check.js` then relaxes this for `s^(2)` and `m/s/s`.
 - **No lookbehind** in `validate.ts`'s e-notation regex: Safari before 16.4
   can't parse it, which would stop the whole file loading.
 - `schema/scenario.ts` and `instantiate/index.ts` only declare the types the
@@ -74,7 +74,7 @@ with the esbuild that `minify.py` downloads. Commit the built file.
 ## Testing
 
 **Site tests** (Node 22+, no install): the built bundle with
-`js/answer-check.js`, over grading rules, every problem of the course, and
+`js/problems/answer-check.js`, over grading rules, every problem of the course, and
 optionally other course folders and the old two-field engine:
 
 ```bash

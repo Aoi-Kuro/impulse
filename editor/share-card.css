@@ -4,8 +4,17 @@
    in. css/figure.css maps the figure's colours from the same variables. */
 
 .sc-card {
-  --bg:#1b1712; --surface:#25201a; --border:#3a3127; --text:#ece3d3; --muted:#9a8c78;
-  --accent:#e3a76f; --accent2:#8fb8de; --accent-rgb:227,167,111; --accent2-rgb:143,184,222;
+  /* theme colours: paper dark, written by tools/themes/build_themes.py */
+  --bg: #1b1712;
+  --surface: #25201a;
+  --text: #ece3d3;
+  --muted: #9a8c78;
+  --accent: #e3a76f;
+  --accent-rgb: 227, 167, 111;
+  --accent2: #8fb8de;
+  --accent2-rgb: 143, 184, 222;
+  /* end of theme colours */
+  --border:#3a3127;
   --sans:'Literata', Georgia, serif;   /* .sol-text (css/figure.css) falls back to it */
   position: relative;
   width: 1920px; height: 1080px;

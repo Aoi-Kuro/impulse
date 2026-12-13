@@ -1,0 +1,41 @@
+    <!-- Entire set setup (js/entire-set/entire-setup.js fills the choices). -->
+    <section class="entire-setup" id="entireSetup" aria-labelledby="entireSetupTitle">
+      <div class="rd-title-row">
+        <button type="button" class="rd-back" onclick="closeHomeSetup()" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+        <h1 class="rd-title" id="entireSetupTitle">Entire set</h1>
+      </div>
+      <p class="rd-lead">Every problem in the set, solutions one tap away. Your progress is saved as you go.</p>
+
+      <div class="exam-layout entire-layout">
+        <div class="exam-main">
+          <section class="exam-sec" aria-labelledby="entireSetH">
+            <h2 class="exam-h2" id="entireSetH">Set</h2>
+            <div class="entire-sets" id="entireSets" role="radiogroup" aria-labelledby="entireSetH"></div>
+          </section>
+
+          <section class="exam-sec" aria-labelledby="entireOrderH">
+            <h2 class="exam-h2" id="entireOrderH">Order</h2>
+            <div class="entire-orders" id="entireOrders" role="radiogroup" aria-labelledby="entireOrderH"></div>
+            <div class="entire-lock">
+              <span class="entire-lock-text">
+                <span class="entire-lock-title" id="entireLockTitle">Always use this order</span>
+                <span class="entire-lock-desc">Skips this choice next time. You can change it in Settings.</span>
+              </span>
+              <button type="button" role="switch" class="rd-switch" id="entireLockSwitch" aria-checked="false" aria-labelledby="entireLockTitle" onclick="toggleEntireLock()"><span></span></button>
+            </div>
+          </section>
+        </div>
+
+        <aside class="entire-summary" aria-label="Your set">
+          <span class="entire-summary-label">Your set</span>
+          <span class="entire-summary-title" id="entireChosen">Set #1</span>
+          <dl class="entire-summary-rows">
+            <div><dt>Problems</dt><dd id="entireSumTotal"></dd></div>
+            <div><dt>Solved</dt><dd id="entireSumSolved"></dd></div>
+            <div><dt>Order</dt><dd id="entireSumOrder"></dd></div>
+          </dl>
+          <button type="button" class="rd-btn rd-btn-lg entire-start" id="entireStartBtn" onclick="startEntireFromSetup()">Start</button>
+          <button type="button" class="entire-pdf" onclick="window.openPdfExport && openPdfExport()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>Export PDF</button>
+        </aside>
+      </div>
+    </section>

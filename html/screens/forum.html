@@ -1,0 +1,121 @@
+<!-- ── Forum Screen ── -->
+<div id="forumScreen">
+  <!-- The canvas's Forum board: a chat. ‹ back, the problem (when opened
+       from one), the messages with the newest at the bottom, and the
+       message box docked under them: who you are, the thread (what you see
+       and where you post), search, the bell, then ∑ | message | send.
+       #forumMessageList stays newest-first in the DOM (js/forum/forum-feed.js) and is
+       shown reversed (css/forum.css); day lines are added by
+       forumSyncDayLines. -->
+  <div class="forum-wrap">
+    <div class="fm-back-row">
+      <button type="button" class="fm-back" onclick="closeForumScreen()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg><span id="forumBackLabel">Home</span></button>
+    </div>
+    <div class="db-offline-box"></div>
+    <!-- Opened from a problem (openForumForProblem, js/forum/forum-problem-buttons.js): the
+         problem itself, folded away by its own row. -->
+    <div class="forum-problem-context" id="forumProblemContext" style="display:none;">
+      <button type="button" class="forum-problem-context-toggle" id="forumProblemContextToggle" onclick="toggleForumProblemContext()">Show problem</button>
+      <div class="forum-problem-context-body" id="forumProblemContextBody" style="display:none;"></div>
+    </div>
+
+    <div class="forum-scroll" id="forumScroll">
+      <div class="forum-scroll-inner">
+        <button class="forum-load-more-btn" id="forumLoadMoreBtn" onclick="loadForumOlder()" style="display:none;">Load older messages</button>
+        <!-- Pinned welcome message (id in COURSES.<course>.pinnedMessageId,
+         js/core/course-config.js) —
+         painted here by renderForumPinnedBanner() every time the forum
+         opens, from any entry point and any filter, until dismissed (own ✕)
+         or 24h after first shown, at which point it's just an ordinary
+         message again. Sits between the filters and the ordinary message
+         list — after the name/message panel and filters, right before the
+         rest of the thread. -->
+        <div class="forum-pinned-wrap" id="forumPinnedWrap" style="display:none;">
+          <!-- Rendered by renderForumPinnedBanner() -->
+        </div>
+        <div class="forum-list-wrap">
+          <div class="forum-list" id="forumMessageList">
+            <!-- Rendered by loadForumInitial() -->
+          </div>
+        </div>
+      </div>
+      <div class="forum-new-msgs-pill" id="forumNewMsgsPill" style="display:none;" onclick="scrollForumToTop()"></div>
+    </div>
+
+    <div class="forum-composer" id="forumComposer">
+      <!-- Hidden until the search button is tapped. Searches every message
+           in every thread, whatever the thread picked (runForumSearch). -->
+      <div class="forum-search-bar" id="forumSearchBar" style="display:none;">
+        <input type="search" id="forumSearchInput" class="forum-search-input" placeholder="Search all messages…" aria-label="Search all messages" oninput="onForumSearchInput()">
+        <button type="button" class="forum-search-clear-btn" id="forumSearchClearBtn" onclick="exitForumSearch()" title="Close search" aria-label="Close search">✕</button>
+      </div>
+      <div class="forum-ban-banner" id="forumBanBanner" style="display:none;">
+        <span class="banner-icon">🚫</span>
+        <span class="banner-text">You're temporarily banned from posting (repeated flagged messages). Time left: <strong id="forumBanRemaining">—</strong></span>
+      </div>
+      <div class="forum-reply-banner" id="forumReplyBanner" style="display:none;">
+        <span id="forumReplyBannerText"></span>
+        <button type="button" onclick="cancelForumReply()" aria-label="Cancel reply">✕</button>
+      </div>
+      <div class="fm-meta-row">
+        <div class="forum-identity-area" id="forumIdentityArea">
+        <div class="forum-identity-unclaimed" id="forumIdentityUnclaimed">
+          <!-- No account yet: one button into Getting started (the same window
+               Send opens without an account). The old free-name field stays
+               hidden, for the code that still reads it. -->
+          <button type="button" class="forum-identity-btn forum-gs-btn" onclick="openForumGettingStarted()">Getting started</button>
+          <input type="text" id="forumNameInput" class="forum-name-input" placeholder="Your name" maxlength="40" hidden oninput="saveForumName(this.value.trim())">
+        </div>
+        <div class="forum-identity-claimed" id="forumIdentityClaimed" style="display:none;">
+          <span class="forum-identity-label">
+            <span class="forum-identity-avatar" id="forumIdentityAvatar"></span>
+            <strong id="forumIdentityNicknameText">—</strong>
+          </span>
+        </div>
+      </div>
+        <span class="fm-sep" aria-hidden="true">|</span>
+        <!-- The thread: what the list shows and where a message goes. -->
+        <div class="forum-composer-scope-row" id="forumComposerScopeRow">
+          <span class="fm-thread-label">Thread</span>
+          <select id="forumScopeQuizSelect" class="forum-scope-select" aria-label="Set" onchange="onForumScopeQuizChange()">
+            <option value="global">Global</option>
+          </select>
+          <select id="forumScopeProblemSelect" class="forum-scope-select" aria-label="Problem" style="display:none;" onchange="onForumScopeProblemChange()"></select>
+        </div>
+        <!-- Opened from a problem: its thread, fixed. -->
+        <span class="fm-thread-lock" id="forumThreadLock" hidden><span class="fm-thread-label">Thread</span><span class="fm-lock-chip" id="forumThreadLockChip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span id="forumThreadLockText"></span></span></span>
+        <span class="fm-meta-tools">
+          <button type="button" class="forum-search-toggle-btn" id="forumSearchToggleBtn" onclick="toggleForumSearch()" title="Search all messages" aria-label="Search all messages"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></button>
+          <button type="button" class="forum-push-toggle-btn" id="forumPushToggleBtn" title="Get notified when someone tags you, even with the site closed" aria-label="Get notified when someone tags you, even with the site closed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg></button>
+        </span>
+      </div>
+      <div class="forum-composer-body-row">
+        <button type="button" id="forumEqBtn" class="forum-eq-btn" onclick="openForumEquationModal()" title="Insert equation" aria-label="Insert equation">∑</button>
+        <div class="forum-body-input-wrap" id="forumBodyInputWrap">
+          <textarea id="forumBodyInput" class="forum-body-input" placeholder="Write a message, use LaTeX, tag your peers, or call @gemini" maxlength="1000" rows="1" aria-label="Message"></textarea>
+          <div class="forum-body-mirror" id="forumBodyMirror" aria-hidden="true"></div>
+          <div class="forum-mention-suggest" id="forumMentionSuggest" style="display:none;"></div>
+        </div>
+        <div class="forum-composer-actions" id="forumComposerActions">
+          <button id="forumSendBtn" class="forum-send-btn" onclick="submitForumMessage()" title="Send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg></button>
+          <button type="button" id="forumRetryLatexBtn" class="forum-send-btn forum-latex-retry-btn" style="display:none;" onclick="submitForumMessage()" title="Try converting again">↻</button>
+          <button type="button" id="forumForceSendBtn" class="forum-send-btn forum-latex-force-btn" style="display:none;" onclick="submitForumMessage({ forceLatex: true })" title="Post without converting">Post as is</button>
+        </div>
+      </div>
+      <div class="forum-composer-status" id="forumComposerStatus"></div>
+    </div>
+
+    <!-- The old Show row: the thread picker above does its job now. Kept,
+         hidden, for js/forum/forum-feed.js, which still keeps it in step. -->
+    <div class="forum-filters sf-group" id="forumFilters" hidden>
+      <span class="sf-label">Show</span>
+      <button class="sf-chip active" data-filter="all" onclick="setForumFilter('all')">All</button>
+      <button class="sf-chip" data-filter="global" onclick="setForumFilter('global')">🌐 Global</button>
+      <button class="sf-chip" data-filter="q1" style="--chip-color:var(--q1)" onclick="setForumFilter('q1')">Set 1</button>
+      <button class="sf-chip" data-filter="q2" style="--chip-color:var(--q2)" onclick="setForumFilter('q2')">Set 2</button>
+      <button class="sf-chip" data-filter="q3" style="--chip-color:var(--q3)" onclick="setForumFilter('q3')">Set 3</button>
+      <button class="sf-chip" data-filter="q4" style="--chip-color:var(--q4)" onclick="setForumFilter('q4')">Set 4</button>
+      <select id="forumFilterProblemSelect" class="forum-filter-subselect" style="display:none;" onchange="onForumFilterProblemChange()"></select>
+    </div>
+  </div>
+</div>

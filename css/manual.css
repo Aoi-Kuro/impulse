@@ -1,7 +1,7 @@
 /* ─── User manual screen ────────────────────────────────────────────────────── */
 /* Structurally mirrors #forumScreen/#statsScreen (same open/close animation,
    same header layout) — see openManualScreen/closeManualScreen in
-   js/manual.js. Body is a two-column docs layout: a collapsible section/
+   js/screens/manual.js. Body is a two-column docs layout: a collapsible section/
    subsection tree on the left, selected content on the right. */
 
 #manualScreen {
@@ -27,22 +27,6 @@
   max-width: clamp(760px, 78vw, 1240px);
   margin: 0 auto;
   padding: 2rem 1.4rem calc(3rem + env(safe-area-inset-bottom, 0px));
-}
-
-/* ── Header (matches .stats-header) ── */
-.manual-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1.6rem;
-}
-.manual-header-left { display: flex; align-items: center; gap: 0.9rem; }
-.manual-title {
-  font-family: var(--mono);
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--text);
-  letter-spacing: 0.02em;
 }
 
 /* ── Body: sidebar + content ── */
@@ -87,16 +71,6 @@
   transition: background 0.15s;
 }
 .manual-section-header:hover { background: rgba(var(--accent-rgb), 0.08); }
-
-.manual-section-chevron {
-  flex-shrink: 0;
-  font-size: 0.7rem;
-  color: var(--muted);
-  transition: transform 0.18s ease;
-}
-.manual-section.expanded .manual-section-chevron { transform: rotate(90deg); }
-
-.manual-section-icon { flex-shrink: 0; font-size: 0.95rem; line-height: 1; }
 .manual-section-title { flex: 1 1 auto; min-width: 0; }
 
 .manual-subsection-list {
@@ -235,7 +209,7 @@
 /* ── Live avatar demo (Posting & identity page) ──
    Real DiceBear identicons, fetched live as the reader types, via the exact
    same seed→SVG endpoint the forum itself uses at claim/rename time
-   (fetchForumIdenticonSvg in forum.js) — what's shown here is exactly what
+   (fetchForumIdenticonSvg in forum-avatars.js) — what's shown here is exactly what
    claiming that nickname would actually produce. */
 .manual-avatar-demo {
   margin: 1.1rem 0 1.5rem;
@@ -273,11 +247,6 @@
   font-size: 0.78rem;
   color: var(--muted);
 }
-.manual-avatar-demo-controls {
-  padding: 0.65rem 0.9rem;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-}
 .manual-avatar-demo-input {
   width: 100%;
   box-sizing: border-box;
@@ -292,14 +261,6 @@
   transition: border-color 0.15s;
 }
 .manual-avatar-demo-input:focus { border-color: var(--accent); }
-.manual-avatar-demo-caption {
-  padding: 0.6rem 0.9rem 0.85rem;
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  line-height: 1.5;
-  color: var(--muted);
-  border-top: 1px dashed var(--border);
-}
 
 /* ── Live LaTeX playground (Writing LaTeX in messages page) ──
    A free-typing textarea, prefilled with a sample expression, whose
@@ -384,41 +345,6 @@
   background: var(--gh-canvas);
   font-family: var(--gh-font);
 }
-.manual-github-demo-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--gh-border-muted);
-}
-.manual-github-demo-repo {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--gh-fg);
-}
-.manual-github-demo-repo-icon { color: var(--gh-fg-muted); flex: none; }
-.manual-github-demo-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--gh-font);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--gh-fg);
-  background: var(--gh-border-muted);
-  border: 1px solid var(--gh-border);
-  border-radius: 6px;
-  padding: 5px 12px;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color 0.15s, border-color 0.15s;
-}
-.manual-github-demo-link:hover { background: var(--gh-border); border-color: var(--gh-fg-muted); }
 .manual-github-demo-stats {
   display: flex;
   flex-wrap: wrap;
@@ -435,7 +361,6 @@
 }
 .manual-github-demo-stat-icon { color: var(--gh-fg-muted); flex: none; }
 .manual-github-demo-stat-issues .manual-github-demo-stat-icon { color: var(--gh-success); }
-.manual-github-demo-loading,
 .manual-github-demo-error { color: var(--gh-fg-muted); font-size: 12px; }
 .manual-github-demo-commit {
   display: flex;
@@ -514,44 +439,6 @@ body.light .manual-github-demo {
 }
 .manual-quote-attribution::before { content: '\2014\00A0'; }
 
-/* ── Static forum mockups (Gemini bot intro + Moderation & flags demo) ──
-   These are NOT wired to forum.js at all — no fetch, no listeners, no
-   posting. They intentionally reuse the real .forum-message/.forum-flag-btn/
-   etc. classes from forum.css (already loaded on this page) purely for
-   visual fidelity, then sit inside a bordered .manual-mock-forum wrapper
-   with a dashed caption underneath (like .manual-mock-caption) explaining what's
-   being shown, since a screenshot would go stale the moment the real forum's
-   styling changes and a live embed would risk actually hitting the network.
-   Buttons inside carry no onclick and tabindex="-1" so they read as inert
-   illustrations rather than dead controls. */
-.manual-mock-forum {
-  margin: 1.1rem 0 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: calc(12px * var(--radius-mult));
-  overflow: hidden;
-  background: var(--bg);
-}
-.manual-mock-forum .forum-message {
-  padding: 0.55rem 0.9rem;
-}
-.manual-mock-forum .forum-message:first-child { padding-top: 0.75rem; }
-.manual-mock-forum .forum-message:last-child { padding-bottom: 0.75rem; }
-.manual-mock-forum .forum-flag-btn,
-.manual-mock-forum .forum-reply-btn,
-.manual-mock-forum .forum-message-author {
-  cursor: default;
-}
-.manual-mock-forum-caption {
-  padding: 0.6rem 0.9rem 0.85rem;
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  line-height: 1.5;
-  color: var(--muted);
-  border-top: 1px dashed var(--border);
-  background: var(--surface);
-}
-.manual-mock-forum-caption strong { color: var(--text); }
-
 /* ── Splash badge demo (About the project page) ──
    Reuses the real .mc-splash class from style.css as-is for everything
    that makes it *look* like the landing screen's badge — font, stroke,
@@ -605,108 +492,6 @@ body.light .manual-github-demo {
   border-top: 1px dashed var(--border);
 }
 
-/* ── Theme gallery (Appearance page) ──
-   Preview windows — one per built-in theme — each split into a night half
-   and a day half. Colors are set as local CSS custom properties on
-   .manual-theme-window-half, so the little "card" mockup inside just reads
-   var(--surface)/var(--border)/var(--accent)/etc. and those resolve to
-   whichever half they're sitting in. Those preview colors are static and
-   NOT wired to themes.js — but the window itself is clickable (see
-   manualThemeGallerySelect in manual.js) and applies that color theme to
-   the real site, independent of day/night mode. The .active outline below
-   tracks whichever theme is actually applied site-wide. */
-.manual-theme-gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 0.9rem;
-  margin: 1.1rem 0 1.5rem;
-}
-.manual-theme-window {
-  border: 1px solid var(--border);
-  border-radius: calc(10px * var(--radius-mult));
-  overflow: hidden;
-  background: var(--surface);
-  cursor: pointer;
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  transition: outline-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
-}
-.manual-theme-window:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
-}
-.manual-theme-window:focus-visible {
-  outline-color: var(--accent);
-}
-.manual-theme-window.active {
-  outline: 2px solid var(--accent);
-  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.18);
-}
-.manual-theme-window.active .manual-theme-window-name {
-  color: var(--accent);
-}
-.manual-theme-window-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.4rem 0.6rem;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-}
-.manual-theme-window-bar span:not(.manual-theme-window-name) {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--muted);
-  opacity: 0.5;
-}
-.manual-theme-window-name {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  color: var(--muted);
-}
-.manual-theme-window-split { display: flex; }
-.manual-theme-window-half {
-  flex: 1;
-  min-width: 0;
-  background: var(--bg);
-  padding: 0.7rem 0.55rem;
-  transition: background 0.35s ease;
-}
-.manual-theme-window-half[data-mode="day"] { border-left: 1px solid var(--border); }
-.manual-theme-window-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(6px * var(--radius-mult));
-  padding: 0.4rem 0.5rem;
-}
-.manual-theme-window-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-right: 4px;
-}
-.manual-theme-window-line {
-  display: block;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--text);
-  opacity: 0.75;
-  margin-top: 6px;
-  width: 80%;
-}
-.manual-theme-window-line.short { width: 45%; opacity: 0.4; }
-.manual-theme-window-caption {
-  padding: 0.5rem 0.7rem 0.65rem;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  line-height: 1.5;
-  color: var(--muted);
-  border-top: 1px dashed var(--border);
-}
-
 /* ── Keys, tips and numbered dots (any page) ── */
 .manual-content-body kbd {
   font-family: var(--mono);
@@ -718,141 +503,6 @@ body.light .manual-github-demo {
   border-bottom-width: 2px;
   border-radius: calc(4px * var(--radius-mult));
   background: var(--bg);
-}
-.manual-tip {
-  margin: 1rem 0;
-  padding: 0.6rem 0.85rem;
-  font-size: 0.88rem;
-  border-left: 3px solid var(--accent);
-  border-radius: calc(6px * var(--radius-mult));
-  background: rgba(var(--accent-rgb), 0.08);
-}
-/* A numbered dot tying a spot in a .manual-mock to a row of the table
-   under it. */
-.manual-n {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 1.15rem;
-  height: 1.15rem;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent, var(--chrome-dark));
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  font-weight: 700;
-  font-style: normal;
-  line-height: 1;
-  letter-spacing: 0;
-  vertical-align: 0.1em;
-}
-
-/* ── UI mocks ──
-   Inert copies of real screens, built from the site's own classes (the
-   problem card, the filter window, the Solution screen, the Stats rows …),
-   so they follow the theme and keep up with the real styling. Same idea
-   as .manual-mock-forum below; nothing in them is wired to anything. */
-.manual-mock {
-  margin: 1.1rem 0 1.5rem;
-  border: 1px solid var(--border);
-  border-radius: calc(12px * var(--radius-mult));
-  overflow: hidden;
-  background: var(--bg);
-  font-family: var(--sans);
-  line-height: 1.4;
-  pointer-events: none;
-  user-select: none;
-}
-.manual-mock-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-  padding: 1rem;
-}
-.manual-mock-caption {
-  padding: 0.6rem 0.9rem 0.85rem;
-  border-top: 1px dashed var(--border);
-  background: var(--surface);
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  line-height: 1.5;
-  color: var(--muted);
-}
-/* A dot beside the piece of UI it labels. */
-.manual-mock-step {
-  display: grid;
-  grid-template-columns: 1.15rem minmax(0, 1fr);
-  align-items: start;
-  gap: 0.6rem;
-}
-.manual-mock-step > .manual-n { margin-top: 0.15rem; }
-/* A row of small controls shown side by side. */
-.manual-mock-inline {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1.1rem;
-}
-.manual-mock-inline .forum-problem-btn { margin-right: 0; }
-.manual-mock-note {
-  font-family: var(--mono);
-  font-size: 0.66rem;
-  color: var(--muted);
-}
-
-/* Main screen: the top bar, then the landing box's own controls. */
-.manual-mock-topbar {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.45rem 0.8rem;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  font-size: 0.85rem;
-}
-.manual-mock-topbar > span { display: inline-flex; align-items: center; gap: 0.45rem; }
-.manual-mock-topbar > span:last-child { margin-left: auto; letter-spacing: 0.2em; }
-.manual-mock-logo { width: 1.35rem; height: 1.35rem; display: block; }
-.manual-mock-wordmark { font-family: 'Kanit', var(--sans); font-weight: 900; font-style: italic; letter-spacing: 0.03em; color: var(--text); }
-.manual-mock-landing { max-width: 30rem; width: 100%; margin: 0 auto; box-sizing: border-box; }
-.manual-mock .quiz-select-grid,
-.manual-mock .mode-switch-section { margin-bottom: 0; }
-.manual-mock .forum-launch-btn { margin-top: 0.6rem; }
-
-/* The filter window: in the page, not centred in the quiz column. */
-.manual-mock .topic-selector-wrap { max-width: none; margin: 0; }
-
-/* A card's buttons wrap instead of being clipped by the card when the
-   manual's column is narrow. */
-.manual-mock .card-check-row { flex-wrap: wrap; }
-
-/* Solve Them All: #stickyScore's look, without its fixed position. */
-.manual-mock-sticky {
-  align-self: center;
-  background: var(--surface);
-  border: 1px solid var(--accent);
-  border-radius: calc(6px * var(--radius-mult));
-  padding: 0.65rem 1.1rem 0.6rem;
-  font-family: var(--mono);
-  min-width: 110px;
-  text-align: center;
-}
-.manual-mock-sticky .sticky-score-val small { color: var(--muted); font-size: 1rem; }
-
-/* Solution screen: a smaller figure than the real one. */
-.manual-mock .solution-figstage { display: flex; justify-content: center; padding: 0.4rem 0; }
-.manual-mock-fig { width: 220px; max-width: 100%; height: auto; display: block; }
-.manual-mock .solution-pager { margin-top: 0; }
-
-/* Stats: a card from the Stats screen, without its top margin. The manual's
-   column is much narrower than the Stats screen, so the topic name gets a
-   narrower column there, or it leaves the bars no room at all. */
-.manual-mock .tp-section,
-.manual-mock .problems-overview-section { margin-top: 0; }
-.manual-mock .tp-row { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr) 2.8rem; }
-@media (hover: hover) and (pointer: fine) {
-  .manual-mock .tp-row { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr) 4.2rem 2.8rem; }
 }
 
 /* ── Live answer field (Entering answers page) ──
@@ -889,7 +539,7 @@ body.light .manual-github-demo {
 
 /* ── Live figures (Figures & animations page) ──
    Real redrawn figures with the real play button and speed chip
-   (js/figure-anim.js), put in by manualFigureDemoInitAll (js/manual.js);
+   (js/maths/figure-anim.js), put in by manualFigureDemoInitAll (js/screens/manual.js);
    the drawings are styled with the problem figures in css/style.css. */
 .manual-fig-demo {
   margin: 1.1rem 0 1.5rem;
@@ -963,7 +613,6 @@ body.light .manual-github-demo {
   .manual-body { flex-direction: column; }
   .manual-sidebar { position: static; width: 100%; flex: 1 1 auto; }
   .manual-content { padding: 1.4rem 1.3rem; width: 100%; }
-  .manual-theme-gallery { grid-template-columns: 1fr 1fr; }
   /* Wide tables scroll sideways instead of widening the page. */
   .manual-content-body table { display: block; overflow-x: auto; }
 }
@@ -986,7 +635,6 @@ body.light .manual-github-demo {
 @media (hover: hover) and (pointer: fine) {
   #manualScreen .manual-wrap { padding-bottom: clamp(20px, calc(100dvh - 730px), 64px); }
 }
-#manualScreen .manual-header { display: none; }
 #manualScreen .man-title-row { position: relative; gap: 14px; margin-bottom: 20px; align-items: center; }
 #manualScreen .man-title-row .rd-back { width: 34px; height: 34px; }
 #manualScreen .man-title-row .rd-back svg { width: 18px; height: 18px; }
@@ -1035,6 +683,7 @@ body.light .manual-github-demo {
   flex-direction: column;
   gap: 14px;
   scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text) 18%, transparent) transparent;
 }
 .man-search input { height: 40px; font-size: 14px; border-radius: 10px; padding-left: 36px; }
 .man-search svg { left: 12px; width: 15px; height: 15px; }
@@ -1051,7 +700,7 @@ body.light .manual-github-demo {
   flex-direction: column;
   gap: 2px;
 }
-#manualScreen .manual-section { margin: 0; border: none; }
+#manualScreen .manual-section { margin: 0; }
 #manualScreen .manual-section-header {
   width: 100%;
   height: 40px;
@@ -1347,7 +996,6 @@ body.light .manual-github-demo {
 }
 #manualScreen .manual-section,
 #manualScreen .manual-section.expanded { background: none; border: none; border-radius: 0; padding: 0; box-shadow: none; }
-.man-side { scrollbar-color: color-mix(in srgb, var(--text) 18%, transparent) transparent; }
 #manualScreen .manual-content-body,
 #manualScreen .manual-content-body p,
 #manualScreen .manual-content-body li,

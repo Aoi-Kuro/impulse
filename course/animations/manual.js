@@ -1,6 +1,6 @@
 // Figure animations for the manual's demo drawings (course/figures/manual.js,
 // keyed by name), shown live by .manual-fig-demo on the "Figures &
-// animations" page. Played by js/figure-anim.js (see its header for the spec
+// animations" page. Played by js/maths/figure-anim.js (see its header for the spec
 // shape); the moving parts are tagged in tools/figures/manual.py.
 (function () {
   const A = {};

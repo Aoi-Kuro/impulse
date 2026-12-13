@@ -10,7 +10,7 @@
 // It is handed out only while this function's own check finds the database
 // off: databaseState(), the same test /db-status answers with. While the
 // database is up the answer is a plain 404, whoever asks and whatever they
-// send, so the copy can't be read then. The page (js/solutions.js) asks only
+// send, so the copy can't be read then. The page (js/screens/solutions.js) asks only
 // when its indicator already says the database is offline, and only once a
 // solution is wanted.
 //

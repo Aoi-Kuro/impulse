@@ -1,0 +1,711 @@
+/* ═══════════════════════════════════════════════════════════════════
+   base.css  ·  The look every screen shares
+   ───────────────────────────────────────────────────────────────────
+   Colours, fonts, switches, buttons, the top bar, page titles and the
+   motion between screens. Each screen has its own file: home, setup,
+   exam (the problem cards too), entire-set, solutions, stats, forum,
+   manual, settings, changelog, license, and windows for the pop-ups.
+   The editor does not load this file; what it shares with the site is
+   in style.css.
+
+   Colours: one dark and one light palette, Impulse's own. They are set
+   with !important to win over the older palette in style.css; the other
+   themes (css/themes.css) are set over these the same way.
+   ─────────────────────────────────────────────────────────────────── */
+
+/* ── Tokens ── */
+:root {
+  --rd-max: 1120px;
+  /* Page gutter: 160px at 1440, 48px on tablets, 20px on phones. As a
+     percentage of the viewport (fixed boxes) it leaves out the scrollbar,
+     like the page content does. */
+  --rd-gutter: max(48px, calc((100% - var(--rd-max)) / 2));
+  --rd-btn: #0071e3;
+  --rd-btn-hover: #0077ed;
+  --rd-on-btn: #ffffff;   /* text and marks on --rd-btn / --rd-sel fills (themes change it) */
+  --rd-radius: 22px;
+  --font-display: 'Inter Tight', 'Inter', system-ui, sans-serif;
+  --font-brand: 'Kanit', 'Inter', sans-serif;
+  --font-clock: 'Abril Fatface', 'Inter Tight', serif;
+  --font-math: 'STIX Two Text', 'Times New Roman', serif;
+  --top-bar-h: 56px;
+}
+@media (max-width: 599px) {
+  :root { --rd-gutter: 20px; }
+}
+
+body {
+  --bg: #0b0b0c !important;
+  --surface: #161618 !important;
+  --surface-2: #1c1c1e !important;
+  --border: #29292c !important;
+  --rd-line: rgba(255, 255, 255, 0.09);
+  --rd-dash: rgba(255, 255, 255, 0.18);
+  --text: #f5f5f7 !important;
+  --muted: #8e8e93 !important;
+  --accent: #2997ff !important;
+  --accent-rgb: 41, 151, 255 !important;
+  --accent-dim: #0f2c4d !important;
+  --accent2: #ff8a98 !important;
+  --accent2-rgb: 255, 138, 152 !important;
+  --correct: #30d158 !important;
+  --correct-rgb: 48, 209, 88 !important;
+  --partial: #ff9f0a !important;
+  --partial-rgb: 255, 159, 10 !important;
+  --wrong: #ff453a !important;
+  --wrong-rgb: 255, 69, 58 !important;
+  --svg-blue: #79afff !important;
+  --svg-red: #ff8a98 !important;
+  --chrome-light: #ffffff !important;
+  --chrome-dark: #0b0b0c !important;
+  --shadow: #000000 !important;
+  --radius-mult: 1 !important;
+  --splash-color: #8e8e93 !important;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif !important;
+  --mono: 'Roboto Mono', 'IBM Plex Mono', monospace !important;
+  --rd-seg: rgba(255, 255, 255, 0.07);
+  --rd-seg-on: #3a3a3d;
+  --rd-sel: #2997ff;
+  --rd-switch-off: #3a3a3d;
+  --rd-knob-off: #6e6e73;
+  --rd-ring-bg: rgba(255, 255, 255, 0.08);
+  --rd-cube-left: #e8ebf0;
+  --rd-chip: #232326;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv11', 'ss01';
+}
+body.light {
+  --bg: #e9e9ee !important;   /* cards (white) must read against it */
+  --surface: #ffffff !important;
+  --surface-2: #ffffff !important;
+  --border: #dcdce1 !important;
+  --rd-line: rgba(0, 0, 0, 0.08);
+  --rd-dash: rgba(0, 0, 0, 0.2);
+  --text: #1d1d1f !important;
+  --muted: #6e6e73 !important;
+  --accent: #0066cc !important;
+  --accent-rgb: 0, 102, 204 !important;
+  --accent-dim: #dcebfc !important;
+  --accent2: #c73a4a !important;
+  --accent2-rgb: 199, 58, 74 !important;
+  --correct: #248a3d !important;
+  --correct-rgb: 36, 138, 61 !important;
+  --partial: #c93400 !important;
+  --partial-rgb: 201, 52, 0 !important;
+  --wrong: #d70015 !important;
+  --wrong-rgb: 215, 0, 21 !important;
+  --svg-blue: #2c6dd5 !important;
+  --svg-red: #c73a4a !important;
+  --chrome-dark: #1d1d1f !important;
+  --splash-color: #6e6e73 !important;
+  --rd-seg: rgba(0, 0, 0, 0.06);
+  --rd-seg-on: #ffffff;
+  --rd-sel: #0071e3;
+  --rd-switch-off: #d8d8de;
+  --rd-knob-off: #aeaeb2;
+  --rd-ring-bg: rgba(0, 0, 0, 0.07);
+  --rd-cube-left: #d5d9e0;
+  --rd-chip: #f0f0f3;
+}
+/* The UI font setting (html/page/before-paint.html) swaps --sans and --mono with
+   !important on html[data-ui-font] body; that rule has more weight than
+   the palette above, so the chosen font still applies. */
+::selection { background: rgba(var(--accent-rgb), 0.3); }
+
+/* ── Buttons ── */
+.rd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-btn);
+  color: var(--rd-on-btn);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: normal;
+  text-transform: none;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s, transform 0.15s;
+}
+.rd-btn:hover { background: var(--rd-btn-hover); }
+.rd-btn:active { transform: scale(0.98); }
+.rd-btn:focus-visible,
+.rd-nav-link:focus-visible,
+.rd-login-btn:focus-visible,
+.rd-account-btn:focus-visible,
+.home-card:focus-visible,
+.rd-back:focus-visible,
+.rd-seg-btn:focus-visible,
+.home-footer-link:focus-visible,
+.quiz-select-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd-btn-lg { height: 50px; padding: 0 32px; font-size: 17px; }
+
+/* ── Switches: square, blue when on ── */
+.settings-switch { width: 46px; height: 26px; }
+.settings-switch-track,
+.mode-toggle-track,
+.toggle-track {
+  background: var(--rd-switch-off);
+  border-radius: 7px;
+  box-shadow: none;
+}
+.settings-switch-track::before,
+.mode-toggle-knob,
+.toggle-knob {
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--rd-knob-off);
+  box-shadow: none;
+  transition: transform 0.22s cubic-bezier(.4, 0, .2, 1), background-color 0.22s;
+}
+.settings-switch input:checked + .settings-switch-track,
+.mode-toggle-track.on,
+.toggle-track.on { background: var(--rd-btn); }
+.settings-switch input:checked + .settings-switch-track::before,
+.mode-toggle-track.on .mode-toggle-knob,
+.toggle-track.on .toggle-knob { background: #ffffff; }
+.settings-switch input:checked + .settings-switch-track::before { transform: translateX(20px); }
+.settings-switch input:focus-visible + .settings-switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mode-toggle-track,
+.toggle-track { width: 46px; height: 26px; }
+.mode-toggle-track.on .mode-toggle-knob,
+.toggle-track.on .toggle-knob { transform: translateX(20px); }
+.mode-toggle-track.small { width: 38px; height: 22px; border-radius: 6px; }
+.mode-toggle-track.small .mode-toggle-knob { width: 16px; height: 16px; border-radius: 4px; }
+.mode-toggle-track.small.on .mode-toggle-knob { transform: translateX(16px); }
+
+/* ── Top bar ── */
+.top-bar-backdrop {
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--rd-line);
+  box-shadow: none;
+}
+body.is-scrolled .top-bar-backdrop {
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  box-shadow: none;
+}
+body.is-scrolled::-webkit-scrollbar-track {
+  background: linear-gradient(var(--bg) calc(var(--top-bar-h) + env(safe-area-inset-top, 0px)), transparent 0);
+}
+
+.site-logo-link {
+  left: calc(var(--rd-gutter) + env(safe-area-inset-left, 0px));
+  opacity: 1;
+  color: var(--text);
+}
+.site-logo-link:hover { opacity: 0.85; }
+.site-logo-img { width: 22px; }
+.site-logo-wordmark { margin-left: 10px; font-size: 17px; }
+.site-logo-course {
+  margin-left: 16px;
+  padding-left: 12px;
+  border-left: 1px solid var(--rd-line);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: opacity 0.3s ease;
+}
+.site-logo-link.rd-in-attempt .site-logo-course { opacity: 0; }
+/* The Editorial link for signed-in editors (js/screens/editor-access.js): a word
+   styled like the top bar's links (Forum, Stats…), after the course code's
+   thin line. Placed 10px past the logo by script; the margin makes that the
+   course code's 16px. */
+#editorQuickLink.editor-quick-word {
+  margin-left: 6px;
+  padding-left: 12px;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--text);
+  white-space: nowrap;
+  opacity: 1;
+  transition: opacity 0.15s;
+}
+#editorQuickLink.editor-quick-word::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 16px;
+  margin-top: -8px;
+  background: var(--rd-line);
+}
+#editorQuickLink.editor-quick-word:hover { opacity: 0.85; transform: none; }
+/* The 👤 cabinet button: the avatar in the top bar does its job now. */
+#cabinetLink { display: none !important; }
+
+.theme-toggle-wrap.rd-top-right {
+  right: calc(var(--rd-gutter) + env(safe-area-inset-right, 0px));
+  gap: 32px;
+  font-family: var(--sans);
+  font-size: 14px;
+  letter-spacing: normal;
+  color: var(--text);
+}
+.rd-nav { display: flex; align-items: center; gap: 32px; }
+.rd-nav-link {
+  position: relative;
+  padding: 8px 0;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  text-decoration: none;
+  transition: opacity 0.15s;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+.rd-nav-link:hover { opacity: 0.85; }
+.rd-nav-link[aria-current="page"] { font-weight: 600; }
+/* Download: browser tabs only (html/page/top-bar.html marks the installed app). */
+html.app-installed .rd-nav-download,
+html.lockdown .rd-nav-download,
+html.app-installed .app-offer,
+html.lockdown .app-offer { display: none; }
+/* Each link is as wide as its bold self from the start (a hidden bold copy
+   of its label, data-label in html/page/top-bar.html), so turning bold on the open
+   page no longer nudges the links beside it. */
+.rd-nav-link::before {
+  content: attr(data-label) / "";
+  height: 0; overflow: hidden; visibility: hidden;
+  font-weight: 600; white-space: nowrap;
+  pointer-events: none; user-select: none;
+}
+.rd-nav-link .forum-badge {
+  top: -3px;
+  left: calc(100% + 1px);
+  right: auto;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-family: var(--sans);
+  font-size: 10px;
+}
+.rd-nav-link .forum-at-badge { top: 1px; left: auto; right: calc(100% + 3px); }
+.rd-login-btn {
+  padding: 7px 16px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-btn);
+  color: var(--rd-on-btn);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.rd-login-btn:hover { background: var(--rd-btn-hover); }
+.rd-account-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;   /* a rounded square, like the avatars themselves */
+  border: 1px solid var(--rd-line);
+  background: var(--surface);
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rd-login-btn[hidden],
+.rd-account-btn[hidden] { display: none; }
+.rd-account-avatar,
+.rd-account-avatar > * { width: 100%; height: 100%; }
+.rd-account-avatar svg,
+.rd-account-avatar img {
+  display: block;
+  width: 62%;
+  height: 62%;
+  border-radius: 3px;
+}
+.rd-top-right #themeTrack { display: none !important; }
+.rd-top-right #calcToggleBtn,
+.rd-top-right #lockdownExitBtn { margin: 0; }
+
+/* Phones and narrow windows: the links do not fit beside the name, so they
+   get their own row under the bar. The same width is in css/forum.css,
+   css/garland.css and js/top-bar/garland.js. */
+.rd-nav-phone { display: none; }
+@media (max-width: 599px) {
+  .site-logo-img { width: 20px; }
+  .site-logo-wordmark { margin-left: 9px; font-size: 16px; }
+  .site-logo-course { margin-left: 13px; padding-left: 10px; font-size: 12px; }
+  #editorQuickLink.editor-quick-word { margin-left: 3px; padding-left: 10px; }
+  .theme-toggle-wrap.rd-top-right { gap: 12px; }
+  .rd-login-btn { padding: 9px 16px; }
+  .rd-account-btn { width: 44px; height: 44px; }
+}
+@media (max-width: 799px) {
+  .rd-nav-wide { display: none; }
+  .rd-nav-phone {
+    display: flex;
+    gap: 28px;
+    /* In the page, right under the fixed bar, so it scrolls away. */
+    position: absolute;
+    top: calc(var(--top-bar-h) + env(safe-area-inset-top, 0px));
+    left: 0;
+    right: 0;
+    padding: 0 calc(var(--rd-gutter) + env(safe-area-inset-right, 0px)) 0 calc(var(--rd-gutter) + env(safe-area-inset-left, 0px));
+    border-bottom: 1px solid var(--rd-line);
+    z-index: 5;
+  }
+  .rd-nav-phone .rd-nav-link { padding: 12px 0; font-size: 15px; }
+  /* Five links (App included) still fit a 360px phone. */
+  html:not(.app-installed):not(.lockdown) .rd-nav-phone { gap: max(20px, min(28px, calc((100vw - 272px) / 4))); }
+  .rd-nav-dot {
+    display: none;
+    position: absolute;
+    top: 10px;
+    right: -8px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--wrong);
+  }
+  .rd-nav-link.has-unread .rd-nav-dot { display: block; }
+  html.settings-silent-badges .rd-nav-link.has-unread .rd-nav-dot { display: none; }
+  body { padding-top: calc(var(--top-bar-h) + 45px + env(safe-area-inset-top, 0px)); }
+}
+/* In Safe Exam Browser the site is only the practice exam. */
+html.lockdown .rd-nav,
+html.lockdown .rd-login-btn,
+html.lockdown .rd-account-btn { display: none !important; }
+@media (max-width: 799px) {
+  html.lockdown body { padding-top: calc(var(--top-bar-h) + env(safe-area-inset-top, 0px)); }
+}
+
+/* Back to Home: a round button on the title's line. Wide screens hang it
+   in the left margin so the title stays in line with the logo. */
+.rd-title-row {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.rd-back {
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
+  width: 43.6px;
+  height: 43.6px;
+}
+.rd-back:hover { color: var(--text); background: color-mix(in srgb, var(--surface) 88%, var(--text)); }
+.rd-back svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 23px;
+  height: 23px;
+}
+@media (min-width: 1280px) {
+  .rd-title-row .rd-back {
+    position: absolute;
+    right: calc(100% + 18px);
+  }
+}
+.home-setup { display: flex; flex-direction: column; }
+.rd-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--text);
+  outline: none;
+  font-size: 33.33px;
+  line-height: 1.15;
+}
+.rd-section-title {
+  margin: 32px 0 12px;
+  font-family: var(--sans);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.home-setup .landing-sub { display: none; }
+html.lockdown .home-setup .landing-sub { display: block; margin: 8px 0 0; font-size: 18px; color: var(--muted); }
+html.lockdown .home-setup .rd-back { display: none; }
+
+#landingScreen .quiz-select-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+#landingScreen .quiz-select-btn {
+  height: 64px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+#landingScreen .quiz-select-btn .quiz-select-name { display: none; }
+#landingScreen .quiz-select-btn:hover:not(.disabled) { background: color-mix(in srgb, var(--surface) 92%, var(--text)); border-color: transparent; }
+#landingScreen .quiz-select-btn.selected,
+#landingScreen .quiz-select-btn.selected:hover { border-color: var(--rd-sel); color: var(--rd-sel); background: var(--surface); }
+#landingScreen .quiz-select-btn.disabled { opacity: 0.4; }
+
+#landingScreen .mode-switch-section { margin: 0; }
+#landingScreen .rd-mode-row,
+#landingScreen [hidden] { display: none !important; }
+html:not(.lockdown) .lockdown-only { display: none !important; }
+
+/* ‹ Solution | P23 Set #2 ........ Share */
+#solutionScreen .solution-header {
+  padding: 0;
+  border: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+.sol-title-row { flex: 1; min-width: 0; gap: 12px; }
+
+/* ═══ Page titles: the same on every page (user 2026-11-29) ═══
+   As Entire set's "Set #3": 26px (24px on phones), its box 18px under the
+   top bar, a 34px round back button 14px to its left, tops in line. The
+   setup pages are drawn at 78% (zoom), so their numbers are these / 0.78. */
+@media (min-width: 600px) {
+  #landingScreen:not([data-view="home"]) > .landing-box.rd-page { padding-top: 18px; }
+}
+/* Practice exam: the title at the top of its row, not pushed down by the clock. */
+@media (min-width: 900px) {
+  .rd-attempt-titles { align-self: start; }
+}
+/* Solution */
+#solutionScreen .solution-wrap { padding-top: 18px; }
+#solutionScreen .solution-title { font-size: 26px; line-height: 1.15; }
+#solutionScreen .sol-title-row { gap: 14px; }
+#solutionScreen .sol-title-row .rd-back { width: 34px; height: 34px; }
+#solutionScreen .sol-title-row .rd-back svg { width: 18px; height: 18px; }
+@media (min-width: 1024px) {
+  #solutionScreen .sol-title-row .rd-back { position: absolute; right: calc(100% + 14px); }
+}
+@media (max-width: 599px) {
+  .rd-title { font-size: 24px; }
+  .rd-back { width: 34px; height: 34px; }
+  .rd-back svg { width: 18px; height: 18px; }
+  #solutionScreen .solution-wrap { padding-top: 8px; }
+  #solutionScreen .solution-title { font-size: 24px; }
+}
+
+/* Top-bar tip (js/top-bar/top-bar-tips.js): the course code's type next to it
+   (.site-logo-course), not the old serif, so it reads as part of the bar.
+   A long tip scrolls as a ticker; the edges fade so it slides in and out
+   instead of being cut mid-letter. */
+.top-bar-tip {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+}
+.top-bar-tip-text {
+  padding-left: 14px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+/* Top bar on tablets: the running line has no room between the logo and
+   the links, and for editors the course code makes way for the Editorial
+   link. */
+@media (max-width: 1023px) {
+  .top-bar-tip { display: none !important; }
+}
+@media (min-width: 800px) and (max-width: 939px) {
+  body:has(#editorQuickLink) .site-logo-course { display: none; }
+}
+
+/* Your avatar: the whole identicon square inside the circle, not cut by
+   it. The circle shows from the first paint (top-nav.js); the identicon
+   fades in once loaded. */
+.rd-account-avatar { display: flex; align-items: center; justify-content: center; }
+.rd-account-avatar > * { display: flex; align-items: center; justify-content: center; animation: rd-avatar-in 0.25s ease both; }
+@keyframes rd-avatar-in { from { opacity: 0; } to { opacity: 1; } }
+/* The forum's avatar tile brings its own fill, border and square corners;
+   inside these rounded backdrops it would show as an inner box with a rim,
+   so here the backdrop alone is the tile. */
+.rd-account-avatar .forum-message-avatar,
+#statsScreen .sfp-identity-avatar .forum-message-avatar,
+.rd-profile .forum-profile-modal-avatar .forum-message-avatar {
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* The logo tumble (js/top-bar/logo-tumble.js): its 3D cube sized to the redesign's
+   smaller logo (22px, 20px on phones) instead of the old 26px, so the
+   hand-back to the <img> at the end has no jump in size. */
+.logo-cube { --a: calc(22px / 1.4142136); width: 22px; }
+@media (max-width: 599px) {
+  .logo-cube { --a: calc(20px / 1.4142136); width: 20px; }
+}
+
+/* Full-screen practice exam: the clock and battery in the top bar
+   (js/top-bar/top-bar-quiz-status.js) in the bar's own type: Inter, 13px, medium,
+   even-width digits; the battery a lighter outline like the line icons. */
+.tbqs-time {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.tbqs-sep { font-family: var(--sans); font-size: 13px; color: var(--muted); opacity: 0.35; }
+.tbqs-battery { font-family: var(--sans); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
+.tbqs-batt-icon { width: 21px; height: 10px; border-width: 1.2px; border-radius: 3px; border-color: color-mix(in srgb, var(--muted) 85%, transparent); }
+.tbqs-batt-icon::after { width: 1.5px; height: 3.5px; right: -2.5px; background: color-mix(in srgb, var(--muted) 85%, transparent); }
+.tbqs-batt-fill { top: 1.6px; bottom: 1.6px; left: 1.6px; border-radius: 1px; }
+.tbqs-batt-pct { font-family: var(--sans); font-size: 13px; font-weight: 500; letter-spacing: normal; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* ── Animations pass (2026-12-04): motion the old site had, put back ──
+   All without fill-mode: a kept transform would turn the page into the
+   containing block of anything position: fixed inside it (see the note at
+   .forum-new-msgs-pill in css/forum.css). */
+
+/* Home | Practice exam | Entire set | Changelog | scenario editor: the page
+   coming in moves like the other screens (fadeInPage, css/style.css).
+   .rd-view-in is set by setHomeView() (js/home/home.js) only on a real change, so
+   the first page at load and a page already showing never blink. The
+   changelog's field lines (.cl-field, fixed) sit outside the sections. */
+#landingScreen.rd-view-in[data-view="home"] .home-view,
+#landingScreen.rd-view-in[data-view="setup"] .home-setup,
+#landingScreen.rd-view-in[data-view="exam"] .exam-setup,
+#landingScreen.rd-view-in[data-view="entire"] .entire-setup,
+#landingScreen.rd-view-in[data-view="changelog"] .changelog-page,
+#landingScreen.rd-view-in[data-view="scenario"] .scenario-setup {
+  animation: fadeInPage 0.38s ease;
+}
+
+/* Results: the page turning into the results, and each Results | Review
+   switch, fade in (opacity only). _replayResultsIn() in js/exam/exam-results.js. */
+@keyframes rdFadeIn { from { opacity: 0; } to { opacity: 1; } }
+#appPage.rd-results-in :is(#reviewSummary, #quizContainer, #resultPanel, #recentAttemptsPanel, #attemptTopicsPanel, #resultsFoot) {
+  animation: rdFadeIn 0.3s ease;
+}
+/* The ML forecast arrives a moment after the score: it fades in. */
+.rd-forecast-card { animation: rdFadeIn 0.35s ease; }
+
+/* Stats: a number that changes live pulses from the accent.
+   renderTallyDial() in js/screens/stats.js. */
+@keyframes rdNumPulse { from { color: var(--accent); } to { color: var(--text); } }
+#statsScreen .sfp-value.rd-num-pulse { animation: rdNumPulse 0.5s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  #landingScreen.rd-view-in :is(.home-view, .home-setup, .exam-setup, .entire-setup, .changelog-page, .scenario-setup),
+  #appPage.rd-results-in :is(#reviewSummary, #quizContainer, #resultPanel, #recentAttemptsPanel, #attemptTopicsPanel, #resultsFoot), .rd-forecast-card, #statsScreen .sfp-value.rd-num-pulse { animation: none; }
+}
+html.settings-reduce-motion #landingScreen.rd-view-in :is(.home-view, .home-setup, .exam-setup, .entire-setup, .changelog-page, .scenario-setup),
+html.settings-reduce-motion #appPage.rd-results-in :is(#reviewSummary, #quizContainer, #resultPanel, #recentAttemptsPanel, #attemptTopicsPanel, #resultsFoot),
+html.settings-reduce-motion .rd-forecast-card,
+html.settings-reduce-motion #statsScreen .sfp-value.rd-num-pulse { animation: none; }
+
+/* Segmented controls: the gliding pill of js/core/rd-motion.js. While it runs,
+   the buttons draw no background of their own (the pill is it), and sit
+   above it. */
+.rd-seg-pill { position: absolute; z-index: 0; pointer-events: none; transform-origin: left center; }
+:is(.rd-seg, .stats-seg, .rd-results-tablist) > button { position: relative; z-index: 1; }
+.rd-seg-gliding > button { background: transparent !important; box-shadow: none !important; }
+#statsScreen .stats-seg-btn { transition: background-color 0.18s, color 0.18s; }
+#statsScreen .stats-set-chip { transition: background-color 0.18s, border-color 0.18s, color 0.18s, opacity 0.18s; }
+/* rdFadeIn() (js/core/rd-motion.js): a Settings tab or Manual page just swapped. */
+.rd-fade-in { animation: rdFadeIn 0.25s ease; }
+@media (prefers-reduced-motion: reduce) { .rd-fade-in, .rd-seg-pill { animation: none; } }
+html.settings-reduce-motion .rd-fade-in { animation: none; }
+/* Stats: the first number a tile ever gets fades in over the '—'
+   (renderTallyDial in js/screens/stats.js); later ones count over from the last. */
+#statsScreen .sfp-value.rd-num-in { animation: rdFadeIn 0.4s ease; }
+@media (prefers-reduced-motion: reduce) { #statsScreen .sfp-value.rd-num-in { animation: none; } }
+html.settings-reduce-motion #statsScreen .sfp-value.rd-num-in { animation: none; }
+
+/* Screens that cover the page sit inside <body>'s side padding, so a strip
+   of the page's own background showed down both edges, and with a
+   patterned theme it didn't quite match the screen's copy. Each screen
+   reaches out over that padding (negative margin) and fills it with its
+   own background (padding of the same width; a border would do, but Chrome
+   leaves a fixed background out from under borders):
+   the content stays exactly where it was. */
+html[data-rd-theme]:not(.rd-plain-bg) :is(#forumScreen, #licenseScreen, #manualScreen, #settingsScreen,
+    #solutionScreen, #reviewScreen, #statsScreen) {
+  margin-left: calc(-1rem - env(safe-area-inset-left, 0px));
+  margin-right: calc(-1rem - env(safe-area-inset-right, 0px));
+  padding-left: calc(1rem + env(safe-area-inset-left, 0px));
+  padding-right: calc(1rem + env(safe-area-inset-right, 0px));
+}
+
+/* ── Figure credit (the "i" on a figure): the modern popover ── */
+.fig-attr-icon {
+  width: 20px; height: 20px;
+  border: none;
+  background: var(--rd-chip);
+  color: var(--muted);
+  font-family: var(--sans); font-style: normal; font-weight: 600; font-size: 11px;
+  transition: background-color .15s ease, color .15s ease;
+}
+.fig-attr-icon:hover,
+.fig-attr.is-open .fig-attr-icon { background: color-mix(in srgb, var(--rd-chip) 80%, var(--text)); color: var(--text); border: none; }
+.fig-attr-tip {
+  top: calc(100% + 8px);
+  min-width: 200px; max-width: 260px;
+  padding: 12px 14px;
+  border: 1px solid var(--rd-line);
+  border-radius: 14px;
+  background: var(--rd-float);
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.35);
+  font-family: var(--sans); font-size: 13px; line-height: 1.45;
+  transform: translateY(-4px) scale(.98);
+  transform-origin: top right;
+  transition: opacity .18s ease, transform .18s cubic-bezier(.2,.7,.3,1), visibility .18s;
+}
+body.light .fig-attr-tip { box-shadow: 0 14px 44px rgba(0, 0, 0, 0.12); }
+.fig-attr-tip a { color: var(--accent); text-decoration: none; }
+.fig-attr-tip a:hover { text-decoration: underline; }
+.fig-attr:hover .fig-attr-tip,
+.fig-attr:focus-within .fig-attr-tip,
+.fig-attr.is-open .fig-attr-tip { transform: none; }
+
+/* On the way from one screen to another through the main menu, which is
+   only passed through (screensPassing, js/core/screen-turns.js). */
+html.screens-passing :is(#landingScreen, #landingScreen *) { visibility: hidden !important; }

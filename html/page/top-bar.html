@@ -1,0 +1,126 @@
+<!-- Top bar backdrop: a plain full-width strip sitting behind the site logo
+     and the settings/manual/palette/theme-toggle row (both still separate
+     fixed elements positioned independently, unchanged below) so scrolled
+     page content disappears behind the whole top edge instead of just the
+     icons' own small boxes — same idea as YouTube's/Chrome's opaque top bar.
+     Purely decorative backing, so it's aria-hidden and never intercepts
+     clicks (pointer-events: none — the logo/icons above it, at a higher
+     z-index, still get every click). -->
+<div class="top-bar-backdrop" aria-hidden="true"></div>
+
+<!-- Site logo -->
+<a id="siteLogoLink" class="site-logo-link" href="#" onclick="goToMainMenu();return false;" title="Main menu">
+  <img src="favicon/favicon.svg" alt="Logo" class="site-logo-img">
+  <!-- Course name (IMPULSE / LUMEN) from js/core/course-config.js. Filled right
+       here rather than on DOMContentLoaded so it never pops in after the
+       top bar has painted. -->
+  <span class="site-logo-wordmark"></span>
+  <script>document.currentScript.previousElementSibling.textContent = BRAND_NAME;</script>
+  <!-- Course code beside the name (PHYS 161 / PHYS 162). -->
+  <span class="site-logo-course"></span>
+  <script>document.currentScript.previousElementSibling.textContent = COURSE_CODE_DISPLAY;</script>
+  <!-- Inside Safe Exam Browser, in place of the course code. -->
+  <span class="ld-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Lockdown</span>
+</a>
+
+<!-- Top bar tips: rotating one-liners in the empty space between the logo
+     and the settings/theme icons. Text comes from js/data/tips.js, timing
+     and show/hide logic from js/top-bar/top-bar-tips.js. Decorative + ephemeral,
+     so hidden from assistive tech like .top-bar-backdrop above. -->
+<div class="top-bar-tip" id="topBarTip" aria-hidden="true">
+  <span class="top-bar-tip-text" id="topBarTipText"></span>
+</div>
+
+<!-- Top bar quiz status: live clock + battery, shown in the same top-bar
+     gap as the tip above, only during a Random N attempt taken in
+     fullscreen (see js/top-bar/top-bar-quiz-status.js). Yields to the tip
+     the instant one wants to show (that file listens for the
+     'topbartip:show'/'topbartip:hide' events top-bar-tips.js dispatches)
+     rather than the two ever overlapping. Decorative + ephemeral, so
+     hidden from assistive tech like .top-bar-tip above. -->
+<div class="top-bar-quiz-status" id="topBarQuizStatus" aria-hidden="true">
+  <span class="tbqs-time" id="tbqsTime"><span id="tbqsH">12</span><span class="tbqs-colon" id="tbqsColon">:</span><span id="tbqsM">00</span></span>
+  <span class="tbqs-sep">|</span>
+  <span class="tbqs-battery" id="tbqsBattery">
+    <span class="tbqs-batt-icon" id="tbqsBattIcon"><span class="tbqs-batt-fill" id="tbqsBattFill"></span></span>
+    <span class="tbqs-batt-pct" id="tbqsBattPct"></span>
+    <!-- Shown only while charging. js/core/icons.js draws it as the Classic
+         bolt or leaves the ⚡ emoji (Modern), per Settings > Icon style. -->
+    <span class="tbqs-batt-charging" id="tbqsBattCharging" role="img" aria-label="Charging" title="Charging">⚡</span>
+  </span>
+</div>
+
+<!-- Top bar, right side: Forum | Stats | Settings, then Log in or your
+     avatar (js/top-bar/top-nav.js). Keeps the old .theme-toggle-wrap class, which
+     js/top-bar/top-bar-tips.js and js/top-bar/top-bar-quiz-status.js measure to fit the
+     tip and the clock between the logo and this row. Light or dark moved
+     to Settings; #themeTrack stays, hidden, for the code that still marks
+     it. The calculator and the exit are Safe Exam Browser only. -->
+<div class="theme-toggle-wrap rd-top-right">
+  <nav class="rd-nav rd-nav-wide" aria-label="Main">
+    <a href="#" class="rd-nav-link" data-label="Forum" data-nav="forum" onclick="topNavGo('forum');return false;">Forum<span class="forum-badge" id="forumUnreadBadge" style="display:none;"></span><span class="forum-at-badge" id="forumUnreadAtBadge" title="Someone tagged you">@</span></a>
+    <a href="#" class="rd-nav-link" data-label="Stats" data-nav="stats" onclick="topNavGo('stats');return false;">Stats</a>
+    <a href="#" class="rd-nav-link" data-label="Manual" data-nav="manual" onclick="topNavGo('manual');return false;">Manual</a>
+    <a href="#" class="rd-nav-link" data-label="Settings" data-nav="settings" onclick="topNavGo('settings');return false;">Settings</a>
+    <a href="/downloads" class="rd-nav-link rd-nav-download" data-label="Download" data-nav="download" onclick="topNavGo('download');return false;">Download</a>
+  </nav>
+  <!-- Your avatar's circle by default (its identicon fades in once
+       loaded); Log in instead, decided right here before the first paint,
+       only for a visitor with no account (js/top-bar/top-nav.js keeps it up to date). -->
+  <button type="button" class="rd-login-btn" id="topLoginBtn" onclick="topNavGo('login')" hidden>Log in</button>
+  <button type="button" class="rd-account-btn" id="topAccountBtn" onclick="topNavGo('account')" aria-label="Your account"><span class="rd-account-avatar" id="topAccountAvatar"></span></button>
+  <script>
+    (function () {
+      let name = '';
+      try {
+        name = localStorage.getItem(STORAGE_PREFIX + '_forum_nickname') || '';
+        if (!name) {
+          const pending = JSON.parse(localStorage.getItem(STORAGE_PREFIX + '_pending_account') || 'null');
+          name = (pending && pending.nickname) || '';
+        }
+      } catch (e) { /* no storage: treated as no account */ }
+      if (!name) {
+        document.getElementById('topLoginBtn').hidden = false;
+        document.getElementById('topAccountBtn').hidden = true;
+      }
+    })();
+  </script>
+  <!-- Inside Safe Exam Browser only (css/lockdown-session.css). -->
+  <button type="button" class="ld-chip" id="calcToggleBtn" onclick="window.toggleCalculator&&toggleCalculator()" aria-pressed="false" aria-label="Calculator" title="Calculator"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M8 7h8"></path><path d="M8 12h.01"></path><path d="M12 12h.01"></path><path d="M16 12h.01"></path><path d="M8 16h.01"></path><path d="M12 16h.01"></path><path d="M16 16h.01"></path></svg><span class="ld-chip-label">Calculator</span></button>
+  <button type="button" class="ld-chip ld-chip-outline" id="lockdownExitBtn" onclick="requestExitLockdown()" aria-label="Exit lockdown" title="Exit lockdown"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"></path><path d="M10 12H3"></path><path d="m6 9-3 3 3 3"></path></svg><span class="ld-chip-label">Exit lockdown</span></button>
+  <div class="toggle-track" id="themeTrack" hidden><div class="toggle-knob"></div></div>
+</div>
+
+<!-- Phones: the same three links as a row under the bar, scrolling away
+     with the page. -->
+<nav class="rd-nav rd-nav-phone" aria-label="Main">
+  <a href="#" class="rd-nav-link" data-label="Forum" data-nav="forum" onclick="topNavGo('forum');return false;">Forum<span class="rd-nav-dot" aria-hidden="true"></span></a>
+  <a href="#" class="rd-nav-link" data-label="Stats" data-nav="stats" onclick="topNavGo('stats');return false;">Stats</a>
+  <a href="#" class="rd-nav-link" data-label="Manual" data-nav="manual" onclick="topNavGo('manual');return false;">Manual</a>
+  <a href="#" class="rd-nav-link" data-label="Settings" data-nav="settings" onclick="topNavGo('settings');return false;">Settings</a>
+  <a href="/downloads" class="rd-nav-link rd-nav-download" data-label="App" data-nav="download" onclick="topNavGo('download');return false;">App</a>
+</nav>
+<!-- Download (App on phones) leads to downloads/index.html, and only shows when
+     the site runs in a browser tab (and the device hasn't opened the app
+     in 30 days): not in the installed web app (its own
+     window), the Windows app (window.__impulseApp, set by impulse-desktop) or
+     Safe Exam Browser (css/base.css). -->
+<script>
+  (function () {
+    var installed = false;
+    try {
+      installed = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches ||
+        matchMedia('(display-mode: minimal-ui)').matches || navigator.standalone === true || !!window.__impulseApp;
+    } catch (e) { /* old browser: show the link */ }
+    // A browser tab of a device that has the app: the app notes each time
+    // it runs, and a tab in the same browser (shared storage: Chrome and
+    // Edge, computer or Android) hides the link for 30 days after. The
+    // Windows app and iPhone home-screen apps keep their own storage.
+    var SEEN = STORAGE_PREFIX + '_app_seen';
+    try {
+      if (installed) localStorage.setItem(SEEN, String(Date.now()));
+      else if (Date.now() - (Number(localStorage.getItem(SEEN)) || 0) < 30 * 864e5) installed = true;
+    } catch (e) { /* no storage: this window's own answer */ }
+    if (installed) document.documentElement.classList.add('app-installed');
+  })();
+</script>

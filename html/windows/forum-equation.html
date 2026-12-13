@@ -1,0 +1,27 @@
+<!-- ── Forum: hover preview for $...$/$$...$$ typed directly in the message box ── -->
+<div class="forum-eq-hover-preview" id="forumEqHoverPreview"></div>
+
+<!-- ── Forum: insert-equation modal ── -->
+<div class="forum-eq-modal-backdrop" id="forumEqModalBackdrop" onclick="if(event.target===this) closeForumEquationModal()">
+  <!-- Our card: Equation and ✕, the LaTeX, the keys, how it will look,
+       then Own line | Cancel | Insert. -->
+  <div class="forum-eq-modal-box" role="dialog" aria-labelledby="forumEqTitle">
+    <div class="forum-eq-modal-header">
+      <span id="forumEqTitle">Equation</span>
+      <button type="button" class="fm-dlg-close" onclick="closeForumEquationModal()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg></button>
+    </div>
+    <textarea id="forumEqInput" class="forum-eq-input" rows="2" placeholder="E = mc^2" aria-label="LaTeX" oninput="updateForumEquationPreview()"></textarea>
+    <div class="forum-eq-quick-grid" id="forumEqQuickGrid">
+      <!-- Rendered by renderForumEqQuickGrid() -->
+    </div>
+    <div class="forum-eq-preview" id="forumEqPreview" aria-live="polite">—</div>
+    <div class="forum-eq-modal-actions">
+      <label class="forum-eq-display-toggle">
+        <span class="settings-switch"><input type="checkbox" id="forumEqDisplayToggle" onchange="updateForumEquationPreview()"><span class="settings-switch-track"></span></span>
+        Own line
+      </label>
+      <button type="button" class="forum-eq-modal-btn" onclick="closeForumEquationModal()">Cancel</button>
+      <button type="button" class="forum-eq-modal-btn primary" onclick="insertForumEquation()">Insert</button>
+    </div>
+  </div>
+</div>

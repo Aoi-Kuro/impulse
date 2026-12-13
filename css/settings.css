@@ -1,7 +1,7 @@
 /* ─── Settings screen ────────────────────────────────────────────────────────
    Phase 0: infra + shell only. Structurally mirrors #manualScreen/#statsScreen
    (same open/close fade animation, same header layout) — see
-   openSettingsScreen/closeSettingsScreen in js/settings.js. Single-column
+   openSettingsScreen/closeSettingsScreen in js/screens/settings.js. Single-column
    layout (unlike the manual's two-pane docs view) since this is a flat list
    of controls per tab, not browsable content. */
 
@@ -26,35 +26,6 @@
   max-width: clamp(480px, 60vw, 720px);
   margin: 0 auto;
   padding: 2rem 1.4rem calc(3rem + env(safe-area-inset-bottom, 0px));
-}
-
-/* ── Header (matches .stats-header/.manual-header) ── */
-.settings-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1.6rem;
-}
-.settings-header-left { display: flex; align-items: center; gap: 0.9rem; }
-.settings-header-right { display: flex; align-items: center; gap: 0.5rem; }
-/* 🔍 beside ✕ (opens the Search tab): the same outlined button, sized to
-   match it whether it holds the emoji (Modern) or the drawn icon (Classic). */
-.settings-header-right .stats-close-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 2.1rem;
-  height: 2rem;
-  line-height: 1;
-}
-.settings-header-icon-btn { transition: color 0.15s, border-color 0.15s, transform 0.15s; }
-.settings-header-icon-btn:hover { color: var(--accent); border-color: var(--accent); transform: scale(1.06); }
-.settings-title {
-  font-family: var(--mono);
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--text);
-  letter-spacing: 0.02em;
 }
 
 /* ── Tabs (same segmented-control language as .filter-type-tabs) ── */
@@ -95,13 +66,6 @@
   display: flex;
   flex-direction: column;
   gap: 0;
-}
-.settings-empty-note {
-  font-family: var(--sans);
-  font-size: 0.85rem;
-  color: var(--muted);
-  padding: 0.6rem 0.1rem 1.1rem;
-  line-height: 1.5;
 }
 
 .settings-row {
@@ -151,7 +115,7 @@
 .settings-row-sub .settings-row-title { font-size: 0.85rem; }
 .settings-row-sub .settings-row-desc  { font-size: 0.76rem; }
 
-/* Settings sync's live status line under its description (js/settings-sync.js). */
+/* Settings sync's live status line under its description (js/account/settings-sync.js). */
 .settings-sync-status { margin-top: 0.3rem; font-style: italic; }
 
 /* Blocked: a parent row whose sub-toggle currently overrides it (see
@@ -204,8 +168,6 @@
 .settings-switch {
   position: relative;
   display: inline-block;
-  width: 36px;
-  height: 20px;
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -220,47 +182,32 @@
 .settings-switch-track {
   position: absolute;
   inset: 0;
-  background: var(--border);
-  border-radius: calc(10px * var(--radius-mult));
   transition: background 0.25s;
 }
 .settings-switch-track::before {
   content: '';
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 14px;
-  height: 14px;
-  background: var(--chrome-light);
-  border-radius: 50%;
-  transition: transform 0.22s cubic-bezier(.4,0,.2,1);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--shadow) 30%, transparent);
 }
-.settings-switch input:checked + .settings-switch-track { background: var(--accent); }
-.settings-switch input:checked + .settings-switch-track::before { transform: translateX(16px); }
 
 /* ── Display toggle effects ──
    Applied via a class on <html> — not <body> — because the anti-flicker
-   script in index.html's <head> (see the comment there) has to set these
+   script in html/page/before-paint.html (see the comment there) has to set these
    before <body> even exists, to avoid a flash of the element before JS
-   gets a chance to hide it. js/settings.js's applyDisplaySettings() targets
+   gets a chance to hide it. js/screens/settings.js's applyDisplaySettings() targets
    the same element (document.documentElement) so there's one source of
    truth for where the class actually lives, whether it's set by the early
    inline script or by a live toggle flip. No !important needed for these
    first five: none of these targets carry a conflicting inline style, so
    plain class-selector specificity is enough. */
 html.settings-hide-avatar .landing-identity-wrap { display: none; }
-html.settings-hide-splashes .mc-splash-wrap { display: none; }
-html.settings-hide-manual-btn #manualBtn { display: none; }
-html.settings-hide-theme-btn #paletteBtn { display: none; }
 html.settings-hide-daylight-btn .theme-toggle-wrap .theme-icon,
 html.settings-hide-daylight-btn #themeTrack { display: none; }
-/* The 👤 personal cabinet button beside the logo (js/cabinet-link.js). */
+/* The 👤 personal cabinet button beside the logo (js/account/cabinet-link.js). */
 html.settings-hide-cabinet-btn #cabinetLink { display: none; }
 
 /* The floating Forum FAB (css/forum.css) is always `display: flex` at rest
    and toggles visibility via opacity/transform/pointer-events on its own
-   `.forum-fab-visible` class (added/removed by forum.js's
+   `.forum-fab-visible` class (added/removed by forum-screen.js's
    syncForumFabVisibility(), which fires on nearly every screen switch) —
    never display:none. `.forum-fab-wrap.forum-fab-visible` in forum.css
    matches this rule's specificity exactly (two classes each), so without
@@ -274,7 +221,7 @@ html.settings-hide-fig-anim-controls .fig-anim-ctl { display: none !important; }
 
 /* ── Notifications tab effects ──
    Same <html>-class mechanism as the Display toggles above, applied by
-   applyNotificationSettings() (js/settings.js) instead of
+   applyNotificationSettings() (js/screens/settings.js) instead of
    applyDisplaySettings() — kept as a separate function since Go silent
    also has to touch IndexedDB (for sw.js's push handler) and run a 24h
    auto-off check, neither of which any Display toggle needs. */
@@ -282,7 +229,7 @@ html.settings-hide-update-banner #update-banner { display: none; }
 html.settings-hide-fullscreen-hint #fullscreen-hint-banner { display: none; }
 
 /* Go silent's badge targets all set their display via inline style
-   (badge.style.display = 'flex'/'none' in forum.js) rather than a class —
+   (badge.style.display = 'flex'/'none' in forum-live.js) rather than a class —
    inline styles always beat a plain class-selector rule regardless of
    specificity, so this needs !important the same way .forum-fab-wrap
    above does, just for a different underlying reason. */
@@ -317,7 +264,7 @@ html.settings-silent-badges #forumFabUnreadAtBadge {
 
 /* ── Choice control (Study's Entire Set "Order" sub, Display's battery
    Off / XX% sub) ──
-   Same segmented-button visual language as .filter-type-tab (css/style.css)
+   Same segmented-button visual language as .filter-type-tab (css/exam.css)
    rather than a checkbox switch — this is a pick, not an on/off. */
 .settings-choice-group { display: flex; gap: 0.4rem; flex-shrink: 0; }
 .settings-choice-btn {
@@ -401,15 +348,6 @@ html.settings-silent-badges #forumFabUnreadAtBadge {
 .settings-font-option:hover,
 .settings-font-option:focus { background: rgba(var(--accent-rgb), 0.1); outline: none; }
 .settings-font-option[aria-selected="true"] { color: var(--accent); font-weight: 600; }
-/* Display's Icon style: the label over a two-icon sample of that style. */
-.settings-icon-style-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.3rem;
-  min-width: 5.5rem;
-}
-.settings-icon-style-sample { font-size: 1rem; font-weight: 400; line-height: 1; }
 /* A choice that carries its own value with small up/down arrows beside it
    (Display's battery percent). The outer element looks like the other
    choice buttons; the value and the arrows are plain buttons inside it. */
@@ -447,7 +385,7 @@ html.settings-silent-badges #forumFabUnreadAtBadge {
 }
 .settings-stepper-arrows button:hover:not(:disabled) { background: color-mix(in srgb, currentColor 15%, transparent); }
 
-/* ── Study tab effects (applyStudySettings() in js/settings.js) ── */
+/* ── Study tab effects (applyStudySettings() in js/screens/settings.js) ── */
 
 /* Reduce motion (Display tab, applyReduceMotion()): a blanket kill-switch for CSS animations/transitions
    site-wide. Deliberately scoped to CSS only — canvas-driven effects (the
@@ -468,15 +406,15 @@ html.settings-reduce-motion *::after {
    Random N does (checkAll()), so this setting
    only ever applies there. render()/newQuiz() remove '.results-shown' at
    the start of every fresh attempt; checkAll() adds it back the moment
-   scores are shown — see their own comments in js/quiz-engine.js. */
+   scores are shown — see their own comments in js/exam/exam.js. */
 html.settings-hide-topic-while-active #quizContainer:not(.results-shown) .problem-topic {
   display: none;
 }
 
-/* Floating progress window (#stickyScore, css/style.css) during Solve Them
+/* Floating progress window (#stickyScore, css/entire-set.css) during Solve Them
    All — was always shown whenever Solve-All was open; now optional. Targets
    .visible specifically since that's the class that actually flips display
-   on (see css/style.css), so this has to win over that rule regardless of
+   on (see css/entire-set.css), so this has to win over that rule regardless of
    which stylesheet loads second. */
 html.settings-hide-sticky-score #stickyScore.visible { display: none !important; }
 
@@ -487,13 +425,13 @@ html.settings-hide-sticky-score #stickyScore.visible { display: none !important;
    Simplest fix: hide it outright for as long as Settings is open, rather
    than trying to out-z-index elements that don't participate in stacking.
    `settings-screen-open` is toggled on <html> by openSettingsScreen/
-   closeSettingsScreen (js/settings.js), not tied to any user setting. Needs
+   closeSettingsScreen (js/screens/settings.js), not tied to any user setting. Needs
    !important over #stickyScore.visible's own `display: block`. */
 html.settings-screen-open #stickyScore.visible {
   display: none !important;
 }
 
-/* ── Offline & Sync tab (js/offline-mode.js renders the content, this just
+/* ── Offline & Sync tab (js/core/offline-mode.js renders the content, this just
    styles it) ── */
 .settings-offline-panel {
   display: flex;
@@ -515,7 +453,7 @@ html.settings-screen-open #stickyScore.visible {
 }
 
 /* Primary action button — same structural language as .filter-reset-btn
-   (css/style.css: relative positioning + an absolutely-positioned ring
+   (css/exam.css: relative positioning + an absolutely-positioned ring
    child) but accent-colored rather than red, since "Go offline" isn't a
    destructive reset. Sized for a standalone panel button rather than a
    small header icon-button. */
@@ -549,7 +487,7 @@ html.settings-screen-open #stickyScore.visible {
   background: transparent;
 }
 
-/* ── Cache & storage rows (js/offline-mode.js's renderCacheStorageSection)
+/* ── Cache & storage rows (js/core/offline-mode.js's renderCacheStorageSection)
    — same .settings-row/.settings-group shell as the Display tab's toggle
    rows, with a small circular danger button standing in for the usual
    switch. Red (--wrong) rather than accent-colored, same color
@@ -577,7 +515,7 @@ html.settings-screen-open #stickyScore.visible {
 .settings-danger-btn:hover { background: var(--wrong); color: var(--chrome-light); }
 .settings-danger-icon { display: inline-flex; }
 
-/* Armed state (_armDangerConfirm, js/offline-mode.js): rather than a
+/* Armed state (_armDangerConfirm, js/core/offline-mode.js): rather than a
    countdown ring on an icon-only button — easy to miss what a second tap
    actually confirms — the button grows into a small solid pill and swaps
    its icon for the literal word "Confirm", unambiguous at a glance. Reverts
@@ -600,8 +538,8 @@ html.settings-screen-open #stickyScore.visible {
 .settings-danger-btn.confirming .settings-danger-icon { display: none; }
 .settings-danger-btn.confirming .settings-danger-confirm-label { display: inline; }
 
-/* Same tap-to-confirm ring idiom as .reset-confirm-ring (css/style.css) —
-   armed by _armGoOfflineConfirm() (js/offline-mode.js): a single dash the
+/* Same tap-to-confirm ring idiom as .reset-confirm-ring (css/exam.css) —
+   armed by _armGoOfflineConfirm() (js/core/offline-mode.js): a single dash the
    length of the button's own perimeter, drawn fully visible, then its
    offset animates over GO_OFFLINE_CONFIRM_MS so the outline recedes back
    to nothing — a countdown traced right on the button's own border. */
@@ -646,8 +584,8 @@ html.settings-screen-open #stickyScore.visible {
   color: var(--muted);
 }
 
-/* ── Backup section (js/settings.js's renderSettingsBackupSection, appended
-   after Cache & storage in js/offline-mode.js) — same bordered-block
+/* ── Backup section (js/screens/settings.js's renderSettingsBackupSection, appended
+   after Cache & storage in js/core/offline-mode.js) — same bordered-block
    convention as .settings-cache-section above, and the same
    .settings-offline-* heading/desc/button classes as the rest of this tab,
    with the two buttons sitting side by side rather than stacked. */
@@ -667,68 +605,9 @@ html.settings-screen-open #stickyScore.visible {
   align-self: auto;
 }
 
-/* ── Search tab (js/settings-search.js) ── The box, then each match as its
+/* ── Search tab (js/screens/settings-search.js) ── Each match as its
    real row (or row + sub-row group, or Go offline / Backup block) with a
    small "Tab · Section ›" link above it that opens it on its own tab. */
-.settings-search-bar {
-  position: relative;
-  margin-bottom: 0.9rem;
-}
-.settings-search-icon {
-  position: absolute;
-  left: 0.75rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--muted);
-  pointer-events: none;
-}
-.settings-search-input {
-  width: 100%;
-  box-sizing: border-box;
-  -webkit-appearance: none;
-  appearance: none;
-  font-family: var(--sans);
-  font-size: 16px; /* 16px+ keeps iOS from zooming the page on focus */
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(8px * var(--radius-mult));
-  padding: 0.6rem 2.6rem 0.6rem 2.2rem;
-  transition: border-color 0.15s;
-}
-.settings-search-input::placeholder { color: var(--muted); }
-/* The browser's own clear button is replaced by .settings-search-clear. */
-.settings-search-input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
-.settings-search-clear {
-  position: absolute;
-  right: 0.45rem;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.9rem;
-  height: 1.9rem;
-  padding: 0;
-  font-size: 0.72rem;
-  line-height: 1;
-  color: var(--muted);
-  background: none;
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  transition: color 0.15s, background-color 0.15s, transform 0.15s;
-}
-.settings-search-clear[hidden] { display: none; }
-.settings-search-clear:hover,
-.settings-search-clear:focus-visible {
-  color: var(--accent);
-  background: rgba(var(--accent-rgb), 0.12);
-  transform: translateY(-50%) scale(1.12);
-  outline: none;
-}
-html.icons-classic .settings-search-clear .ic { width: 1.25rem; height: 1.25rem; vertical-align: 0; }
-.settings-search-input:focus { outline: none; border-color: var(--accent); }
 .settings-search-results {
   display: flex;
   flex-direction: column;
@@ -771,7 +650,7 @@ html.icons-classic .settings-search-clear .ic { width: 1.25rem; height: 1.25rem;
 }
 
 /* ── Settings > Display > Colour correction ──
-   Filters defined in the hidden <svg> at the top of index.html's <body>.
+   Filters defined in the hidden <svg> at the top of html/page/colour-correction.html's <body>.
    On <html> because a filter anywhere else makes it the containing block
    for every position:fixed element inside (top bar, modals, FAB, score
    badge); the root element is the one exception. It is also the element
@@ -787,7 +666,7 @@ html[data-color-correction="tritan"] { filter: url(#cc-tritan); }
    then a side column (search, the four sections with their coloured
    tiles) beside the rows: a 13px heading over a rounded card per section,
    rows split by thin lines, square-cornered switches, pill segments. The
-   cards are gathered by settingsGroupIntoCards (js/settings.js). Phones
+   cards are gathered by settingsGroupIntoCards (js/screens/settings.js). Phones
    stack the side column over the rows, the sections as pills. */
 body { --set-tab-on: #232326; }
 body.light { --set-tab-on: #ffffff; }
@@ -1055,7 +934,6 @@ body.light { --set-tab-on: #ffffff; }
 #settingsScreen .settings-choice-btn.active { background: var(--rd-seg-on); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22); }
 #settingsScreen .settings-choice-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 #settingsScreen .settings-choice-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-#settingsScreen .settings-icon-style-sample { font-size: 13px; }
 /* The battery stepper inside its segment */
 #settingsScreen .settings-choice-stepper { padding: 0 6px 0 10px; gap: 4px; }
 #settingsScreen .settings-choice-stepper button { padding: 0; border: none; background: none; color: inherit; font: inherit; cursor: pointer; }
@@ -1230,7 +1108,7 @@ body.light { --set-tab-on: #ffffff; }
 }
 
 /* ── Theme (Appearance): six tiles, each a small picture of the theme in the
-   mode on now (js/settings.js renderDesignThemeRow) ── */
+   mode on now (js/screens/settings.js renderDesignThemeRow) ── */
 #settingsScreen .rd-theme-row .rd-theme-grid {
   flex: 1 1 100%;
   display: grid;
@@ -1264,6 +1142,9 @@ body.light .rd-theme-tile { --pb: var(--tlb); --pc: var(--tlc); --pt: var(--tlt)
   align-items: flex-end;
   justify-content: center;
   overflow: hidden;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: box-shadow 0.2s ease, outline-color 0.2s ease;
 }
 .rd-theme-card {
   width: 70%;
@@ -1283,7 +1164,6 @@ body.light .rd-theme-tile { --pb: var(--tlb); --pc: var(--tlc); --pt: var(--tlt)
 .rd-theme-card i { width: 14px; height: 6px; border-radius: 3px; background: var(--pa); }
 .rd-theme-name { font-size: 12px; font-weight: 500; text-align: center; transition: color 0.2s ease; }
 .rd-theme-tile:hover .rd-theme-prev { box-shadow: inset 0 0 0 1px var(--rd-dash); }
-.rd-theme-prev { outline: 2px solid transparent; outline-offset: 2px; transition: box-shadow 0.2s ease, outline-color 0.2s ease; }
 .rd-theme-tile.active .rd-theme-prev { outline-color: var(--rd-sel); }
 .rd-theme-tile.active .rd-theme-name { color: var(--text); font-weight: 600; }
 .rd-theme-tile:focus-visible { outline: none; }

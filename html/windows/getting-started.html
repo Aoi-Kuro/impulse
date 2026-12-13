@@ -1,0 +1,81 @@
+<!-- ── Getting Started screen: shown once, before the nickname-claim modal,
+     the first time a device (no nickname claimed yet) hits quiz Start —
+     see startSelected() in js/home/set-picker.js. Purely informational: its
+     own button doesn't claim anything, it just hands off to
+     openForumClaimModal('create', ...) same as before. Lives in its own
+     .stats-modal-box (widened via .gs-modal-box) so the FAQ list has room
+     to breathe; see css/forum.css for the FAQ accordion rules and
+     js/forum/forum-account.js for openGettingStartedModal()/toggleGsFaq(). -->
+<!-- The backdrop and buttons work before js/forum/forum-account.js has loaded too: the
+     limit on solutions without an account (js/screens/solutions.js) can show this
+     screen straight from the markup while the late scripts still load. -->
+<div class="stats-modal-backdrop" id="gettingStartedModalBackdrop" onclick="if(event.target===this) { if (window.closeGettingStartedModal) closeGettingStartedModal(); else this.classList.remove('visible'); }">
+  <div class="stats-modal-box gs-modal-box gs-dlg" role="dialog" aria-labelledby="gsTitle">
+    <!-- The canvas's Getting started, step 1: the cube, the title and one
+         line, I'm new | I have an account, then Questions folded away. -->
+    <div class="gs-intro">
+      <svg class="gs-cube" width="40" height="44" viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1 23 7 12 13 1 7Z" fill="#d93a3a"></path><path d="M1 7 12 13 12 25 1 19Z" fill="var(--rd-cube-left)"></path><path d="M23 7 12 13 12 25 23 19Z" fill="#3b7ddd"></path></svg>
+      <h2 class="stats-modal-title" id="gsTitle">Getting started</h2>
+      <p class="gs-lead">All it takes is a nickname. No email, no phone number, no real name.</p>
+    </div>
+    <!-- Shown only while the database is offline (js/account/offline-account.js). -->
+    <!-- Shown when the limit on solutions without an account opened this
+         screen (js/screens/solutions.js). -->
+    <div class="gs-offline-note" id="gsSolutionsNote" style="display:none;">You've read 5 solutions without an account. Make one to keep reading: it's free and takes just a nickname.</div>
+    <div class="gs-offline-note" id="gsOfflineNote" style="display:none;">The database is offline right now. You can still start: your account is made on this device and registered once the database is back.</div>
+    <div class="gs-start-row">
+      <button type="button" class="gs-go-btn gs-start-btn" onclick="window.chooseGettingStarted && chooseGettingStarted('create')">I’m new</button>
+      <button type="button" class="gs-alt-btn gs-start-btn" onclick="window.chooseGettingStarted && chooseGettingStarted('restore')">I have an account</button>
+    </div>
+    <div class="gs-faq" id="gsFaq">
+      <button type="button" class="gs-faq-toggle" id="gsFaqToggle" aria-expanded="false" onclick="window.toggleGsFaqList && toggleGsFaqList()">
+        <span>Questions</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+      </button>
+      <div class="gs-faq-list" hidden>
+      <div class="gs-faq-item">
+        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
+          <span>What is a nickname?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+        </button>
+        <div class="gs-faq-a">A short display name that is shown next to your forum posts and used to sync your progress across your devices. No email, phone number, or real name involved. The nickname is not seen by anybody until you create your first post.</div>
+      </div>
+      <div class="gs-faq-item">
+        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
+          <span>Is my data being tracked?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+        </button>
+        <div class="gs-faq-a">Only what the site needs: your forum posts under your nickname (seen by anybody), a random ID for your browser (saved with your posts), and your practice exam attempts, progress and settings (for sync across your devices). No email or real name. The full list, and what the service providers keep, is under “Privacy and your data” below.</div>
+      </div>
+      <div class="gs-faq-item">
+        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
+          <span>Why do I need to make a nickname?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+        </button>
+        <div class="gs-faq-a">It's what your attempts and posts are labeled with, and what lets your stats follow you if you switch devices or use multiple of them. Your stats are only seen by you.</div>
+      </div>
+      <div class="gs-faq-item">
+        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
+          <span>Can I go without a nickname?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+        </button>
+        <div class="gs-faq-a">Unfortunately, no; a nickname is required to start. That said, you're still fully anonymous: it's just a name you make up so that the system can function properly, not tied to your real identity in any way.</div>
+      </div>
+      <div class="gs-faq-item">
+        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
+          <span>Can I change my nickname later?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+        </button>
+        <div class="gs-faq-a">Yes, any time, from the Stats screen. You'll need the 5-digit PIN you're given when you first claim a name, so keep it somewhere safe (or see it again in the forum panel).</div>
+      </div>
+      <div class="gs-faq-item">
+        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
+          <span>What if I use the app on a different device?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+        </button>
+        <div class="gs-faq-a">Enter your existing nickname and PIN there to restore it: your stats and forum identity will carry over instead of starting fresh. You can use the platform simultaneously on both devices, though.</div>
+      </div>
+      <div class="gs-faq-item">
+        <button type="button" class="gs-faq-q" onclick="toggleGsFaq(this)">
+          <span>Can I delete my account?</span><svg class="gs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+        </button>
+        <div class="gs-faq-a">Yes, any time: Stats → ⚙︎ next to your name → Delete account. You can download a copy of your data first. The account is hidden at once and deleted after 30 days; your practice exam attempts are kept without your name, for course statistics.</div>
+      </div>
+      <button type="button" class="gs-privacy-link" onclick="if (window.closeGettingStartedModal) closeGettingStartedModal(); if (window.openManualScreen) openManualScreen('stats-tracking');">Privacy and your data</button>
+      </div>
+    </div>
+  </div>
+</div>

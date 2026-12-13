@@ -1,7 +1,7 @@
 """Moments of inertia handout (given out in the Quiz 2 exam), redrawn as theme-aware SVG.
 
 Eight drawings, one per body, all on the same 180 x 170 canvas so they line up
-in the handout's grid. Shown by js/handout.js (course/quizzes/handouts.js lists
+in the handout's grid. Shown by js/problems/handout.js (course/quizzes/handouts.js lists
 the bodies with their names and formulas); export.py writes them to
 course/figures/inertia.js, keyed by name.
 

@@ -1,0 +1,22 @@
+<!-- The site's look on a page that loads none of its CSS (404, offline,
+     Download, Privacy): light or dark and the colour theme the site was last
+     left in, set before the first paint. Goes before the page's own styles,
+     which adds what only that page needs, and after js/core/course-config.js. -->
+<!-- include: html/shared/theme-colours.html -->
+<script>
+  // The keys html/page/before-paint.html and js/screens/settings.js use:
+  // Follow device unless Dark or Light was picked.
+  (function () {
+    var root = document.documentElement;
+    try {
+      var st = JSON.parse(localStorage.getItem('flux_settings') || 'null');
+      var follow = !(st && st.display && st.display.followDeviceTheme === false && localStorage.getItem('flux_follow_device'));
+      var saved = localStorage.getItem(STORAGE_PREFIX + '-theme');
+      if ((follow || !saved) && window.matchMedia ? matchMedia('(prefers-color-scheme: light)').matches : saved === 'light') root.classList.add('light');
+      var id = localStorage.getItem('flux_rd_theme');
+      if (id && id !== 'default') root.setAttribute('data-rd-theme', id);
+      // Settings > Plain background.
+      if (st && st.display && st.display.plainThemeBg === true) root.classList.add('rd-plain-bg');
+    } catch (e) { /* no storage: dark */ }
+  })();
+</script>

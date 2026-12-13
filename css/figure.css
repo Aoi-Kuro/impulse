@@ -1,4 +1,4 @@
-/* Solution figures (see js/figure.js). Put figures inside an element with class "fig".
+/* Solution figures (see js/maths/figure.js). Put figures inside an element with class "fig".
    Authors draw in black / c1 / c2; those exact stored values are mapped to the live theme. */
 .fig { color: var(--text); }
 /* Clipped to the figure's own bounding box: anything the author draws outside
@@ -55,7 +55,7 @@
 .fig-step.on { opacity: 1; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .fig-step { transition: none; } }
 
-/* Solution text (js/solution-render.js): STIX Two for everything, like problem text */
+/* Solution text (js/maths/solution-render.js): STIX Two for everything, like problem text */
 .sol-text {
   font-family: 'STIX Two Text', var(--sans);
   font-size: 1rem; line-height: 1.55; color: var(--text);

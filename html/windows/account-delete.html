@@ -1,0 +1,111 @@
+<!-- ── Deleting an account (js/account/account-delete.js) ──
+     Three steps in one window: what happens (with a copy of the data to
+     download), nickname + PIN to confirm, then the date it happens. What
+     the text promises is what superbase/migrations/020_account_deletion.sql
+     does; change both together. -->
+<div class="stats-modal-backdrop" id="accountDeleteModalBackdrop" onclick="if(event.target===this) closeAccountDeleteModal()">
+  <div class="stats-modal-box acct-dlg acct-modal" role="dialog" aria-label="Delete account">
+  <span class="acct-grip" aria-hidden="true"></span>
+    <div id="accountDeleteStep-intro" class="acct-step">
+  <div class="acct-head">
+    <span class="acct-tile acct-tile-red" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M6 7l1 13h10l1-13"></path><path d="M9 7V4h6v3"></path></svg></span>
+    <div class="acct-head-text">
+      <h2 class="stats-modal-title">Delete account</h2>
+      <p class="acct-lead">It signs out everywhere and hides <span class="acct-name account-delete-name"></span> at once. After <span id="accountDeleteDays">30</span> days it's gone for good:</p>
+    </div>
+  </div>
+      <div class="acct-fate">
+        <div class="acct-fate-row"><span class="acct-fate-tile acct-tile-red" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M6 7l1 13h10l1-13"></path><path d="M9 7V4h6v3"></path></svg></span><span><strong>Deleted</strong><span>Your nickname, PIN, Entire set progress and settings. The nickname becomes free for others.</span></span></div>
+        <div class="acct-fate-row"><span class="acct-fate-tile acct-tile-blue" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11"></path><path d="M10 20V5"></path><path d="M16 20v-7"></path><path d="M22 20v-11"></path></svg></span><span><strong>Kept without your name</strong><span>Your practice exam attempts, for course statistics.</span></span></div>
+        <div class="acct-fate-row"><span class="acct-fate-tile acct-tile-grey" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"></path></svg></span><span><strong>Kept, shown as “Deleted account”</strong><span>Your forum messages.</span></span></div>
+      </div>
+      <p class="acct-quiet">Changed your mind? Log in with your nickname and PIN within those days to cancel.</p>
+      <div class="acct-data">
+        <span class="acct-data-text"><strong>Your data</strong><span>A JSON file with everything stored for this account.</span></span>
+        <button type="button" class="acct-chip" onclick="accountDownloadData()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>Download my data</button>
+      </div>
+      <div class="acct-fields" id="accountExportPinRow" style="display:none;">
+        <input type="text" id="accountExportPinInput" class="acct-input acct-pin-input" placeholder="Your 5-digit PIN" aria-label="5-digit PIN" maxlength="5" inputmode="numeric" pattern="[0-9]*" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();accountDownloadData();}">
+      </div>
+      <div class="forum-composer-status" id="accountExportStatus"></div>
+      <div class="acct-btns">
+        <button type="button" class="acct-btn primary" onclick="closeAccountDeleteModal()">Keep my account</button>
+        <button type="button" class="acct-btn" onclick="accountDeleteContinue()">Continue</button>
+      </div>
+    </div>
+
+    <div id="accountDeleteStep-confirm" class="acct-step" style="display:none;">
+  <div class="acct-head">
+    <span class="acct-tile acct-tile-red" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M6 7l1 13h10l1-13"></path><path d="M9 7V4h6v3"></path></svg></span>
+    <div class="acct-head-text">
+      <h2 class="stats-modal-title">Delete account</h2>
+      <p class="acct-lead">Type your nickname, <span class="acct-name account-delete-name"></span>, and your PIN to confirm.</p>
+    </div>
+  </div>
+      <div class="acct-fields">
+        <input type="text" id="accountDeleteNicknameInput" class="acct-input" placeholder="Your nickname" aria-label="Your nickname" maxlength="40" autocomplete="off" spellcheck="false" oninput="this.value = this.value.replace(/\s+/g, '')">
+        <input type="text" id="accountDeletePinInput" class="acct-input acct-pin-input" placeholder="Your 5-digit PIN" aria-label="5-digit PIN" maxlength="5" inputmode="numeric" pattern="[0-9]*" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitAccountDelete();}">
+        <div class="forum-composer-status" id="accountDeleteStatus"></div>
+      </div>
+      <p class="acct-quiet">Your PIN is in Stats, under your account menu.</p>
+      <div class="acct-btns">
+        <button type="button" class="acct-btn" onclick="accountDeleteShowStep('intro')">Back</button>
+        <button type="button" class="acct-btn danger" id="accountDeleteSubmit" onclick="submitAccountDelete()">Delete account</button>
+      </div>
+    </div>
+
+    <div id="accountDeleteStep-done" class="acct-step" style="display:none;">
+  <div class="acct-head">
+    <span class="acct-tile acct-tile-amber" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z"></path><path d="M12 7v5l3 2"></path></svg></span>
+    <div class="acct-head-text">
+      <h2 class="stats-modal-title">Deletion requested</h2>
+      <p class="acct-lead"><span class="acct-name account-delete-name"></span> is signed out everywhere and will be deleted for good on <strong id="accountDeleteWhen"></strong>. Log in with your nickname and PIN before then to cancel.</p>
+    </div>
+  </div>
+      <div class="acct-btns">
+        <button type="button" class="acct-btn primary" onclick="closeAccountDeleteModal()">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- An account waiting to be deleted: on its other devices, or on login. -->
+<div class="stats-modal-backdrop" id="accountPendingModalBackdrop">
+  <div class="stats-modal-box acct-dlg acct-modal" role="dialog" aria-labelledby="accountPendingTitle">
+  <span class="acct-grip" aria-hidden="true"></span>
+  <div class="acct-head">
+    <span class="acct-tile acct-tile-amber" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z"></path><path d="M12 7v5l3 2"></path></svg></span>
+    <div class="acct-head-text">
+      <h2 class="stats-modal-title" id="accountPendingTitle">This account is being deleted</h2>
+      <p class="acct-lead">Deleting <span class="acct-name" id="accountPendingName"></span> was asked for from <strong id="accountPendingAsked"></strong>. It will be deleted for good on <strong id="accountPendingPurge"></strong>.</p>
+    </div>
+  </div>
+    <p class="acct-text">If that wasn't you, or you've changed your mind, cancel the deletion with your PIN.</p>
+    <p class="acct-text" id="accountPendingSignOutText">Otherwise sign out. This device's copy of the account's data is then removed.</p>
+    <div class="acct-fields" id="accountPendingPinRow" style="display:none;">
+      <input type="text" id="accountPendingPinInput" class="acct-input acct-pin-input" placeholder="Your 5-digit PIN" aria-label="5-digit PIN" maxlength="5" inputmode="numeric" pattern="[0-9]*" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();accountPendingCancel();}">
+    </div>
+    <div class="forum-composer-status" id="accountPendingStatus"></div>
+    <div class="acct-btns">
+      <button type="button" class="acct-btn" id="accountPendingSignOut" onclick="accountPendingSignOut()">Sign out</button>
+      <button type="button" class="acct-btn primary" onclick="accountPendingCancel()">Cancel deletion</button>
+    </div>
+  </div>
+</div>
+
+<!-- The account was deleted while this device was away. -->
+<div class="stats-modal-backdrop" id="accountDeletedModalBackdrop">
+  <div class="stats-modal-box acct-dlg acct-modal" role="dialog" aria-labelledby="accountDeletedTitle">
+  <span class="acct-grip" aria-hidden="true"></span>
+  <div class="acct-head">
+    <span class="acct-tile acct-tile-green" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg></span>
+    <div class="acct-head-text">
+      <h2 class="stats-modal-title" id="accountDeletedTitle">Account deleted</h2>
+      <p class="acct-lead"><span class="acct-name" id="accountDeletedName"></span> has been deleted. Its copy on this device has been removed too.</p>
+    </div>
+  </div>
+    <div class="acct-btns">
+      <button type="button" class="acct-btn primary" onclick="closeAccountDeletedModal()">OK</button>
+    </div>
+  </div>
+</div>

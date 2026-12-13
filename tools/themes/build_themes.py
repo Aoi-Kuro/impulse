@@ -1,19 +1,42 @@
-"""Builds css/themes.css: the redesign's design themes, each with a dark and
-a light version. Impulse (the default) is css/redesign.css itself and has no
-block here.
+"""The colours of the design themes, in one place.
+
+    python tools/themes/build_themes.py           write every file below
+    python tools/themes/build_themes.py --check   only say which are out of step
+
+Edit a palette here and run it. It writes:
+
+    css/themes.css                  the themes on the site and in the editor
+    html/shared/theme-list.html     their names, fonts and preview colours
+                                    (window.RD_THEMES)
+    html/shared/theme-colours.html  the same themes, smaller, for the pages
+                                    that don't load the site's CSS: 404,
+                                    offline, Download and Privacy
+    editor/share-card.css, tools/preview/site-preview.html
+                                    only the block between the two
+                                    "theme colours" comments
 
 Each palette gives the core colours; everything else (borders, lines, chips,
 switches, tinted backgrounds, the Stats activity map) is derived from them in
-one shared block, so every theme is complete by construction. Edit a palette
-here and rerun:  python tools/themes/build_themes.py
+one shared block, so every theme is complete by construction. Impulse (the
+default) is not here: its colours are css/base.css, read from there. After
+changing them there, run this too.
+
+`npm run static` (tools/checks) fails when a file is out of step.
 """
+import json
+import re
+import sys
 from pathlib import Path
 
-# name: display name, fonts, background pattern; dark/light: core colours.
+# name, sans/display/mono: fonts. site_fonts: the Google Fonts it needs that
+# the site loads for every theme anyway (index.html); more_fonts: the rest.
+# dark/light: core colours.
 # keys: bg surface surface2 text text2 muted accent onbtn accent2 good part bad
 #       sets (4 Stats set colours) svgb svgr (figure blue/red) fig (figure bg)
 THEMES = {
     'paper': dict(
+        name='Paper', site_fonts='',
+        more_fonts='family=Literata:wght@400;500;600;700&family=Fraunces:wght@500;600;700',
         sans="'Literata', Georgia, serif", display="'Fraunces', Georgia, serif",
         mono="'Roboto Mono', 'IBM Plex Mono', monospace",
         dark=dict(bg='#1b1712', surface='#25201a', surface2='#2f2920', text='#ece3d3', text2='#d3c7b3',
@@ -26,6 +49,8 @@ THEMES = {
                    sets=['#8c2f1b', '#1f4e79', '#5b6f2a', '#a8741a'], svgb='#1f4e79', svgr='#a3301f', fig='#f4eee2'),
     ),
     'blueprint': dict(
+        name='Blueprint', site_fonts='family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600;700',
+        more_fonts='',
         sans="'IBM Plex Sans', system-ui, sans-serif", display="'IBM Plex Mono', monospace",
         mono="'Roboto Mono', 'IBM Plex Mono', monospace",
         dark=dict(bg='#0b2342', surface='#0f2f58', surface2='#143a6a', text='#e6f1ff', text2='#c3d8f2',
@@ -38,6 +63,8 @@ THEMES = {
                    sets=['#0b5cad', '#c2410c', '#2f855a', '#7c3aed'], svgb='#0b5cad', svgr='#c0262d', fig='#edf3fb'),
     ),
     'chalk': dict(
+        name='Chalkboard', site_fonts='',
+        more_fonts='family=Nunito:wght@400;600;700;800&family=Patrick+Hand',
         sans="'Nunito', system-ui, sans-serif", display="'Patrick Hand', 'Nunito', sans-serif",
         mono="'Roboto Mono', 'Space Mono', monospace",
         dark=dict(bg='#1f2b26', surface='#27362f', surface2='#2f4038', text='#f1f0e8', text2='#d9d8cc',
@@ -50,6 +77,8 @@ THEMES = {
                    sets=['#2f6f4f', '#2a6fb0', '#c2507a', '#b07a00'], svgb='#2a6fb0', svgr='#c2507a', fig='#eef2ed'),
     ),
     'phosphor': dict(
+        name='Phosphor', site_fonts='family=Space+Mono:wght@400;700',
+        more_fonts='family=VT323',
         sans="'Space Mono', monospace", display="'VT323', 'Space Mono', monospace",
         mono="'Space Mono', monospace",
         dark=dict(bg='#090b07', surface='#10150d', surface2='#171d12', text='#b6f39a', text2='#9fdc84',
@@ -62,7 +91,9 @@ THEMES = {
                    sets=['#0f7a2f', '#b35c00', '#1d6fa5', '#9b2c8f'], svgb='#1d6fa5', svgr='#b3261e', fig='#eef3e8'),
     ),
     'twilight': dict(
-        sans="'Quicksand', system-ui, sans-serif", display="'Fredoka', 'Quicksand', sans-serif",
+        name='Twilight', site_fonts='family=Quicksand:wght@400;500;600;700',
+        more_fonts='family=Fredoka:wght@400;500;600;700',
+        sans="'Quicksand', system-ui, sans-serif", display="'Fredoka', 'Fredoka Extra', 'Quicksand', sans-serif",
         mono="'Roboto Mono', 'Space Mono', monospace",
         dark=dict(bg='#1d1730', surface='#282042', surface2='#30284f', text='#f3edff', text2='#d8cff0',
                   muted='#9d92c0', accent='#c4a5ff', onbtn='#1d1730', accent2='#ffb38a',
@@ -125,14 +156,20 @@ def block(sel, v, important=True):
     return sel + ' {\n' + ''.join(f'  {k}: {val}{imp};\n' for k, val in v.items()) + '}\n'
 
 
-out = ['''/* Generated by tools/themes/build_themes.py: edit the palettes there and rerun.
+THEMES_CSS = '''/* Generated by tools/themes/build_themes.py: edit the palettes there and rerun.
    Design themes, each with a dark and a light version. Impulse (the
-   default) is css/redesign.css itself and has no block here. */
-''']
-out.append("""
+   default) is css/base.css itself and has no block here. */
+
+/* The Kazakh letters Fredoka (Twilight's title font) lacks, built from its own
+   shapes by tools/fonts/build_fredoka_extra.py. */
+@font-face { font-family: 'Fredoka Extra'; font-weight: 400; font-display: swap; src: url('/vendor/fonts/fredoka-extra/FredokaExtra-400.woff') format('woff'); unicode-range: U+011E-011F, U+0130, U+015E-015F, U+016A-016B; }
+@font-face { font-family: 'Fredoka Extra'; font-weight: 500; font-display: swap; src: url('/vendor/fonts/fredoka-extra/FredokaExtra-500.woff') format('woff'); unicode-range: U+011E-011F, U+0130, U+015E-015F, U+016A-016B; }
+@font-face { font-family: 'Fredoka Extra'; font-weight: 600; font-display: swap; src: url('/vendor/fonts/fredoka-extra/FredokaExtra-600.woff') format('woff'); unicode-range: U+011E-011F, U+0130, U+015E-015F, U+016A-016B; }
+@font-face { font-family: 'Fredoka Extra'; font-weight: 700; font-display: swap; src: url('/vendor/fonts/fredoka-extra/FredokaExtra-700.woff') format('woff'); unicode-range: U+011E-011F, U+0130, U+015E-015F, U+016A-016B; }
+
 /* What every theme derives from its palette (both versions). html carries
-   data-rd-theme (set in index.html's <head>, so the first paint is right);
-   html[...] body outranks redesign.css's body / body.light blocks. */
+   data-rd-theme (set in html/page/before-paint.html, so the first paint is right);
+   html[...] body outranks base.css's body / body.light blocks. */
 html[data-rd-theme] body {
   --border: color-mix(in srgb, var(--text) 14%, var(--bg)) !important;
   --rd-line: color-mix(in srgb, var(--text) 10%, transparent);
@@ -171,31 +208,166 @@ html[data-rd-theme]:not(.rd-plain-bg) :is(body, #forumScreen, #licenseScreen, #m
   background-size: var(--rd-pattern-size);
   background-attachment: fixed;
 }
+/* Touch screens: a fixed background is repainted on every scrolled frame
+   (scroll lag, user 2026-12-05), so there the dots scroll with the page. */
+@media (pointer: coarse) {
+  /* Not the one-screen gradients (Twilight, Chalk), drawn to the viewport. */
+  html[data-rd-theme]:not(.rd-plain-bg):not([data-rd-theme="twilight"]):not([data-rd-theme="chalk"]) :is(body, #forumScreen, #licenseScreen, #manualScreen, #settingsScreen,
+      #solutionScreen, #reviewScreen, #statsScreen, #choicePage, .loading-screen) { background-attachment: scroll; }
+}
 /* The Stats ML chance map: likely right in the theme's blue, likely wrong
    in its red (the figures' pair, always far apart; the accent can be a red
    itself, as in Paper, and both ends looked the same). */
-html[data-rd-theme] body #statsScreen .am-b4 { background: var(--svg-blue); }
-html[data-rd-theme] body #statsScreen .am-b3 { background: color-mix(in srgb, var(--svg-blue) 50%, transparent); }
-html[data-rd-theme] body #statsScreen .am-b2 { background: var(--rd-none); }
-html[data-rd-theme] body #statsScreen .am-b1 { background: color-mix(in srgb, var(--svg-red) 45%, transparent); }
-html[data-rd-theme] body #statsScreen .am-b0 { background: var(--svg-red); }
+html[data-rd-theme] body :is(#statsScreen, .am-tip) .am-b4 { background: var(--svg-blue); }
+html[data-rd-theme] body :is(#statsScreen, .am-tip) .am-b3 { background: color-mix(in srgb, var(--svg-blue) 50%, transparent); }
+html[data-rd-theme] body :is(#statsScreen, .am-tip) .am-b2 { background: var(--rd-none); }
+html[data-rd-theme] body :is(#statsScreen, .am-tip) .am-b1 { background: color-mix(in srgb, var(--svg-red) 45%, transparent); }
+html[data-rd-theme] body :is(#statsScreen, .am-tip) .am-b0 { background: var(--svg-red); }
 html[data-rd-theme] body #statsScreen .am-solved::after { background: var(--rd-on-btn); }
 html[data-rd-theme] body #statsScreen .am-missed::after { border-color: var(--rd-on-btn); }
+'''
+
+
+def themes_css():
+    out = [THEMES_CSS]
+    for tid, t in THEMES.items():
+        fonts = {'--sans': t['sans'], '--mono': t['mono'], '--rd-theme-display': t['display']}
+        out.append(f'\n/* ── {tid} ── */\n')
+        out.append(block(f'html[data-rd-theme="{tid}"] body', {**palette(t['dark'], False), **fonts}))
+        out.append(block(f'html[data-rd-theme="{tid}"] body.light', palette(t['light'], True)))
+        if tid in PATTERNS:
+            img, size = PATTERNS[tid]
+            out.append(f'html[data-rd-theme="{tid}"] body {{ --rd-pattern: {img}; --rd-pattern-size: {size}; }}\n')
+    # The user's chosen font (Settings > Font) still wins over the theme's;
+    # html/page/before-paint.html sets --sans/--mono only, so headings follow it too.
+    out.append('\nhtml[data-rd-theme][data-ui-font] body { --font-display: var(--ui-font); }\n')
+    return ''.join(out)
+
+
+def impulse():
+    """Impulse's dark and light colours, read from css/base.css, with the
+    palettes' names for them."""
+    css = re.sub(r'/\*.*?\*/', '', read('css/base.css'), flags=re.S)
+    found = {}
+    for sel, body in re.findall(r'^(body(?:\.light)?) \{(.*?)^\}', css, re.S | re.M):
+        for name, value in re.findall(r'(--[\w-]+):\s*([^;!]+?)\s*(?:!important)?;', body):
+            found.setdefault((sel, name), value)
+    button = dict(re.findall(r'(--rd-(?:btn|on-btn)):\s*(#[0-9a-fA-F]{6});', css))
+    names = {'bg': '--bg', 'surface': '--surface', 'surface2': '--surface-2', 'text': '--text', 'muted': '--muted',
+             'accent': '--accent', 'accent2': '--accent2', 'part': '--partial', 'svgb': '--svg-blue', 'svgr': '--svg-red'}
+    try:
+        return {mode: {**{k: found[sel, v] for k, v in names.items()}, 'btn': button['--rd-btn'], 'onbtn': button['--rd-on-btn']}
+                for mode, sel in (('dark', 'body'), ('light', 'body.light'))}
+    except KeyError as e:
+        raise SystemExit(f'css/base.css: no {e} where Impulse\'s colours are expected')
+
+
+# ── html/shared/theme-list.html ──
+def theme_list():
+    own = impulse()
+    # A Settings tile: page, card, text, accent. Impulse's light one shows the
+    # button blue, the colour the eye meets first there.
+    rows = [dict(id='default', name='{{site.appName}}', siteFonts='', fonts='', sans='', display="'Inter Tight', sans-serif",
+                 dark=[own['dark'][k] for k in ('bg', 'surface2', 'text', 'accent')],
+                 light=[own['light'][k] for k in ('bg', 'surface2', 'text', 'btn')])]
+    for tid, t in THEMES.items():
+        rows.append(dict(id=tid, name=t['name'], siteFonts=t['site_fonts'], fonts=t['more_fonts'], sans=t['sans'], display=t['display'],
+                         **{mode: [t[mode][k] for k in ('bg', 'surface2', 'text', 'accent')] for mode in ('dark', 'light')}))
+    return f"""<!-- Generated by tools/themes/build_themes.py: edit the themes there and rerun. -->
+<script>
+  // The design themes. dark and light are a small preview: page, card, text,
+  // accent. siteFonts and fonts are the Google Fonts a theme uses: the site
+  // loads the first for every theme anyway, other pages need both.
+  window.RD_THEMES = [
+{',{0}'.format(chr(10)).join('    ' + json.dumps(r, ensure_ascii=False) for r in rows)}
+  ];
+</script>
+"""
+
+
+# ── html/shared/theme-colours.html ──
+def page_colours(p):
+    return {'--bg': p['bg'], '--surface': p['surface'], '--tb-surface': p['surface'], '--text': p['text'], '--sec': p['muted'],
+            '--accent': p['accent'], '--accent2': p['accent2'], '--btn': p.get('btn', p['accent']), '--on-btn': p['onbtn']}
+
+
+def rule(sel, v, end=''):
+    return f'  {sel} {{ ' + ' '.join(f'{k}: {val}{end};' for k, val in v.items()) + ' }\n'
+
+
+def theme_colours():
+    own = impulse()
+    out = ["""<!-- Generated by tools/themes/build_themes.py: edit the themes there and rerun
+     (Impulse's own colours: css/base.css). -->
+<style>
+""", rule(':root', page_colours(own['dark'])), rule('html.light', page_colours(own['light']))]
+    for tid, t in THEMES.items():
+        for mode, sel in (('dark', f'html[data-rd-theme="{tid}"]'), ('light', f'html.light[data-rd-theme="{tid}"]')):
+            out.append(rule(sel, page_colours(t[mode]), ' !important'))
+    known = ', '.join(f'[data-rd-theme="{tid}"]' for tid in THEMES)
+    out.append(f"  /* A page's own --chip, --pill and --bar, in the theme's colours. */\n  html:is({known}) {{\n" + """    --chip: color-mix(in srgb, var(--text) 9%, var(--surface)) !important;
+    --pill: color-mix(in srgb, var(--surface) 88%, transparent) !important;
+    --bar: color-mix(in srgb, var(--surface) 85%, transparent) !important;
+  }
 """)
+    for tid, (img, size) in PATTERNS.items():
+        out.append(f'  html[data-rd-theme="{tid}"]:not(.rd-plain-bg) body {{ background-image: {img}; background-size: {size}; background-attachment: fixed; }}\n')
+    # One-screen gradients stay fixed on a touch screen, as in themes.css.
+    scroll = ', '.join(f'html[data-rd-theme="{tid}"]:not(.rd-plain-bg) body' for tid, (_, size) in PATTERNS.items() if tid not in ('twilight', 'chalk'))
+    out.append(f'  @media (pointer: coarse) {{ {scroll} {{ background-attachment: scroll; }} }}\n</style>\n')
+    return ''.join(out)
 
-for tid, t in THEMES.items():
-    fonts = {'--sans': t['sans'], '--mono': t['mono'], '--rd-theme-display': t['display']}
-    out.append(f'\n/* ── {tid} ── */\n')
-    out.append(block(f'html[data-rd-theme="{tid}"] body', {**palette(t['dark'], False), **fonts}))
-    out.append(block(f'html[data-rd-theme="{tid}"] body.light', palette(t['light'], True)))
-    if tid in PATTERNS:
-        img, size = PATTERNS[tid]
-        out.append(f'html[data-rd-theme="{tid}"] body {{ --rd-pattern: {img}; --rd-pattern-size: {size}; }}\n')
 
-# The user's chosen font (Settings > Font) still wins over the theme's;
-# index.html's rule sets --sans/--mono only, so headings follow it too.
-out.append('\nhtml[data-rd-theme][data-ui-font] body { --font-display: var(--ui-font); }\n')
+# ── One theme's colours inside a hand-written file ──
+MARKED = re.compile(r'(/\* theme colours: (\w+) (dark|light), written by tools/themes/build_themes\.py \*/\n)(.*?)([ \t]*/\* end of theme colours \*/)', re.S)
 
-root = Path(__file__).resolve().parents[2]
-(root / 'css' / 'themes.css').write_text(''.join(out), encoding='utf-8')
-print('wrote css/themes.css', sum(len(x) for x in out), 'chars')
+
+def marked(path):
+    def fill(m):
+        p = THEMES[m.group(2)][m.group(3)]
+        v = {'--bg': p['bg'], '--surface': p['surface'], '--text': p['text'], '--text2': p['text2'], '--muted': p['muted'],
+             '--accent': p['accent'], '--accent-rgb': rgb(p['accent']), '--accent2': p['accent2'], '--accent2-rgb': rgb(p['accent2']),
+             '--svg-blue': p['svgb'], '--svg-red': p['svgr']}
+        pad = re.match(r'[ \t]*', m.group(5)).group(0)
+        wanted = re.findall(r'(--[\w-]+):', m.group(4))
+        return m.group(1) + ''.join(f'{pad}{k}: {v[k]};\n' for k in wanted) + m.group(5)
+    text, n = MARKED.subn(fill, read(path))
+    if n != 1:
+        raise SystemExit(f'{path}: expected one "theme colours" block, found {n}')
+    return text
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+def files():
+    return {
+        'css/themes.css': themes_css(),
+        'html/shared/theme-list.html': theme_list(),
+        'html/shared/theme-colours.html': theme_colours(),
+        'editor/share-card.css': marked('editor/share-card.css'),
+        'tools/preview/site-preview.html': marked('tools/preview/site-preview.html'),
+    }
+
+
+def main():
+    check = sys.argv[1:] == ['--check']
+    if sys.argv[1:] and not check:
+        raise SystemExit(__doc__)
+    stale = [path for path, text in files().items() if not (ROOT / path).is_file() or read(path) != text]
+    if check:
+        if stale:
+            raise SystemExit('Out of step with tools/themes/build_themes.py (run it): ' + ', '.join(stale))
+        print('The themes are in step.')
+        return
+    for path in stale:
+        (ROOT / path).write_text(files()[path], encoding='utf-8')
+    print('Wrote ' + ', '.join(stale) if stale else 'Nothing to change.')
+
+
+if __name__ == '__main__':
+    main()

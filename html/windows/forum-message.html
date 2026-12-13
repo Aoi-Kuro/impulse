@@ -1,0 +1,36 @@
+<!-- ── Forum: edit message modal ── -->
+<div class="stats-modal-backdrop" id="forumEditMessageModalBackdrop" onclick="if(event.target===this) closeForumEditMessageModal()">
+  <div class="stats-modal-box">
+    <div class="stats-modal-title">Edit message</div>
+    <div class="forum-composer-scope-row" style="margin-bottom:0.5rem;">
+      <select id="forumEditQuizSelect" class="forum-scope-select" onchange="onForumEditQuizChange()">
+        <option value="global">🌐 Global</option>
+      </select>
+      <select id="forumEditProblemSelect" class="forum-scope-select" style="display:none;" onchange="onForumEditProblemChange()"></select>
+    </div>
+    <textarea id="forumEditBodyInput" class="forum-body-input forum-edit-body-input" maxlength="1000" rows="3"></textarea>
+    <div class="forum-composer-status" id="forumEditMessageStatus"></div>
+    
+    <div class="stats-modal-actions">
+      <button class="stats-modal-btn" onclick="closeForumEditMessageModal()">Cancel</button>
+      <button class="stats-modal-btn primary" onclick="submitForumEditMessage()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Forum: mention profile popup (tapping an @name chip in a message) ──
+     Deliberately its own markup/classes (forum-profile-modal-*), not
+     stats-modal-box like the other modals below — that class is the same
+     "Import Stats" merge-modal skin used for claim/PIN/rename/exit-device/
+     edit-message dialogs too, so reusing it here made this popup visually
+     read as "the Stats screen" opening rather than a person's profile. -->
+<div class="stats-modal-backdrop" id="forumMentionModalBackdrop" onclick="if(event.target===this) closeForumMentionProfile()">
+  <div class="forum-profile-modal-box rd-small-dlg rd-profile" role="dialog" aria-labelledby="forumMentionModalName">
+    <div class="forum-profile-modal-avatar" id="forumMentionModalAvatar" aria-hidden="true"></div>
+    <div class="forum-profile-modal-name" id="forumMentionModalName">—</div>
+    <div class="forum-profile-modal-stats" id="forumMentionModalBody">Loading…</div>
+    <div class="rd-dlg-btns">
+      <button type="button" class="acct-btn primary" onclick="closeForumMentionProfile()">Close</button>
+    </div>
+  </div>
+</div>

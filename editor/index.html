@@ -43,7 +43,7 @@
     window.MathJax = {
       tex: {
         inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']],
-        // Site-wide LaTeX macros — keep identical in index.html, offline.html and editor/index.html (and the TikZ preamble in editor/editor.js).
+        // Site-wide LaTeX macros — keep identical in html/page/mathjax.html, offline.html and editor/index.html (and the TikZ preamble in editor/editor.js).
         macros: {
           dd:   ['\\mathrm{d}#1', 1],                                        // \dd{x}
           dv:   ['\\frac{\\mathrm{d}^{#1}#2}{\\mathrm{d}#3^{#1}}', 3, ''],  // \dv{x}{t}, \dv[2]{x}{t}
@@ -55,20 +55,20 @@
         }
       },
       // displayOverflow: wide display equations (with their \tag) scroll — same as index.html.
-      // fontPath: the font's on-demand glyph files, served locally — see index.html.
+      // fontPath: the font's on-demand glyph files, served locally — see html/page/mathjax.html.
       chtml: { fontURL: 'vendor/mathjax/fonts/woff', fontPath: '[mathjax]/stix2-font', displayOverflow: 'scroll' },
       options: {
         skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
         enableMenu: false,
-        // No speech or braille from MathJax, our own label instead: see index.html.
+        // No speech or braille from MathJax, our own label instead: see html/page/mathjax.html.
         enableEnrichment: false, enableSpeech: false, enableBraille: false, enableExplorer: false, enableComplexity: false,
         renderActions: { label: [155, (doc) => { for (const m of doc.math) if (window.labelMath) labelMath(m); }, (m) => { if (window.labelMath) labelMath(m); }] },
         menuOptions: { settings: { assistiveMml: false, collapsible: false, explorer: false, speech: false, braille: false, enrich: false, inTabOrder: false } }
       },
-      // One failed typeset must not fail every later one — see index.html.
+      // One failed typeset must not fail every later one — see html/page/mathjax.html.
       startup: { typeset: false, ready() {
         MathJax.startup.defaultReady();
-        // Drop MathJax's entries for equations no longer in the page (they kept whole rebuilt screens in memory); rendered output untouched. Same as index.html.
+        // Drop MathJax's entries for equations no longer in the page (they kept whole rebuilt screens in memory); rendered output untouched. Same as html/page/mathjax.html.
         const pruneDetachedMath = () => { try { const list = MathJax.startup.document.math, dead = []; for (const item of list) { const node = item.typesetRoot || (item.start && item.start.node); if (node && !node.isConnected) dead.push(item); } if (dead.length) list.remove(...dead); } catch (e) {} };
         const typeset = MathJax.typesetPromise;
         MathJax.typesetPromise = (elements) => { MathJax.startup.promise = MathJax.startup.promise.then(pruneDetachedMath); const p = typeset(elements); MathJax.startup.promise = p.catch(() => { MathJax.typesetClear(elements); }); return p; };
@@ -77,28 +77,23 @@
     };
   });
 </script>
+<!-- include: html/shared/theme-list.html -->
+<!-- include: html/shared/ui-fonts.html -->
 <script>
-  // Same as the site's <head> (index.html): design theme, UI font, colour
+  // Same as the site's <head> (html/page/before-paint.html): design theme, UI font, colour
   // correction and reduce motion before the first paint. Keep in step, except
-  // that each theme lists its text font here too: index.html loads those
+  // that a theme's siteFonts are fetched here too: the site loads those
   // (Quicksand, Space Mono, IBM Plex) for every theme in its own links.
   (function () {
-    var THEMES = [
-      { id: 'default',   name: 'Impulse',    fonts: '' },
-      { id: 'paper',     name: 'Paper',      fonts: 'family=Literata:wght@400;500;600;700&family=Fraunces:wght@500;600;700' },
-      { id: 'blueprint', name: 'Blueprint',  fonts: 'family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600;700' },
-      { id: 'chalk',     name: 'Chalkboard', fonts: 'family=Nunito:wght@400;600;700;800&family=Patrick+Hand' },
-      { id: 'phosphor',  name: 'Phosphor',   fonts: 'family=Space+Mono:wght@400;700&family=VT323' },
-      { id: 'twilight',  name: 'Twilight',   fonts: 'family=Quicksand:wght@400;500;600;700&family=Fredoka:wght@400;500;600;700' }
-    ];
-    window.RD_THEMES = THEMES;
+    var THEMES = window.RD_THEMES;
     var loaded = {};
     function loadFonts(t) {
-      if (!t.fonts || loaded[t.id]) return;
+      var fonts = [t.siteFonts, t.fonts].filter(Boolean).join('&');
+      if (!fonts || loaded[t.id]) return;
       loaded[t.id] = true;
       var link = document.createElement('link');
       link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/css2?' + t.fonts + '&display=swap';
+      link.href = 'https://fonts.googleapis.com/css2?' + fonts + '&display=swap';
       document.head.appendChild(link);
     }
     window.loadRdThemeFonts = function () { for (var i = 0; i < THEMES.length; i++) loadFonts(THEMES[i]); };
@@ -113,17 +108,7 @@
     };
     try { window.applyRdTheme(localStorage.getItem('flux_rd_theme')); } catch (e) {}
 
-    var FONTS = [
-      { id: 'theme',    name: "Theme's font" },
-      { id: 'atkinson', name: 'Atkinson Hyperlegible', family: 'Atkinson Hyperlegible Next', weights: '300;400;600;700' },
-      { id: 'golos',    name: 'Golos Text',            family: 'Golos Text',                 weights: '400;600;700' },
-      { id: 'hanken',   name: 'Hanken Grotesk',        family: 'Hanken Grotesk',             weights: '300;400;600;700' },
-      { id: 'mona',     name: 'Mona Sans',             family: 'Mona Sans',                  weights: '300;400;600;700' },
-      { id: 'inter',    name: 'Inter',                 family: 'Inter',                      weights: '300;400;500;600;700' },
-      { id: 'outfit',   name: 'Outfit',                family: 'Outfit',                     weights: '300;400;600;700' },
-      { id: 'source',   name: 'Source Sans 3',         family: 'Source Sans 3',              weights: '300;400;600;700' }
-    ];
-    window.UI_FONT_OPTIONS = FONTS;
+    var FONTS = window.UI_FONT_OPTIONS;
     var style = null, sheets = {};
     function loadFont(f) {
       var href = 'https://fonts.googleapis.com/css2?family=' + f.family.replace(/ /g, '+') + ':wght@' + f.weights + '&display=swap';
@@ -169,7 +154,7 @@
 
 <!-- Settings > Display > Icons (Classic), shared with the site: first in
      <body> so it wraps every emoji before anything paints. -->
-<script src="/js/icons.js"></script>
+<script src="/js/core/icons.js"></script>
 
 <!-- Colour correction filters (Settings > Colour correction), same as the site. -->
 <svg class="color-correction-filters" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
@@ -238,12 +223,9 @@
   </nav>
 </header>
 
-<!-- Old controls the theme code (js/themes.js, editor.js) still reaches for. -->
+<!-- The old day/night switch, which toggleTheme (editor.js) still flips. -->
 <div class="edx-compat" hidden>
   <div class="toggle-track" id="themeTrack"></div>
-  <div class="theme-panel" id="themePanel"><div class="theme-grid" id="themeGrid"></div><button id="customThemeBtn"></button></div>
-  <div id="customThemeOverlay"></div>
-  <button id="paletteBtn"></button>
 </div>
 
 <!-- ── Key gate (shown only when no key is stored) ── -->
@@ -594,17 +576,17 @@
 </div>
 
 <!-- Day/night + theme engine. -->
-<script src="/js/course-config.js"></script>
-<script src="/js/site-config.js"></script>
-<script src="/js/db-status.js"></script>
-<script src="/js/theme-colors.js"></script>
-<script src="/js/themes.js"></script>
-<script src="/js/math-speech.js"></script>
-<script src="/js/math-render.js"></script>
+<script src="/js/core/course-config.js"></script>
+<script src="/js/core/site-config.js"></script>
+<script src="/js/core/db-status.js"></script>
+<script src="/js/core/theme-colors.js"></script>
+<script src="/js/core/themes.js"></script>
+<script src="/js/maths/math-speech.js"></script>
+<script src="/js/maths/math-render.js"></script>
 <script src="/vendor/dompurify/purify.min.js"></script>
-<script src="/js/figure.js"></script>
+<script src="/js/maths/figure.js"></script>
 <script src="/editor/svg-figure.js"></script>
-<script src="/js/solution-render.js"></script>
+<script src="/js/maths/solution-render.js"></script>
 <script src="/vendor/html-to-image/html-to-image.min.js"></script>
 <script src="/editor/share-card.js"></script>
 <script src="/vendor/tikzjax/tikzjax.js"></script>
@@ -612,9 +594,9 @@
      database (localStorage only) — same methods, nothing shared. -->
 <script src="/editor/store.js"></script>
 <script src="/editor/highlight.js"></script>
-<script src="/js/scrollbars.js"></script>
-<script src="/js/rd-motion.js"></script>
-<script src="/js/holiday-art.js"></script>
+<script src="/js/core/scrollbars.js"></script>
+<script src="/js/core/rd-motion.js"></script>
+<script src="/js/home/holiday-art.js"></script>
 <script src="/editor/editor.js"></script>
 <script src="/editor/editor-rd.js"></script>
 <script src="/editor/manual.js"></script>

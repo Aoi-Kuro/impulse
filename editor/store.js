@@ -5,7 +5,7 @@
 
    Every call goes to the solutions-admin Edge Function (see
    superbase/edge-functions/solutions-admin.ts) with the editor's access
-   key in the POST body — the same place forum.js and attempts-sync.js
+   key in the POST body — the same place forum-send.js and attempts-sync.js
    send device_secret, and never in the URL, where it would land in
    history, referrer headers and server logs. A custom request header
    would be just as private, but it makes the browser send a CORS
@@ -18,7 +18,7 @@
    status = 'published'. This file is for the editor's own work, which
    needs to see drafts and write.
 
-   SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY come from js/course-config.js,
+   SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY come from js/core/course-config.js,
    so this file is automatically per-course.
 
    To work without a backend (layout work, demos), load

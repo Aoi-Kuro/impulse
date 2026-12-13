@@ -1,0 +1,36 @@
+<!-- ── Settings screen ──
+     Phase 0: infra only — storage/migration layer + panel shell + one
+     dummy "wiring test" toggle proving the full loop (click -> save ->
+     reload -> persists) works. Real toggles land in later phases; see
+     SETTINGS_DEFAULTS in js/screens/settings.js for the registry they get added
+     to. Structurally mirrors #manualScreen (same open/close animation,
+     same header layout) — see openSettingsScreen/closeSettingsScreen in
+     js/screens/settings.js. -->
+<div id="settingsScreen">
+  <!-- The canvas's Settings board: ‹ Settings, then a side column (search,
+       the four sections) and the rows, a card per heading
+       (renderSettingsScreen in js/screens/settings.js). Phones stack the two. -->
+  <div class="settings-wrap">
+    <div class="rd-title-row set-title-row">
+      <button type="button" class="rd-back" onclick="closeSettingsScreen()" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+      <h1 class="set-title" id="settingsTitle">Settings</h1>
+    </div>
+    <div class="set-layout">
+      <aside class="set-side">
+        <!-- Typing shows the matching rows in place of the section
+             (js/screens/settings-search.js). -->
+        <label class="set-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input type="search" id="settingsSideSearch" placeholder="Search settings" aria-label="Search settings"
+                 autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        </label>
+        <nav class="settings-tabs" id="settingsTabs" aria-label="Settings sections">
+          <!-- Rendered by renderSettingsTabs() in js/screens/settings.js -->
+        </nav>
+      </aside>
+      <div class="settings-body" id="settingsBody">
+        <!-- Rendered by renderSettingsBody() in js/screens/settings.js -->
+      </div>
+    </div>
+  </div>
+</div>

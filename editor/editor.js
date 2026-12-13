@@ -9,10 +9,9 @@ function toggleTheme() {
   const isLight = document.body.classList.toggle('light');
   document.getElementById('themeTrack').classList.toggle('on', isLight);
   localStorage.setItem(STORAGE_PREFIX + '-theme', isLight ? 'light' : 'dark');
-  if (window.__applyCustomOnModeChange) window.__applyCustomOnModeChange();
   if (window.__updateOnColorVars) window.__updateOnColorVars();
 }
-// 🌙 / ☀️ beside the switch, as on the site (js/quiz-engine.js).
+// 🌙 / ☀️ beside the switch, as on the site (js/core/light-dark.js).
 function setThemeMode(light) {
   if (document.body.classList.contains('light') !== light) toggleTheme();
 }
@@ -21,7 +20,6 @@ function setThemeMode(light) {
     document.body.classList.add('light');
     document.getElementById('themeTrack').classList.add('on');
   }
-  if (window.__applyCustomOnModeChange) window.__applyCustomOnModeChange();
   if (window.__updateOnColorVars) window.__updateOnColorVars();
 })();
 
@@ -956,13 +954,11 @@ function setThemeMode(light) {
      Shows the five figure colours as they will actually render, in every
      theme and in both night and day.
 
-     The values are MEASURED, not hard-coded: presets live as CSS rules on
-     body[data-theme=…] / body.light, and surface, border and muted are
-     derived from bg and text, so the only way to get the real numbers is
-     to ask the browser. Each theme is applied to <body> and read back in
-     one synchronous pass, then the original is restored before the browser
+     The values are MEASURED, not copied here: each theme is put on the
+     page (window.applyRdTheme) and its colours read back in one
+     synchronous pass, then the original is restored before the browser
      paints — so nothing flickers and the list can never drift out of step
-     with css/style.css. */
+     with css/themes.css. */
   // svg: what an SVG figure writes for it (none = not available there).
   const FIG_COLORS = [
     { key: 'text',    label: 'text',      note: 'default | ctext', svg: '#000' },
@@ -982,29 +978,8 @@ function setThemeMode(light) {
     // reading below restyles this whole page twelve times (about 2 s).
     if (window.edxThemeCache) return window.edxThemeCache;
     const body = document.body;
-    // The redesign's themes are data-rd-theme on <html> (css/themes.css).
-    if (window.RD_THEMES && window.applyRdTheme) {
-      const root = document.documentElement;
-      const prevRd = root.getAttribute('data-rd-theme') || 'default';
-      const prevLightRd = body.classList.contains('light');
-      const readRd = () => {
-        const cs = getComputedStyle(body);
-        const v = (n) => cs.getPropertyValue(n).trim();
-        return { bg: v('--bg'), surface: v('--surface'), text: v('--text'),
-                 accent: v('--accent'), accent2: v('--accent2'), border: v('--border') };
-      };
-      const outRd = window.RD_THEMES.map((t) => {
-        const entry = { id: t.id, name: t.name };
-        window.applyRdTheme(t.id);
-        ['night', 'day'].forEach((mode) => { body.classList.toggle('light', mode === 'day'); entry[mode] = readRd(); });
-        return entry;
-      });
-      window.applyRdTheme(prevRd);
-      body.classList.toggle('light', prevLightRd);
-      if (typeof updateOnColorVars === 'function') updateOnColorVars();
-      return outRd;
-    }
-    const prevTheme = body.getAttribute('data-theme');
+    const root = document.documentElement;
+    const prevTheme = root.getAttribute('data-rd-theme') || 'default';
     const prevLight = body.classList.contains('light');
     const read = () => {
       const cs = getComputedStyle(body);
@@ -1012,38 +987,15 @@ function setThemeMode(light) {
       return { bg: v('--bg'), surface: v('--surface'), text: v('--text'),
                accent: v('--accent'), accent2: v('--accent2'), border: v('--border') };
     };
-
-    const list = (typeof THEMES !== 'undefined' ? THEMES : [{ id: 'default', name: 'Default' }])
-      .map((t) => ({ id: t.id, name: t.name }));
-    list.push({ id: 'custom', name: 'Custom' });
-
-    const out = [];
-    list.forEach((t) => {
+    const out = window.RD_THEMES.map((t) => {
       const entry = { id: t.id, name: t.name };
-      ['night', 'day'].forEach((mode) => {
-        body.classList.toggle('light', mode === 'day');
-        if (t.id === 'custom') {
-          // Custom lives in inline style vars, applied per mode.
-          body.removeAttribute('data-theme');
-          if (typeof applyCustomForCurrentMode === 'function') applyCustomForCurrentMode();
-        } else {
-          if (typeof clearCustomVars === 'function') clearCustomVars();
-          if (t.id === 'default') body.removeAttribute('data-theme');
-          else body.setAttribute('data-theme', t.id);
-        }
-        entry[mode] = read();
-      });
-      out.push(entry);
+      window.applyRdTheme(t.id);
+      ['night', 'day'].forEach((mode) => { body.classList.toggle('light', mode === 'day'); entry[mode] = read(); });
+      return entry;
     });
-
-    // put everything back exactly as it was
-    if (typeof clearCustomVars === 'function') clearCustomVars();
+    window.applyRdTheme(prevTheme);
     body.classList.toggle('light', prevLight);
-    if (prevTheme) body.setAttribute('data-theme', prevTheme);
-    else body.removeAttribute('data-theme');
-    if (!prevTheme && typeof getColorTheme === 'function' && getColorTheme() === 'custom'
-        && typeof applyCustomForCurrentMode === 'function') applyCustomForCurrentMode();
-    if (typeof updateOnColorVars === 'function') updateOnColorVars();
+    updateOnColorVars();
     return out;
   }
 
@@ -1829,11 +1781,11 @@ function setThemeMode(light) {
      from its own source, and is worked out automatically from:
        • the packages, libraries and preamble in TZ (top of this file);
        • the SVG clean-up code: figNormalizeSvg and the helpers it uses
-         (_figCanonColor, FIG_COLOR_ATTRS) in js/figure.js;
+         (_figCanonColor, FIG_COLOR_ATTRS) in js/maths/figure.js;
        • TikZJax's own scripts (TIKZJAX_FILES), read back as loaded;
        • FIG_BUILD_VERSION, bumped by hand only for what none of the above
          can see — TikZJax's TeX data (core.dump.gz, tex.wasm.gz, tex_files).
-     It is used twice, the same way js/math-cache.js uses MATH_CACHE_SCHEMA:
+     It is used twice, the same way js/maths/math-cache.js uses MATH_CACHE_SCHEMA:
        • in every persistent cache key below, so any of those changes simply
          misses the cache and recompiles — a fix to the clean-up code takes
          effect without anyone remembering to bump a number;
@@ -1843,7 +1795,7 @@ function setThemeMode(light) {
      If the TikZJax scripts can't be read, figBuild stays null ("unknown"):
      nothing is stamped or flagged and the persistent cache is skipped, so a
      guess is never recorded as the current setup.
-     Note: js/figure.js is minified for deployment, so a local copy of the
+     Note: js/maths/figure.js is minified for deployment, so a local copy of the
      editor and the deployed one have different stamps. */
   const FIG_BUILD_VERSION = 1;
   const TIKZJAX_FILES = ['/vendor/tikzjax/tikzjax.js', '/vendor/tikzjax/run-tex.js'];
@@ -2796,7 +2748,7 @@ function setThemeMode(light) {
 
   // Hash of the problem the solution was written against (text + accepted
   // answer), stored with the row so a solution can be flagged stale if the
-  // problem is edited later. Same idea as js/math-cache.js's hashing.
+  // problem is edited later. Same idea as js/maths/math-cache.js's hashing.
   async function problemHashOf(p) {
     const src = `${p.text}\u0000${JSON.stringify(p.answer)}\u0000${JSON.stringify(p.units || [])}`;
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(src));
@@ -4789,7 +4741,7 @@ function setThemeMode(light) {
      Pale "13.3.0 | 1.0.1 | L4" in the top bar: site, editor, and this key's
      access level (see setMe). site-version.json
      holds two numbers: "version", the main site's (the one CURRENT_VERSION in
-     js/quiz-engine.js is compared with), and "editor", bumped for a release
+     js/core/update-check.js is compared with), and "editor", bumped for a release
      that changes only the editor — so editors can get an update without
      every student being asked to reload. The editor shares the site's code
      (figure.js, solution-render.js, course-config.js, ...), so a new site
@@ -4805,7 +4757,7 @@ function setThemeMode(light) {
      reload never touches (they are flushed first, see flushDrafts). Only the
      service worker's file cache is cleared, the same way the main site does,
      so one reload is enough to get the new files. */
-  const VERSION_URL = '/site-version.json';   // not version.json: see VERSION_MANIFEST_URL in js/quiz-engine.js
+  const VERSION_URL = '/site-version.json';   // not version.json: see VERSION_MANIFEST_URL in js/core/update-check.js
   const VERSION_CHECK_MS = 5 * 60 * 1000;
   let versionsAtLoad = null;             // { site, editor } as first read
   let editorOutdated = false;            // either number moved on since this window loaded
@@ -4899,10 +4851,10 @@ function setThemeMode(light) {
   /* ───────────────────────── site identicon ─────────────────────────
      The forum identicon of whoever is signed in on the main site in this
      browser, shown after the @name. Read-only use of the main site's own
-     storage (same origin, js/forum.js): the claimed nickname, and its avatar
+     storage (same origin, js/forum/forum-account.js): the claimed nickname, and its avatar
      cache, keyed by lowercased nickname. A cache miss is fetched from
      DiceBear with the same URL and seed the site uses (claim-nickname.ts)
-     and written back into that cache, as forum.js itself would.
+     and written back into that cache, as forum-avatars.js itself would.
      Nothing shows if no nickname is claimed here. */
   const SITE_NICK_KEY = P + '_forum_nickname';
   const SITE_AVATAR_CACHE_KEY = P + '_forum_avatar_cache';

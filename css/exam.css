@@ -1,0 +1,1944 @@
+/* css/exam.css
+   The problem cards, also used by Entire set and past attempts, and the
+   practice exam around them: filter, clock, results and the Review tab
+   (js/exam/exam.js and the other js/exam-*.js). */
+
+.filter-active-note {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--partial);
+  margin-top: 0.5rem;
+}
+
+/* Random quiz and Entire Set headers: the text on the left, the ✕ back
+   to the main menu on the right, centred on the title. A grid
+   rather than a wrapper div, so #quizHeader h1 / #solveAllHeader h1
+   (renamed per course by js/home/set-picker.js) keep their markup. */
+.quiz-title-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+}
+.quiz-title-header > * { grid-column: 1; }
+
+.problem-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: calc(6px * var(--radius-mult));
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+
+.card-header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  padding: 0.8rem 1.1rem 0.55rem;
+  border-bottom: 1px solid var(--border);
+}
+
+/* ── Answer row ── */
+.answer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 1.1rem 0.8rem;
+  flex-wrap: wrap;
+}
+
+.answer-label {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.feedback.correct-fb  { color: var(--correct); }
+.feedback.partial-fb  { color: var(--partial); }
+.feedback.wrong-fb    { color: var(--wrong);   }
+
+.pts-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: calc(2px * var(--radius-mult));
+  margin-left: 0.4rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.pts-full    { background: rgba(var(--correct-rgb),0.15);  color: var(--correct); }
+.pts-partial { background: rgba(var(--partial-rgb),0.15); color: var(--partial); }
+.pts-zero    { background: rgba(var(--wrong-rgb),0.12);  color: var(--wrong);   }
+
+/* Full-screen toggle next to "New exam ↺" (toggleQuizFullscreen in
+   js/exam/exam-fullscreen.js): an icon-only button as tall as its neighbours. */
+.quiz-fs-btn {
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.75rem;
+}
+.quiz-fs-btn[hidden] { display: none; }
+.quiz-fs-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.quiz-fs-btn .quiz-fs-exit,
+.quiz-fs-btn.is-fullscreen .quiz-fs-enter { display: none; }
+.quiz-fs-btn.is-fullscreen .quiz-fs-exit { display: block; }
+html.lockdown .quiz-fs-btn { display: none; }
+.btn-primary   { background: var(--accent); color: var(--on-accent, var(--chrome-dark)); font-weight: 600; }
+.btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+
+/* ── Topic Selector ── */
+/* At the top of the practice exam, under the header line: the header leaves
+   1.8rem under itself, the cards are 1.4rem apart (main's gap), so up by
+   the difference and the same 1.4rem down to the first box or card. */
+.topic-selector-wrap {
+  position: relative;
+  max-width: 760px;
+  margin: -0.4rem auto 1.4rem;
+}
+/* The bar that names the chosen filter and opens it (toggleFilterPanel). */
+.filter-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: calc(6px * var(--radius-mult));
+  padding: 0.65rem 1.1rem;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  transition: border-color 0.2s;
+}
+.filter-toggle:hover { border-color: var(--muted); }
+.filter-toggle-chevron {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.2s;
+}
+.topic-selector-wrap:not(.collapsed) .filter-toggle-chevron { transform: rotate(90deg); }
+.filter-toggle-title { flex-shrink: 0; }
+.filter-toggle-state {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+/* Changes wait for a new draw: the Apply row at the bottom of the box, and
+   the selected tab of a changed set pulsing slowly until applied
+   (_syncFilterPending, js/exam/exam-filter.js). */
+.filter-apply-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  margin-top: 0.2rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+/* Reset on the left of the row: in flow here, not pinned to the corner,
+   so the first heading no longer keeps room for it. */
+.filter-body .topic-selector-header:first-child { padding-right: 0; }
+/* …and, beside Apply on the right, the same size as it. The two stay
+   together (one group) when a narrow screen wraps the row. */
+.filter-apply-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.filter-apply-row .filter-reset-btn {
+  position: relative;
+  top: 0;
+  right: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  padding: 0.6rem 1.35rem;
+}
+/* Black and white: solid in the text colour while there is something to
+   apply, a grey outline when the exam already uses this filter. */
+.filter-apply-btn {
+  background: var(--text);
+  color: var(--bg);
+  border: 1px solid var(--text);
+  font-weight: 600;
+}
+/* Only the colours change, never the weight: a lighter label would make
+   the button narrower and shift Reset beside it. */
+.filter-apply-btn:disabled {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--border);
+  cursor: default;
+  opacity: 1;
+}
+@keyframes filter-pending-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+/* The changed tab and the Apply button pulse together. */
+.filter-type-tab.active.pending,
+.filter-apply-btn:not(:disabled) { animation: filter-pending-pulse 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .filter-type-tab.active.pending,
+  .filter-apply-btn:not(:disabled) { animation: none; }
+  .filter-type-tab.active.pending { border-style: dashed; }
+}
+/* Opening and closing fold the contents smoothly: the body is a one-row
+   grid whose row eases between its full height (1fr) and none (0fr). The
+   inner wrapper has no padding or border of its own, so it can reach 0.
+   Hidden from clicks and keyboard (visibility) once folded away. */
+.filter-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-top: 0.5rem;
+  transition: grid-template-rows 0.28s ease, margin-top 0.28s ease, opacity 0.2s ease, visibility 0s;
+}
+.filter-body-inner { position: relative; min-height: 0; overflow: hidden; }
+.topic-selector-wrap.collapsed .filter-body {
+  grid-template-rows: 0fr;
+  margin-top: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows 0.28s ease, margin-top 0.28s ease, opacity 0.2s ease, visibility 0s 0.28s;
+}
+/* Restoring the remembered state when an exam opens: no animation. */
+.topic-selector-wrap.filter-instant .filter-body { transition: none; }
+@media (prefers-reduced-motion: reduce) { .filter-body, .topic-selector-wrap.collapsed .filter-body { transition: none; } }
+.topic-selector {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: calc(6px * var(--radius-mult));
+  padding: 1rem 1.3rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.topic-selector-header {
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.2rem;
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+.topic-selector-header:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  padding-right: 5.5rem; /* keep clear of the reset button pinned top-right */
+  border-top: none;
+}
+
+.topic-chip {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: 0.78rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 0.35rem 0.8rem;
+  border-radius: calc(4px * var(--radius-mult));
+  user-select: none;
+  transition: all 0.2s;
+}
+
+.topic-chip input {
+  display: none;
+}
+
+/* ── Filter reset button ── now pinned inside the top-right corner of the
+   .topic-selector box itself (previously a separate row above it) ── */
+.filter-reset-btn {
+  position: relative;
+  top: 0.85rem;
+  right: 1.1rem;
+  z-index: 2;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: calc(4px * var(--radius-mult));
+  padding: 0.32rem 0.7rem;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+/* .topic-selector-header:first-child's padding-right assumed the button
+   was position:absolute (out of flow); it's now position:relative (so the
+   .reset-confirm-ring below can anchor to it) but still pinned into the
+   same top-right spot via the wrapping .topic-selector-wrap. */
+/* (.topic-selector-wrap > …: the manual's picture of the filter.) */
+.filter-body-inner > .filter-reset-btn,
+.topic-selector-wrap > .filter-reset-btn { position: absolute; top: 0.85rem; right: 1.1rem; }
+/* ── Tap-to-confirm ring ── armed by handleResetClick()/_armResetConfirm()
+   (js/exam/exam-filter.js): a single dash the length of the button's whole
+   perimeter, drawn fully visible, then its offset animates over
+   RESET_CONFIRM_MS so the outline recedes back to nothing — a 3-second
+   "you have until this closes" countdown traced right on the button's own
+   border instead of a separate progress bar. Only visible while
+   .confirming is set (opacity below) — not gated on the rect's own
+   stroke-dashoffset — so there's no leftover "fully drawn" state that
+   could get stuck showing after the ring's first use. */
+.reset-confirm-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.filter-reset-btn.confirming .reset-confirm-ring { opacity: 1; }
+.reset-confirm-ring rect {
+  fill: none;
+  stroke: var(--wrong);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ── Per-quiz filter type: No filter / Topic / Number / Type ──
+   Four-way segmented control (filter-type-tabs/-tab) replacing the old
+   Topic⇄Number two-way toggle — only one config block (topic chips,
+   number-range input, or Type/attempt-status chips) shows at a time,
+   inside .filter-config-area, whose height animates between them (see
+   _animateHeightChange, js/exam/exam-filter.js) instead of jumping. */
+.filter-type-tabs {
+  width: 100%;
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.3rem 0 0.9rem;
+}
+.filter-type-tab {
+  flex: 1;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 0.45rem 0.3rem;
+  border-radius: calc(4px * var(--radius-mult));
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+@media (max-width: 480px) {
+  .filter-type-tab { font-size: 0.62rem; padding: 0.4rem 0.15rem; }
+}
+
+/* ── Adaptive ML (js/exam/adaptive.js): the goal chips under its filter tab,
+   the header note of its draw, and the one-line reason on each card. ── */
+.adaptive-block { width: 100%; display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1.2rem; }
+/* One bordered list, a radio row per goal: name and what it does. */
+.adaptive-list {
+  border: 1px solid var(--border);
+  border-radius: calc(6px * var(--radius-mult));
+  overflow: hidden;
+  background: var(--bg);
+}
+.adaptive-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.1rem 8.5rem minmax(0, 1fr);
+  gap: 0.8rem;
+  align-items: center;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  padding: 0.6rem 0.9rem;
+  cursor: pointer;
+  font: inherit;
+  transition: background 0.15s;
+}
+.adaptive-row:first-child { border-top: 0; }
+.adaptive-row:hover { background: rgba(var(--accent-rgb),0.04); }
+.adaptive-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.adaptive-radio {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  display: grid;
+  place-items: center;
+}
+.adaptive-row[aria-checked="true"] { background: rgba(var(--accent-rgb),0.08); }
+.adaptive-row[aria-checked="true"] .adaptive-radio { border-color: var(--accent); }
+.adaptive-row[aria-checked="true"] .adaptive-radio::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.adaptive-name { font-size: 0.86rem; font-weight: 600; }
+.adaptive-row[aria-checked="true"] .adaptive-name { color: var(--accent); }
+.adaptive-hint { font-size: 0.78rem; line-height: 1.45; color: var(--muted); }
+/* Narrow screens: what the goal does goes under its name. */
+@media (max-width: 560px) {
+  .adaptive-row { grid-template-columns: 1.1rem minmax(0, 1fr); row-gap: 0.1rem; }
+  .adaptive-hint { grid-column: 2; }
+}
+
+/* Info box first in the problem list (js/exam/exam-filter.js _syncFilterInfoBox):
+   what the active filter or the Adaptive ML goal does to this draw. A card
+   like the problems, tinted and edged with the accent so it reads as a
+   note, not a problem. */
+/* The box's slot folds the box open and shut: one grid row easing between
+   full height and none, and the 1.4rem gap of main below it (its flex
+   gap) taken back by a negative margin while folded, so the cards slide
+   rather than jump. The inner wrapper has no padding, so it can reach 0. */
+.filter-info-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.28s ease, margin-bottom 0.28s ease, opacity 0.2s ease;
+}
+.filter-info-slot-inner { min-height: 0; overflow: hidden; }
+.filter-info-slot.collapsed { grid-template-rows: 0fr; margin-bottom: -1.4rem; opacity: 0; }
+.filter-info-slot.instant { transition: none; }
+@media (prefers-reduced-motion: reduce) { .filter-info-slot { transition: none; } }
+.filter-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 0.85rem 1.1rem;
+  background: rgba(var(--accent-rgb),0.06);
+  border: 1px solid rgba(var(--accent-rgb),0.3);
+  border-left: 3px solid var(--accent);
+  border-radius: calc(6px * var(--radius-mult));
+}
+.filter-info-icon {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.05rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--accent);
+}
+.filter-info-body { min-width: 0; }
+.filter-info-title {
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--accent);
+  margin-bottom: 0.2rem;
+}
+.filter-info-line {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+.filter-info-extra { color: var(--muted); font-size: 0.76rem; line-height: 1.5; margin-top: 0.15rem; }
+/* Adaptive ML chip on a card: its group on the Stats chance map, in the
+   map's colours (css/stats.css .am-b0..4), tinted so the label reads.
+   Shown only once the card is checked (Check answers, or the card's own
+   check in Solve them all), with its reason line; while solving, nothing
+   says how likely a problem is. Right after the problem number, which
+   then takes the width of a three-digit one, so chips line up whether
+   the card is P8 or P111. */
+.adaptive-chip, .adaptive-why-fold { display: none; }
+.problem-card:is(.correct, .partial, .wrong) .adaptive-chip { display: inline-block; }
+.problem-card:is(.correct, .partial, .wrong) .adaptive-why-fold { display: grid; }
+/* The number gives up its push to the right (css/problem-flags.css) to
+   the chip, or to the Table button after it (css/handout.css). */
+.problem-card:is(.correct, .partial, .wrong) .card-header > .problem-num:has(+ .adaptive-chip) { min-width: calc(4ch + 0.32em); margin-right: 0; }
+.adaptive-chip {
+  margin: -0.3rem auto -0.3rem 0;
+  --ac: var(--muted);
+  flex-shrink: 0;
+  align-self: center;
+  font-family: var(--sans);
+  font-size: 11px;
+  /* the topic's, beside it */
+  font-weight: 500;
+  line-height: 1;
+  padding: 0.22rem 0.5rem;
+  border-radius: 99px;
+  border: 1px solid color-mix(in oklab, var(--ac) 40%, transparent);
+  background: color-mix(in oklab, var(--ac) 14%, transparent);
+  color: color-mix(in oklab, var(--ac) 80%, var(--text));
+  white-space: nowrap;
+}
+.adaptive-chip:has(+ .handout-btn) { margin-right: 0; }
+/* On a narrow card a long topic gives way to the chip: cut with an
+   ellipsis on its one line, so the header keeps its height. */
+.problem-card:is(.correct, .partial, .wrong) .card-header:has(> .adaptive-chip) > .problem-topic {
+  flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+button.adaptive-chip { cursor: pointer; }
+button.adaptive-chip:hover { background: color-mix(in oklab, var(--ac) 24%, transparent); }
+button.adaptive-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.adaptive-chip.ac-b0 { --ac: var(--wrong); }
+.adaptive-chip.ac-b1 { --ac: color-mix(in oklab, var(--wrong) 55%, var(--muted)); }
+.adaptive-chip.ac-b2 { --ac: var(--muted); }
+.adaptive-chip.ac-b3 { --ac: color-mix(in oklab, var(--accent) 55%, var(--muted)); }
+.adaptive-chip.ac-b4 { --ac: var(--accent); }
+/* The reason line, folded until the chip is tapped. */
+.adaptive-why-fold { grid-template-rows: 0fr; transition: grid-template-rows 0.22s ease; }
+.adaptive-why-fold.open { grid-template-rows: 1fr; }
+.adaptive-why-inner { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .adaptive-why-fold { transition: none; } }
+.adaptive-why {
+  padding: 0.55rem 1.1rem 0;
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.filter-config-area {
+  width: 100%;
+}
+
+.topic-chip-block, .num-filter-block {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.num-filter-block { flex-direction: column; align-items: center; }
+.type-filter-checkbox {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+  justify-self: center;
+}
+
+.num-filter-input {
+  width: 100%;
+  max-width: 360px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.4rem 0.6rem;
+  border-radius: calc(4px * var(--radius-mult));
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  text-align: center;
+}
+.num-filter-input:focus { outline: none; border-color: var(--accent); }
+
+/* ── Result ── */
+.result-panel {
+  max-width: 760px;
+  margin: 1.8rem auto 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: calc(6px * var(--radius-mult));
+  padding: 1.4rem 1.5rem;
+  display: none;
+}
+.result-panel.show { display: block; }
+.result-duration-num {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.result-duration-unit {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.result-label {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-top: 0.35rem;
+  margin-bottom: 1.1rem;
+}
+.result-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+/* ── Adaptive ML forecast in the score panel (js/exam/adaptive.js
+   adaptiveForecastHtml): two figures, then two charts side by side
+   (stacked on phones). ── */
+.rf-head {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.rf-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+.rf-stat {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: calc(6px * var(--radius-mult));
+  padding: 0.7rem 0.9rem;
+  min-width: 0;
+}
+.rf-stat-label { font-size: 0.74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rf-stat-value { font-family: var(--mono); font-size: 1.8rem; font-weight: 700; color: var(--accent); line-height: 1.15; }
+.rf-stat-sub { font-size: 0.78rem; color: var(--muted); }
+.rf-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; }
+.rf-panel { min-width: 0; }
+.rf-panel-title { font-size: 0.74rem; color: var(--muted); margin-bottom: 0.3rem; }
+.rf-chart { width: 100%; height: auto; display: block; overflow: visible; }
+.rf-chart text { fill: var(--muted); font-family: var(--mono); font-size: 10px; }
+.rf-axis { stroke: var(--border); stroke-width: 1; }
+.rf-grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 4; }
+.rf-bar-next { fill: var(--accent); }
+.rf-bar-any { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.rf-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.rf-forecast { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.rf-scored { fill: var(--surface); stroke: var(--text); stroke-width: 2; }
+.rf-junk { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; opacity: 0.7; }
+.rf-key-junk { position: relative; }
+.rf-key-junk::before, .rf-key-junk::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 0.85rem; height: 2px; background: var(--muted);
+  transform: translate(-50%, -50%) rotate(45deg); border-radius: 1px;
+}
+.rf-key-junk::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.rf-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.72rem; color: var(--muted); margin-top: 0.35rem; }
+.rf-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.rf-key { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 2px; }
+.rf-key-next { background: var(--accent); }
+.rf-key-any { border: 1.5px solid var(--muted); }
+.rf-key-line { height: 0.75rem; border-radius: 50%; background: var(--accent); }
+.rf-key-scored { border-radius: 50%; border: 2px solid var(--text); }
+@media (max-width: 560px) {
+  .rf-charts { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Score boxes: filled color = correctness, problem id shown inside ──
+   Shared component. */
+.score-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* Fixed (not min-) width, sized off the font's monospace `ch` unit for
+     the longest problem id the pool actually has ("P" + up to 3 digits =
+     4 characters, e.g. "P127") plus the horizontal padding — so every
+     box is exactly the same width whether it holds "P8" or "P127",
+     instead of 3-digit ids being visibly wider than 1-2 digit ones. */
+  width: calc(4ch + 1rem);
+  height: 2.2rem;
+  padding: 0 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border-radius: calc(4px * var(--radius-mult));
+  line-height: 1;
+  /* Lets a class swap (score-box-wrong → -correct, etc.) animate smoothly
+     instead of popping — only visible when the element itself is patched
+     in place rather than rebuilt; see _recolorProblemsOverview (js/screens/stats.js). */
+  transition: background-color 0.3s ease, color 0.3s ease;
+  position: relative;
+  /* anchors the two absolutely-positioned .pq-label spans */
+}
+.score-box-correct { background: var(--correct); color: var(--on-correct, #fff); }
+.score-box-partial  { background: var(--partial); color: var(--on-partial, #fff); }
+.score-box-wrong    { background: var(--wrong);   color: var(--on-wrong, #fff); }
+
+/* ── P⇄Q toggle (cumulative-mode rows only) ──
+   A row that mixes problems from more than one quiz (see the
+   showToggle checks in exam.js — rows with only one quiz never
+   get this markup at all) renders every chip with BOTH labels
+   stacked on top of each other via position:absolute, and a single
+   .pq-toggle-btn per row that flips which one shows. Crossfading two
+   always-present labels by opacity, rather than swapping textContent
+   via JS, is what gives the "double fade" its smoothness for free —
+   the outgoing label fades down while the incoming one fades up in
+   the same transition, with no frame where the chip is briefly empty. */
+.pq-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  pointer-events: none; /* clicks/taps still land on the .score-box itself */
+}
+.pq-label-p { opacity: 1; }
+
+/* default: problem id showing, quiz label hidden */
+
+/* Pinned state — toggled by clicking .pq-toggle-btn (togglePQRow in
+   exam-results.js), which just flips this class on the row. */
+.pq-row.show-q .pq-label-p { opacity: 0; }
+.pq-row.show-q .pq-label-q { opacity: 1; }
+
+/* Hover preview — hovering the button (not clicking it) previews the
+   P→Q flip while pinned to P, without touching the pinned class, so it
+   reverts the instant the hover ends. Deliberately one-directional:
+   once pinned to Q the button is already "on" (see .pq-toggle-btn.is-on
+   below), so hovering it again previews nothing — there's no unclear
+   state left to explain, and reverting to P on hover would read as the
+   button turning itself off just by looking at it. :has() lets the row
+   react to its own button's :hover; browsers without :has() support
+   just skip the preview and keep the plain click-toggle behavior. */
+.pq-row:has(.pq-toggle-btn:hover):not(.show-q) .pq-label-p { opacity: 0; }
+.pq-row:has(.pq-toggle-btn:hover):not(.show-q) .pq-label-q { opacity: 1; }
+
+.pq-toggle-btn {
+  height: 1.7rem;
+  margin-left: auto; /* pushes to the right end of the row's flex-wrap */
+  padding: 0 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: calc(4px * var(--radius-mult));
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.pq-toggle-btn:hover,
+.pq-toggle-btn:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+/* Single-quiz rows still get the button (see pqToggleButton in
+   exam-results.js) so the row's layout doesn't shift depending on
+   whether toggling is possible — it's just disabled and faded instead
+   of hidden. pointer-events:none also stops the :has(.pq-toggle-btn:hover)
+   preview rule above from ever matching, on top of blocking the click. */
+.pq-toggle-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+/* "On" state — pinned to Q. Filled instead of just outlined so it
+   reads as an active toggle at a glance, not just another hover-tint. */
+.pq-row.show-q .pq-toggle-btn {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent, #fff);
+}
+
+/* ── Recent attempts (last 5) ── */
+.recent-attempts-panel {
+  max-width: 760px;
+  margin: 1.2rem auto 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: calc(6px * var(--radius-mult));
+  padding: 1.2rem 1.5rem;
+  display: none;
+}
+.recent-attempts-panel.show { display: block; }
+/* Grid (not flex) so the "boxes" column lines up at the same x on every
+   row. With a flex row per attempt, the boxes column started right after
+   the meta text — so a wider meta string on one row (e.g. a fractional
+   score "0.9/7", which is wider than "0/7" or "1/7") pushed that row's
+   boxes further right than the others. A grid auto-sizes each column to
+   its widest cell across ALL rows, so every row's meta column ends up the
+   same width and the boxes column always starts flush. */
+.recent-attempts-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  row-gap: 0.8rem;
+  column-gap: 0.9rem;
+  margin-bottom: 1.1rem;
+}
+.recent-attempts-empty {
+  grid-column: 1 / -1;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-bottom: 1.1rem;
+}
+/* On narrow screens the "max-content 1fr" split leaves almost no width
+   for the boxes column once the meta text (e.g. "0/7 · Q1 · Kinematics
+   & Dynamics · 06 Sept") claims most of the row. With next to nothing
+   left for column 2, flex-wrap has no room to fit even one box per
+   line, so every box wraps onto its own line — a single-box-wide
+   column that spills downward past its own row and over the rows
+   below it, instead of the intended left-to-right wrap. Below 600px,
+   stack meta above boxes in one full-width column instead, so the
+   boxes get the whole row's width to wrap normally across multiple
+   boxes per line. */
+@media (max-width: 600px) {
+  .recent-attempts-list {
+    grid-template-columns: 1fr;
+    row-gap: 0.5rem;
+  }
+}
+/* The panel already provides the surrounding border, so a second boxed
+   button felt visually heavy. Treat this as a quiet footer action instead. */
+.see-full-stats-btn {
+  width: 100%;
+  margin-top: 0.15rem;
+  padding: 0.85rem 0.15rem 0.05rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: right;
+  opacity: 0.9;
+  transition: color 0.15s, opacity 0.15s, transform 0.15s;
+}
+.see-full-stats-btn:hover {
+  color: var(--text);
+  opacity: 1;
+  transform: translateX(2px);
+}
+.see-full-stats-btn:active {
+  opacity: 0.7;
+}
+
+/* Small per-problem forum-thread bubble on solve-all cards — sits at the
+   left edge of the same row as Check (margin-right:auto pushes Check to
+   stay right-aligned via the row's own justify-content:flex-end). Muted
+   by default (shows the thread's total message count); switches to the
+   red "unread" look (shows just the unread count) via .forum-problem-btn-unread. */
+.forum-problem-btn {
+  position: relative;
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  border: 1px solid var(--border);
+  border-radius: calc(4px * var(--radius-mult));
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+  background: var(--bg);
+  color: var(--muted);
+  transition: all 0.2s;
+}
+.forum-problem-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── Live quiz timer (floating "00:00" clock) ──
+   Same fixed bottom-right slot as #stickyScore — safe to reuse since the
+   two are never shown together (this one's Random 6/cumulative, that
+   one's Solve-All). Minutes get the accent color; seconds and the colon
+   are deliberately dimmed (opacity, not just a muted color) so the
+   ticking digit doesn't keep pulling the eye while working. Both digit
+   spans use a fixed `width: 2ch` (not min-width) in the monospace font
+   already used everywhere else — every digit has the same advance width,
+   so the colon between them never shifts as the numbers change. */
+#liveQuizTimer {
+  display: none;
+  position: fixed;
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  right: calc(1.5rem + env(safe-area-inset-right, 0px));
+  z-index: 800;
+  background: var(--surface);
+  padding: 0.55rem 0.9rem;
+  transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+  border-radius: 12px;
+  border: 1px solid var(--rd-line);
+  font-family: var(--font-display);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+#liveQuizTimer.visible { display: block; }
+.live-timer-min,
+.live-timer-sec {
+  display: inline-block;
+  width: 2ch;
+  text-align: center;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.live-timer-min {
+  color: var(--accent);
+}
+.live-timer-sec {
+  color: var(--muted);
+  opacity: 0.55; /* deliberately low-key — see block comment above */
+}
+.live-timer-colon {
+  display: inline-block;
+  color: var(--muted);
+  opacity: 0.55;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ── App page (quiz content) ── */
+#appPage {
+  display: none;
+  opacity: 0;
+}
+#appPage.visible {
+  display: block;
+  animation: fadeInPage 0.45s ease forwards;
+}
+#appPage.fading-out {
+  animation: fadeOutPage 0.3s ease forwards;
+  pointer-events: none;
+}
+
+/* ═══ Practice exam: the attempt (header, filter, cards, buttons) ═══
+   Random N only: the Entire set parts of #appPage keep their own look for
+   now. At the old site's scale, not the canvas's: the same 760px column
+   and about the same text sizes as before the redesign, so a problem reads
+   like it always did. */
+#appPage > #quizHeader,
+#appPage > #topicSelectorWrap,
+#appPage > #quizContainer,
+#appPage > .actions {
+  max-width: 760px;
+}
+
+/* Header: back, title and line, clock on the right. */
+#appPage > #quizHeader.rd-attempt-head {
+  position: relative;
+  margin: 0 auto;
+  padding: 18px 0 0;
+  border: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "back titles timer";
+  column-gap: 12px;
+  align-items: end;
+}
+.rd-attempt-strip { display: contents; }
+#appPage .rd-attempt-back { grid-area: back; align-self: start; width: 34px; height: 34px; margin-top: 1px; }
+#appPage .rd-attempt-back svg { width: 18px; height: 18px; }
+.rd-attempt-back-text { display: none; }
+.rd-attempt-titles { grid-area: titles; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#appPage .rd-attempt-titles h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--text);
+}
+.rd-attempt-meta { margin: 0; font-size: 13px; color: var(--muted); }
+.rd-attempt-timer {
+  grid-area: timer;
+  width: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+.rd-timer-label { font-size: 11px; font-weight: 500; color: var(--muted); }
+.rd-timer-val {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.rd-timer-bar {
+  width: 100%;
+  height: 3px;
+  border-radius: 980px;
+  background: var(--rd-seg);
+  overflow: hidden;
+}
+.rd-timer-bar > span { display: block; height: 100%; width: 0; background: var(--muted); transition: width 1s linear; }
+#quizHeader > .filter-active-note { display: none !important; }
+/* Wide enough: the back button hangs left of the column. */
+@media (min-width: 900px) {
+  #appPage .rd-attempt-back { position: absolute; right: calc(100% + 14px); top: 18px; margin: 0; }
+  #appPage > #quizHeader.rd-attempt-head { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "titles timer"; }
+}
+
+/* The floating clock waits until the header's clock is scrolled away. */
+/* Fades both ways: opacity, then visibility once faded out (display: none
+   could not animate the hiding). It starts hidden when .visible first shows
+   it (display none -> block runs no transition), so no blink on start. */
+body:not(.rd-clock-away) #liveQuizTimer { opacity: 0; visibility: hidden; pointer-events: none; }
+body.rd-clock-away #liveQuizTimer { transition: opacity 0.2s ease, visibility 0s; }
+#liveQuizTimer .live-timer-min,
+#liveQuizTimer .live-timer-sec { color: var(--text); font-weight: 400; opacity: 1; font-size: 1.1rem; }
+
+/* Filter: one card; the bar folds the body open. */
+#appPage > #topicSelectorWrap {
+  margin: 16px auto 0;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-sizing: border-box;
+}
+#appPage .filter-toggle {
+  min-height: 40px;
+  padding: 0;
+  gap: 8px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--sans);
+  font-size: 13px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text);
+}
+#appPage .filter-toggle:hover { border: none; }
+.filter-toggle-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+#appPage .filter-toggle-title { font-size: 13px; font-weight: 600; }
+#appPage .filter-toggle-state {
+  flex: 1;
+  margin-left: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#appPage .filter-toggle-state.active { color: var(--muted); }
+#appPage .filter-toggle-state.pending { color: var(--partial); }
+#appPage .filter-toggle-chevron { width: 14px; height: 14px; color: var(--muted); stroke-width: 2; }
+#appPage .topic-selector-wrap:not(.collapsed) .filter-toggle-chevron { transform: rotate(180deg); }
+#appPage .filter-body { margin-top: 0; }
+#appPage .topic-selector {
+  padding: 4px 0 12px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  gap: 12px;
+}
+#appPage .topic-selector-header {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text);
+  border-top-color: var(--rd-line);
+}
+
+#appPage .filter-type-tabs {
+  width: auto;
+  align-self: flex-start;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin: 0;
+  padding: 3px;
+  border-radius: 980px;
+  background: var(--rd-seg);
+}
+#appPage .filter-type-tab {
+  flex: 0 0 auto;
+  min-width: 76px;
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 980px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+#appPage .filter-type-tab:hover { color: var(--text); border: none; }
+#appPage .filter-type-tab.active {
+  background: var(--rd-seg-on);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+#appPage .filter-config-area { width: 100%; }
+
+#appPage .topic-chip-block,
+#appPage .type-filter-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+#appPage .topic-chip {
+  height: 26px;
+  padding: 0 10px;
+  gap: 5px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-chip);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color 0.15s, color 0.15s;
+}
+#appPage .topic-chip:hover { border: none; background: color-mix(in srgb, var(--rd-chip) 85%, var(--text)); }
+#appPage .topic-chip.active { background: var(--text); color: var(--bg); }
+#appPage .topic-chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.topic-chip-count { font-size: 10px; opacity: 0.6; }
+.topic-chip-links { margin-top: 8px; display: flex; gap: 14px; }
+.topic-chip-links button {
+  padding: 3px 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 12px;
+  cursor: pointer;
+}
+.type-chip-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.type-chip-unattempted { background: var(--muted); }
+.type-chip-wrong { background: var(--wrong); }
+.type-chip-partial { background: var(--partial); }
+.type-chip-correct { background: var(--correct); }
+
+#appPage .num-filter-block { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+#appPage .incexc-row { margin: 0; padding: 3px; }
+#appPage .incexc-row .rd-seg-btn { min-width: 72px; height: 28px; padding: 0 12px; font-size: 12px; }
+#appPage .num-filter-input {
+  width: 220px;
+  max-width: 100%;
+  height: 34px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--rd-dash);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+}
+
+/* ML guidance: the goals as chips, the chosen one's hint under them. */
+#appPage .adaptive-block { gap: 0; margin-bottom: 0; }
+#appPage .adaptive-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+}
+#appPage .adaptive-row {
+  width: auto;
+  gap: 0;
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-chip);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+#appPage .adaptive-row:hover { background: color-mix(in srgb, var(--rd-chip) 85%, var(--text)); }
+#appPage .adaptive-row[aria-checked="true"] { background: var(--text); color: var(--bg); }
+#appPage .adaptive-row .adaptive-name,
+#appPage .adaptive-row[aria-checked="true"] .adaptive-name { color: inherit; font-weight: 500; }
+#appPage .adaptive-row:focus-visible { outline-offset: 2px; }
+#appPage .adaptive-row .adaptive-radio { display: none; }
+#appPage .adaptive-row .adaptive-hint { display: none; }
+.adaptive-goal-hint { display: none; }
+#appPage .adaptive-goal-hint { display: block; margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+
+#appPage .filter-apply-row {
+  margin-top: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--rd-line);
+  justify-content: flex-end;
+}
+#appPage .filter-apply-row .filter-reset-btn {
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 980px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+#appPage .filter-apply-row .filter-reset-btn:hover { color: var(--wrong); }
+#appPage .filter-apply-btn {
+  height: 28px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 980px;
+  background: var(--text);
+  color: var(--bg);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+#appPage .filter-apply-btn:disabled { background: var(--rd-chip); color: var(--text); border: none; }
+
+/* The "Filter is active" note above the cards. */
+#appPage #quizContainer .filter-info,
+#reviewScreen #reviewProblems .filter-info {
+  border: none;
+  border-radius: 12px;
+  background: var(--surface);
+  font-family: var(--sans);
+}
+
+/* Cards */
+#appPage > #quizContainer { margin: 14px auto 0; gap: 12px; }
+:is(#quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .problem-card {
+  padding: 16px 18px;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: var(--surface);
+}
+:is(#quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-header {
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: none;
+  font-family: var(--sans);
+  font-size: 11px;
+}
+.problem-index {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--rd-chip);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+}
+:is(#quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .problem-num {
+  padding: 0;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: normal;
+  color: var(--text);
+}
+:is(#quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .problem-topic {
+  flex: 1;
+  min-width: 0;
+  margin-left: 2px;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(#quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .problem-text {
+  padding: 10px 0 0;
+  font-size: 0.91rem;
+  line-height: 1.65;
+}
+:is(#quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .answer-row { padding: 10px 0 0; }
+:is(#quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .answer-input {
+  height: 36px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid var(--rd-dash);
+  background: var(--rd-input);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+}
+:is(#quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .answer-input:focus { border-color: var(--accent); outline: none; }
+#quizContainer .feedback,
+#reviewScreen #reviewProblems .feedback {
+  padding: 8px 0 0;
+  font-family: var(--sans);
+  font-size: 13px;
+}
+#quizContainer .card-result,
+#reviewScreen #reviewProblems .card-result { padding: 0; }
+#quizContainer .card-answer-line > .card-result,
+#reviewScreen #reviewProblems .card-answer-line > .card-result { padding: 10px 0 0 14px; }
+
+/* Check answers | New exam */
+#appPage > .actions { margin: 18px auto 0; gap: 8px; }
+#appPage > .actions .btn {
+  height: 36px;
+  padding: 0 20px;
+  border-radius: 980px;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+#appPage > .actions .btn-primary { background: var(--rd-btn); color: var(--rd-on-btn); }
+#appPage > .actions .btn-primary:hover { background: var(--rd-btn-hover); opacity: 1; }
+#appPage > .actions .btn-primary:disabled { opacity: 0.45; }
+#appPage > .actions .btn-secondary { background: var(--surface); color: var(--text); border: none; }
+#appPage > .actions .quiz-fs-btn { width: 36px; padding: 0; }
+
+/* Phones: back and clock in a strip that stays under the top bar; the
+   Forum | Stats | Settings row steps aside during the attempt. */
+@media (max-width: 599px) {
+  #appPage > #quizHeader,
+  #appPage > #topicSelectorWrap,
+  #appPage > #quizContainer,
+  #appPage > .actions { max-width: calc(100% - 2 * (20px - 1rem)); }
+  body:has(#appPage.visible > #quizHeader:not([style*="none"])) .rd-nav-phone { display: none; }
+  body:has(#appPage.visible > #quizHeader:not([style*="none"])) { padding-top: calc(var(--top-bar-h) + env(safe-area-inset-top, 0px)); }
+  /* contents, so the strip's sticky range is the whole page, not the
+     header's own box. */
+  #appPage > #quizHeader.rd-attempt-head { display: contents; }
+  .rd-attempt-titles {
+    margin: 0 4px;
+    padding-top: 14px;
+  }
+  .rd-attempt-strip {
+    position: sticky;
+    top: calc(var(--top-bar-h) + env(safe-area-inset-top, 0px));
+    z-index: 30;
+    margin: 0 -16px;
+    padding: 4px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--rd-line);
+  }
+  #appPage .rd-attempt-back {
+    width: auto;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    gap: 2px;
+    border-radius: 0;
+    background: none;
+    font-family: var(--sans);
+    font-size: 14px;
+  }
+  #appPage .rd-attempt-back:hover { background: none; }
+  #appPage .rd-attempt-back svg { width: 16px; height: 16px; }
+  .rd-attempt-back-text { display: inline; }
+  .rd-attempt-timer { width: auto; flex-direction: row-reverse; align-items: center; gap: 8px; }
+  .rd-timer-label { display: none; }
+  .rd-timer-val { font-size: 19px; font-weight: 400; letter-spacing: -0.01em; }
+  .rd-timer-bar { width: 48px; }
+  #appPage .rd-attempt-titles h1 { font-size: 24px; }
+  .rd-attempt-meta { font-size: 12px; line-height: 1.4; }
+  #appPage > #topicSelectorWrap { margin-top: 14px; padding: 0 14px; }
+  #appPage .filter-type-tabs { display: flex; width: 100%; }
+  #appPage .filter-type-tab { flex: 1; min-width: 0; padding: 0 4px; font-size: 11px; }
+  #quizContainer .problem-card,
+#reviewScreen #reviewProblems .problem-card { padding: 14px; }
+  #quizContainer .answer-field,
+  #quizContainer .answer-input,
+#reviewScreen #reviewProblems .answer-field,
+#reviewScreen #reviewProblems .answer-input { width: 100%; }
+  #appPage > .actions { flex-direction: column; align-items: stretch; }
+  #appPage > .actions .btn:not(.quiz-fs-btn) { width: 100%; height: 40px; }
+}
+
+/* ═══ Practice exam: results (after Check answers) ═══
+   #appPage.rd-results, data-rtab="results" | "review" (js/exam/exam-results.js,
+   _setResultsMode / setResultsTab). Old site scale: 760px column. */
+#appPage > #resultsNav,
+#appPage > #resultPanel,
+#appPage > #recentAttemptsPanel,
+#appPage > #attemptTopicsPanel,
+#appPage > #resultsFoot { max-width: 760px; margin-left: auto; margin-right: auto; }
+
+/* What hides once the attempt is checked: the filter, the buttons under
+   the cards, the title and the clock (the back button stays). */
+#appPage.rd-results > #topicSelectorWrap,
+#appPage.rd-results > .actions,
+#appPage.rd-results .rd-attempt-titles,
+#appPage.rd-results .rd-attempt-timer { display: none !important; }
+#appPage.rd-results > #quizHeader.rd-attempt-head { padding-top: 0; min-height: 0; }
+#appPage:not(.rd-results) > #resultsFoot { display: none; }
+#appPage.rd-results[data-rtab="results"] > #quizContainer,
+#appPage.rd-results[data-rtab="results"] #reviewSummary { display: none; }
+#appPage.rd-results[data-rtab="review"] > #resultPanel,
+#appPage.rd-results[data-rtab="review"] > #recentAttemptsPanel,
+#appPage.rd-results[data-rtab="review"] > #attemptTopicsPanel { display: none !important; }
+
+#appPage > #resultsNav { padding-top: 18px; display: flex; flex-direction: column; gap: 12px; }
+#appPage > #resultsNav[hidden] { display: none; }
+.rd-results-line { margin: 0; font-size: 13px; color: var(--muted); }
+.rd-results-tabs { align-self: flex-start; display: inline-flex; gap: 2px; padding: 3px; }
+.rd-results-tablist { display: flex; gap: 2px; }
+.rd-results-tabs .rd-seg-btn { min-width: 92px; height: 30px; padding: 0 14px; font-size: 13px; }
+.rd-next-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent) !important;
+  background: rgba(var(--accent-rgb), 0.16) !important;
+}
+.rd-next-tab svg,
+.rd-results-foot svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rd-review-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.rd-review-score {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+}
+.rd-review-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+
+/* Cards of the Results tab. */
+#appPage .rd-card {
+  box-sizing: border-box;
+  margin-top: 12px;
+  padding: 18px 20px;
+  border: none;
+  border-radius: 12px;
+  background: var(--surface);
+}
+#appPage > #resultPanel.show { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding: 0; border: none; background: transparent; }
+#appPage > #resultPanel .rd-card { margin-top: 0; }
+.rd-card-label { font-size: 12px; font-weight: 500; color: var(--muted); }
+.rd-card-title {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.rd-score-card { display: flex; flex-direction: column; gap: 16px; }
+.rd-score-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
+.rd-score-main { display: flex; flex-direction: column; gap: 4px; }
+.rd-score {
+  font-family: var(--font-display);
+  font-size: 64px;
+  font-weight: 300;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  color: var(--text);
+}
+.rd-score-den { font-size: 0.4em; letter-spacing: 0; color: var(--muted); }
+.rd-score-stats { display: flex; gap: 28px; }
+.rd-score-stats > div { display: flex; flex-direction: column; gap: 4px; }
+.rd-score-stat {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+#appPage .result-breakdown { gap: 5px; }
+#resultBreakdown .pq-toggle-btn:disabled,
+#reviewSummary .pq-toggle-btn:disabled,
+#reviewScreen #reviewScoreBoxes .pq-toggle-btn:disabled { display: none; }
+#resultBreakdown .score-box,
+#reviewSummary .score-box,
+#reviewScreen #reviewScoreBoxes .score-box {
+  width: 50px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 980px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: normal;
+  cursor: pointer;
+}
+#resultBreakdown .score-box:hover,
+#reviewSummary .score-box:hover,
+#reviewScreen #reviewScoreBoxes .score-box:hover { filter: brightness(1.15); }
+
+/* ML forecast: a row per draw, expected score as a dot on a 0..N scale,
+   the likely range as a band. */
+.rd-forecast-card { display: flex; flex-direction: column; gap: 16px; }
+.rf-title { display: flex; align-items: center; gap: 10px; }
+.rf-title-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--rd-chip);
+  color: var(--rd-sel);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.rf-title-icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rf-title-icon svg circle { fill: currentColor; stroke: none; }
+.rf-row { display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; }
+.rf-row-label { flex: 0 0 140px; display: flex; flex-direction: column; gap: 2px; }
+.rf-row-label > span:first-child { font-size: 13px; font-weight: 600; }
+.rf-row-label > span:last-child { font-size: 12px; color: var(--muted); }
+.rf-scale { flex: 1 1 220px; display: flex; flex-direction: column; gap: 4px; }
+.rf-track { position: relative; height: 18px; }
+.rf-band {
+  position: absolute;
+  top: 4px;
+  height: 10px;
+  border-radius: 980px;
+  background: rgba(var(--accent-rgb), 0.28);
+}
+.rf-tick {
+  position: absolute;
+  top: 4px;
+  width: 1px;
+  height: 10px;
+  margin-left: -0.5px;
+  background: color-mix(in srgb, var(--text) 30%, transparent);
+}
+.rf-dot {
+  position: absolute;
+  top: 3px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--surface);
+}
+.rf-nums { position: relative; height: 14px; font-size: 11px; color: var(--muted); }
+.rf-nums > span { position: absolute; transform: translateX(-50%); }
+.rf-row-value { flex: 0 0 96px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.rf-row-value > span:first-child {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1;
+  color: var(--text);
+}
+.rf-row-value small { font-size: 0.6em; color: var(--muted); }
+.rf-row-value > span:last-child { font-size: 12px; color: var(--muted); }
+
+/* Last attempts */
+#appPage > #recentAttemptsPanel.show,
+#appPage > #attemptTopicsPanel.show { display: flex; flex-direction: column; }
+#appPage > #recentAttemptsPanel .recent-attempts-list { display: flex; flex-direction: column; align-items: stretch; gap: 0; margin: 6px 0 0; }
+.rd-attempt-row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rd-line);
+  display: flex;
+  align-items: center;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+}
+.rd-attempt-score { width: 44px; font-family: var(--font-display); font-size: 18px; color: var(--text); }
+.rd-attempt-when { flex: 1 1 140px; font-size: 12px; color: var(--muted); }
+.rd-attempt-marks { display: flex; gap: 3px; }
+.rd-mark { width: 13px; height: 13px; border-radius: 4px; background: var(--muted); }
+#appPage .rd-link-btn.see-full-stats-btn {
+  align-self: flex-start;
+  width: auto;
+  margin-top: 10px;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+  cursor: pointer;
+}
+#appPage .rd-link-btn.see-full-stats-btn:hover { transform: none; color: var(--text); }
+#appPage .recent-attempts-empty { font-size: 13px; color: var(--muted); padding: 8px 0; }
+
+/* Topics in this attempt */
+#appPage .attempt-topics-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.rd-topics-legend { display: flex; gap: 14px; font-size: 11px; color: var(--muted); }
+.rd-topics-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.rd-key-avg { width: 12px; height: 3px; border-radius: 2px; background: var(--accent); }
+.rd-key-best { width: 2px; height: 10px; background: var(--text); }
+.rd-topic-row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rd-line);
+  display: flex;
+  align-items: center;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+}
+.rd-topic-name { flex: 1 1 200px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); }
+.rd-topic-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--muted); }
+.rd-topic-bar { flex: 2 1 180px; position: relative; height: 6px; border-radius: 980px; background: var(--rd-seg); }
+.rd-topic-avg { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 980px; background: var(--accent); }
+.rd-topic-best { position: absolute; top: -4px; width: 2px; height: 14px; margin-left: -1px; background: var(--text); }
+.rd-topic-vals { flex: 0 0 86px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rd-topic-vals > span { color: var(--text); }
+
+.rd-results-foot { margin-top: 16px; }
+.rd-results-foot .rd-btn { height: 36px; padding: 0 20px; font-size: 14px; }
+
+/* Review tab: the checked cards, edged in their result's colour. */
+#appPage.rd-results > #quizContainer { margin-top: 12px; }
+#appPage.rd-results #filterInfoSlot { display: none; }
+
+@media (max-width: 599px) {
+  #appPage > #resultsNav,
+  #appPage > #resultPanel,
+  #appPage > #recentAttemptsPanel,
+  #appPage > #attemptTopicsPanel,
+  #appPage > #resultsFoot { max-width: calc(100% - 2 * (20px - 1rem)); }
+  #appPage > #resultsNav { padding-top: 14px; }
+  .rd-results-tabs { align-self: stretch; display: flex; }
+  .rd-results-tablist { flex: 2; }
+  .rd-results-tabs .rd-seg-btn { flex: 1; min-width: 0; padding: 0 8px; }
+  .rd-score { font-size: 52px; }
+  .rd-score-stats { gap: 20px; }
+  .rd-score-stat { font-size: 20px; }
+  .rf-row-label { flex-basis: 100%; }
+  .rf-row-value { flex: 1 1 100%; flex-direction: row; align-items: baseline; gap: 8px; }
+  .rd-results-foot .rd-btn { width: 100%; height: 40px; }
+}
+
+/* ═══ Results colours and the Review tab's cards (the canvas's values) ═══ */
+body {
+  --rd-good: #30d158;  --rd-good-bg: rgba(48, 209, 88, 0.14);
+  --rd-part: #ffb340;  --rd-part-bg: rgba(255, 179, 64, 0.14);
+  --rd-bad: #ff6961;   --rd-bad-bg: rgba(255, 69, 58, 0.14);
+  --rd-fig: #1d1d20;
+}
+body.light {
+  --rd-good: #1f7a35;  --rd-good-bg: rgba(36, 138, 61, 0.1);
+  --rd-part: #9a5200;  --rd-part-bg: rgba(201, 52, 0, 0.08);
+  --rd-bad: #c4001a;   --rd-bad-bg: rgba(215, 0, 21, 0.08);
+  --rd-fig: #f5f5f7;
+}
+#resultBreakdown .score-box-correct,
+#reviewSummary .score-box-correct,
+#reviewScreen #reviewScoreBoxes .score-box-correct { background: var(--rd-good-bg); color: var(--rd-good); }
+#resultBreakdown .score-box-partial,
+#reviewSummary .score-box-partial,
+#reviewScreen #reviewScoreBoxes .score-box-partial { background: var(--rd-part-bg); color: var(--rd-part); }
+#resultBreakdown .score-box-wrong,
+#reviewSummary .score-box-wrong,
+#reviewScreen #reviewScoreBoxes .score-box-wrong { background: var(--rd-bad-bg); color: var(--rd-bad); }
+.rd-mark-correct, .rd-mark-correct.rd-topic-dot { background: var(--rd-good); }
+.rd-mark-partial, .rd-mark-partial.rd-topic-dot { background: var(--rd-part); }
+.rd-mark-wrong, .rd-mark-wrong.rd-topic-dot { background: var(--rd-bad); }
+
+/* Review tab score: "4.9 / 7", the "/ 7" the same size, muted. */
+.rd-review-den { color: var(--muted); }
+#reviewSummary .score-box,
+#reviewScreen #reviewScoreBoxes .score-box { height: 26px; }
+
+/* Last attempts: each row opens that attempt (Stats review). */
+#appPage .rd-attempt-row {
+  width: 100%;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#appPage .rd-attempt-row:disabled { cursor: default; }
+#appPage .rd-attempt-row:hover:not(:disabled) .rd-attempt-when { color: var(--text); }
+#appPage .rd-attempt-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rd-attempt-chev {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The checked cards: a full edge in the result's colour. */
+#quizContainer .problem-card.correct,
+#reviewScreen #reviewProblems .problem-card.correct { border-color: var(--rd-good); }
+/* Only a solved card is outlined, as in Entire set (user 2026-11-29). */
+#quizContainer .problem-card.partial,
+#quizContainer .problem-card.wrong,
+#reviewScreen #reviewProblems .problem-card.partial,
+#reviewScreen #reviewProblems .problem-card.wrong { border-color: transparent; }
+
+/* The old field and feedback line give way to the review line. */
+.rd-rv { display: none; }
+#appPage.rd-results #quizContainer .rd-rv,
+#reviewScreen #reviewProblems .rd-rv { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
+#appPage.rd-results #quizContainer .answer-row,
+#appPage.rd-results #quizContainer .card-result,
+#reviewScreen #reviewProblems .answer-row,
+#reviewScreen #reviewProblems .card-result { display: none !important; }
+.rd-rv-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+/* One width for every answer; a long one widens its box until the row is
+   full, then goes on to more lines. */
+.rd-rv-answer {
+  min-height: 40px;
+  padding: 7px 14px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1.5px solid var(--rd-dash);
+  background: var(--rd-input);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 180px;
+  flex: 0 1 auto;
+}
+.rd-rv-line > :not(.rd-rv-answer) { flex: none; }
+@media (min-width: 521px) { .rd-rv-line { flex-wrap: nowrap; } }
+/* A phone: the points stay beside the box, the correct answer goes below. */
+@media (max-width: 520px) { .rd-rv-answer { max-width: calc(100% - 64px); } }
+.rd-rv-answer.rd-r-c { border-color: var(--rd-good); }
+.rd-rv-answer.rd-r-p { border-color: var(--rd-part); }
+.rd-rv-answer.rd-r-w { border-color: var(--rd-bad); }
+.rd-rv-typed { min-width: 0; overflow-wrap: anywhere; font-family: var(--font-math); font-size: 16px; line-height: 1.4; color: var(--text); }
+.rd-rv-blank { color: var(--muted); }
+.rd-rv-pts {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 980px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+.rd-rv-pts.rd-r-c { background: var(--rd-good-bg); color: var(--rd-good); }
+.rd-rv-pts.rd-r-p { background: var(--rd-part-bg); color: var(--rd-part); }
+.rd-rv-pts.rd-r-w { background: var(--rd-bad-bg); color: var(--rd-bad); }
+.rd-rv-key { font-size: 12px; color: var(--muted); }
+.rd-rv-val { margin-left: 4px; font-family: var(--font-math); font-size: 16px; color: var(--text); }
+.rd-rv-val.rd-r-p { color: var(--rd-part); }
+#quizContainer .rd-rv-note,
+#quizContainer .rd-rv .mistake-hit,
+#reviewScreen #reviewProblems .rd-rv-note,
+#reviewScreen #reviewProblems .rd-rv .mistake-hit {
+  align-self: flex-start;
+  max-width: 560px;
+  margin: 0;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 10px;
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+}
+#quizContainer .rd-rv .mistake-hit::before,
+#reviewScreen #reviewProblems .rd-rv .mistake-hit::before { content: none; display: none; }
+#quizContainer .rd-rv-note.rd-r-c,
+#reviewScreen #reviewProblems .rd-rv-note.rd-r-c { background: var(--rd-good-bg); }
+#quizContainer .rd-rv-note.rd-r-p,
+#reviewScreen #reviewProblems .rd-rv-note.rd-r-p { background: var(--rd-part-bg); }
+#quizContainer .rd-rv-note.rd-r-w,
+#reviewScreen #reviewProblems .rd-rv-note.rd-r-w { background: var(--rd-bad-bg); }
+
+/* Tools under a checked card (and every Entire set card): Discuss |
+   Common mistakes | Solution. Before Check answers the row is .rq-locked and
+   holds only a disabled Solution, in the same place. */
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row,
+#appPage #quizContainer .card-check-row.rq-locked {
+  margin-top: 14px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--rd-line);
+  background: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row > button,
+#appPage #quizContainer .card-check-row.rq-locked > .solution-btn {
+  height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-chip);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row > button:hover { background: color-mix(in srgb, var(--rd-chip) 85%, var(--text)); }
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row .forum-tab-label { display: inline; }
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row .mistake-btn-long { display: inline; }
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row .mistake-btn { text-transform: none; }
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row .mistake-btn-icon { display: inline-flex; }
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row > .solution-btn,
+#appPage #quizContainer .card-check-row.rq-locked > .solution-btn {
+  margin-left: auto;
+  padding: 0 16px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+}
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .card-check-row > .solution-btn:hover { background: color-mix(in srgb, var(--text) 85%, var(--bg)); }
+
+/* Common mistakes list: answer and reason, on the figure grey. */
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .mistake-panel {
+  margin-top: 10px;
+  border: none;
+  border-radius: 12px;
+  background: var(--rd-fig);
+}
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .mistake-panel-body { padding: 4px 14px; column-gap: 14px; }
+/* Built ahead of the tap (on hover) at zero height: no margin then either,
+   or the card grows for a moment. */
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .mistake-panel.mistake-panel-typesetting { margin-top: 0; }
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .mistake-head { display: none; }
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .mistake-value { padding: 8px 0; font-family: var(--font-math); font-size: 15px; color: var(--text); }
+:is(#appPage.rd-results #quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .mistake-reason { padding: 8px 0; font-family: var(--sans); font-size: 13px; line-height: 1.45; color: var(--muted); }
+
+/* The live preview: floats under the field over the page, like Moodle's,
+   so the card keeps its size (js/problems/answer-check.js). */
+/* The field's row takes its whole line. */
+#quizContainer .card-answer-line > .answer-row,
+#reviewScreen #reviewProblems .card-answer-line > .answer-row { flex-basis: 100%; }
+.answer-preview.in-card {
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  padding: 5px 12px;
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--text);
+  font-size: 1.05rem;
+  animation: rdPreviewIn .16s ease-out;
+}
+@keyframes rdPreviewIn { from { opacity: 0; transform: translateY(-3px); } }
+.answer-preview.in-card.error {
+  max-width: min(460px, calc(100vw - 16px));
+  white-space: normal;
+  padding: 7px 12px;
+  border-color: color-mix(in srgb, var(--rd-bad) 40%, transparent);
+  background: color-mix(in srgb, var(--rd-bad) 14%, var(--surface));
+  color: var(--rd-bad);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* Calmer (user 2026-11-29), for the practice exam's cards too: a line under
+   the number and topic; Discuss, Common mistakes and Solution in muted grey
+   until hovered. */
+:is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-header { padding-bottom: 10px; border-bottom: 1px solid var(--rd-line); }
+:is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .problem-text { padding-top: 12px; }
+#appPage :is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-check-row > button.forum-problem-btn,
+#appPage :is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-check-row > button.mistake-btn {
+  background: color-mix(in srgb, var(--rd-chip) 50%, transparent);
+  color: var(--muted);
+}
+#appPage :is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-check-row > button.forum-problem-btn:hover,
+#appPage :is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-check-row > button.mistake-btn:hover,
+#appPage :is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-check-row > button.mistake-btn[aria-expanded="true"] {
+  background: var(--rd-chip);
+  color: var(--text);
+}
+/* Solution: a thin edge, muted; bright on hover. */
+#appPage :is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-check-row > button.solution-btn.solution-btn {
+  border: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
+  background: transparent;
+  color: var(--muted);
+}
+#appPage :is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-check-row > button.solution-btn.solution-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--text) 16%, transparent);
+  background: var(--rd-chip);
+  color: var(--text);
+}
+/* After a wrong answer (hintSolutionButton, js/entire-set/entire-set-cards.js): 0.3 s later
+   it turns bright, then slowly goes back to muted. */
+#appPage :is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-check-row > button.solution-btn.solution-btn.solution-btn-hint {
+  animation: rdSolutionHint 3s ease 0.3s;
+}
+@keyframes rdSolutionHint {
+  0%, 100% { color: var(--muted); border-color: color-mix(in srgb, var(--text) 9%, transparent); }
+  8%, 20% { color: var(--text); border-color: color-mix(in srgb, var(--text) 16%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #appPage :is(#solveAllContainer, #quizContainer, #reviewScreen #reviewProblems) .card-check-row > button.solution-btn.solution-btn.solution-btn-hint { animation-duration: 1.5s; }
+}
+
+/* While a card animates (smoothCardChange): the outline drawn by ::before
+   has the card's own corners, edge width and colour, so nothing about the
+   card's shape changes mid-animation. */
+:is(#quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .problem-card.card-moving::before {
+  inset: -1.5px;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+}
+:is(#quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .problem-card.card-moving > :first-child,
+:is(#quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .problem-card.card-moving > .card-bottom { border-radius: 0; }
+#quizContainer .problem-card.card-moving.correct::before,
+#reviewScreen #reviewProblems .problem-card.card-moving.correct::before { border-color: var(--rd-good); }
+#quizContainer .problem-card.card-moving.partial::before,
+#quizContainer .problem-card.card-moving.wrong::before,
+#reviewScreen #reviewProblems .problem-card.card-moving.partial::before,
+#reviewScreen #reviewProblems .problem-card.card-moving.wrong::before { border-color: transparent; }
+
+/* The parts that stay put are drawn as usual, not on top: what opens is cut
+   at its own top edge (js/problems/card-layout.js). Drawn on top, they were lifted
+   onto their own GPU layer, and the text moved by a fraction of a pixel. */
+:is(#quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .problem-card.card-moving > :not(.card-moved):not(.card-ghost),
+:is(#quizContainer, #solveAllContainer, #reviewScreen #reviewProblems) .problem-card.card-moving .feedback { z-index: auto; background: none; }

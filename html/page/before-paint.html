@@ -1,0 +1,257 @@
+<!-- Calm start: the logo shows at once, and the rest of the page stays
+     under a plain cover while it is put together (fonts, the greeting,
+     Home's scenarios), then the cover fades away once, instead of every
+     piece being seen moving into place. Gone anyway after 2.5 s, and by
+     the CSS alone after 4 s if the script never runs. The cover sits just
+     under the top bar (backdrop 1000, logo 1001), so the bar and logo
+     stay above it. -->
+<style>
+  html.rd-boot body::before,
+  html.rd-boot-in body::before {
+    content: ""; position: fixed; inset: 0; z-index: 1000;
+    background-color: inherit; pointer-events: none; /* the page's own background, light or dark */
+  }
+  html.rd-boot body::before { animation: rdBootSafe .5s ease 4s forwards; }
+  html.rd-boot-in body::before { animation: rdBootOut .5s cubic-bezier(.2, .7, .2, 1) both; }
+  /* The bar's right side (links, Log in or your avatar) comes in with the page. */
+  html.rd-boot .rd-top-right { opacity: 0; animation: rdBootIn .5s ease 4s forwards; }
+  html.rd-boot-in .rd-top-right { animation: rdBootIn .5s cubic-bezier(.2, .7, .2, 1) both; }
+  @keyframes rdBootIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes rdBootSafe { to { opacity: 0; } }
+  @keyframes rdBootOut { from { opacity: 1; } to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    html.rd-boot-in body::before,
+    html.rd-boot-in .rd-top-right { animation-duration: .15s; }
+  }
+</style>
+<script>
+  (function () {
+    var html = document.documentElement;
+    html.classList.add('rd-boot');
+    var done = false;
+    function reveal() {
+      if (done) return;
+      done = true;
+      html.classList.remove('rd-boot');
+      html.classList.add('rd-boot-in');
+      setTimeout(function () { html.classList.remove('rd-boot-in'); }, 700);
+    }
+    window.revealPage = reveal;
+    setTimeout(reveal, 2500);
+    function wait(ms, p) {
+      return Promise.race([p, new Promise(function (r) { setTimeout(r, ms); })]);
+    }
+    function splashReady() {
+      if (window.splashReady) return Promise.resolve();
+      return new Promise(function (r) { window.addEventListener('splash-ready', r, { once: true }); });
+    }
+    function go() {
+      var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+      Promise.all([wait(1200, fonts), wait(700, splashReady())]).then(function () {
+        // Two frames, so the last layout has been painted before it shows.
+        requestAnimationFrame(function () { requestAnimationFrame(reveal); });
+      });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
+    else go();
+  })();
+</script>
+<script>
+  // Browsers restore the exact pre-reload scrollY by default
+  // (history.scrollRestoration === 'auto'). That's fine for a page you
+  // navigate *within* (quiz progress, forum position — those are already
+  // handled explicitly via captureScreenScroll/restoreScreenScroll in
+  // js/core/screens.js), but this app is a single index.html: every
+  // "reload" — a manual refresh, or the update banner's Reload button —
+  // reloads the SAME document, and the browser then quietly puts the
+  // scrollbar right back where it was, i.e. this always lands on
+  // whatever screen/scroll position was showing before, not necessarily
+  // the top of the landing page. That only becomes visible when the page
+  // is actually tall enough to have been scrolled in the first place
+  // (narrower windows and phones — see the mc-splash layout notes in
+  // css/style.css), so on a full-width window where it never scrolled,
+  // nothing looked wrong. Setting this to 'manual' as the very first
+  // thing on the page (before the browser gets a chance to act on
+  // 'auto') stops that automatic restore, so a reload always starts at
+  // the true top unless something in this app explicitly scrolls it
+  // elsewhere.
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+</script>
+<script>
+  // Anti-flicker: applies saved Display settings (Show avatar/splashes/
+  // manual/theme/daylight/forum-FAB — see SETTINGS_DEFAULTS.display in
+  // js/screens/settings.js) to <html> before <body> even exists, so a user who's
+  // turned one of these off never sees it flash on-screen for a frame
+  // first. js/screens/settings.js itself can't do this: it's loaded via the
+  // tier-2 sequential loader (see the bottom of <body>) specifically so
+  // its ~200KB+ chain (manual.js, the Supabase CDN script, the forum files,
+  // push-notifications.js) never competes with the landing screen's own
+  // critical-path bytes — by the time it finally runs, the landing screen
+  // has been sitting fully painted for a while, which is exactly the
+  // window this script exists to cover. Deliberately a standalone,
+  // minimal copy of just the display defaults/keys (not a shared call
+  // into settings.js) since nothing from that file is loaded yet at this
+  // point in the page — same "keep its own copy" convention already used
+  // for SETTINGS_HOSTS/MANUAL_HOSTS/FORUM_FAB_HOSTS elsewhere in this app.
+  // Every key here defaults to shown (true) if unset or on an older save
+  // missing it, matching SETTINGS_DEFAULTS.display's own defaults exactly
+  // — keep the two in sync if that list ever changes.
+  (function () {
+    try {
+      var raw = JSON.parse(localStorage.getItem('flux_settings') || 'null');
+      var d = (raw && raw.display) || {};
+      var hideClassByKey = {
+        showAvatar:      'settings-hide-avatar',
+        showSplashes:    'settings-hide-splashes',
+        showManualBtn:   'settings-hide-manual-btn',
+        showDaylightBtn: 'settings-hide-daylight-btn',
+        showForumFab:    'settings-hide-forum-fab',
+        showCabinetBtn:  'settings-hide-cabinet-btn',
+      };
+      var toAdd = [];
+      for (var key in hideClassByKey) {
+        if (d[key] === false) toAdd.push(hideClassByKey[key]);
+      }
+      // followDeviceTheme (a Display sub-setting under showDaylightBtn —
+      // see js/screens/settings.js) blocks the manual daylight switch from
+      // showing at all while it's on, regardless of showDaylightBtn's own
+      // value, so it needs the same early no-flash treatment here.
+      if (d.followDeviceTheme === true && toAdd.indexOf('settings-hide-daylight-btn') === -1) {
+        toAdd.push('settings-hide-daylight-btn');
+      }
+      // "Hide animation control buttons" — framed as hide, so true hides.
+      if (d.hideFigAnimControls === true) toAdd.push('settings-hide-fig-anim-controls');
+      // "Hide Christmas and Kurban Ait illustrations" (js/home/holiday-art.js), also framed as hide.
+      if (d.hideReligiousArt === true) toAdd.push('settings-hide-religious-art');
+      // Misc (js/screens/settings.js): no holiday drawing, plain splashes only, no clock seconds, New Year from 1 December.
+      if (d.hideHolidayArt === true) toAdd.push('settings-hide-holiday-art');
+      if (d.plainSplashesOnly === true) toAdd.push('settings-plain-splashes');
+      if (d.hideClockSeconds === true) toAdd.push('settings-hide-clock-seconds');
+      if (d.newYearAllDecember !== false) toAdd.push('settings-new-year-december'); // on by default
+      if (toAdd.length) document.documentElement.classList.add.apply(document.documentElement.classList, toAdd);
+      // Colour correction (display.colorCorrection): the filters live in
+      // the hidden <svg> at the top of <body>; setting this now means the
+      // page never paints uncorrected first.
+      if (d.colorCorrection === 'protan' || d.colorCorrection === 'deutan' || d.colorCorrection === 'tritan') {
+        document.documentElement.setAttribute('data-color-correction', d.colorCorrection);
+      }
+      // Figure size slider (display.figureScale, percent) — same clamp as
+      // clampFigureScale() in js/screens/settings.js, so figures never paint at the
+      // default size first and then jump.
+      var figPct = Number(d.figureScale);
+      if (isFinite(figPct) && d.figureScale != null) {
+        figPct = Math.min(200, Math.max(50, Math.round(figPct)));
+        document.documentElement.style.setProperty('--user-fig-scale', String(figPct / 100));
+      }
+    } catch (e) {
+      // Corrupted/foreign localStorage value — fail open (everything
+      // shown, today's default) rather than block page load.
+    }
+  })();
+</script>
+<!-- include: html/shared/ui-fonts.html -->
+<script>
+  // Settings > Display > Font (display.uiFont, js/screens/settings.js): one font
+  // for all UI text, headers, tabs and buttons included (it replaces the
+  // mono too), over whatever font the colour theme picks. Runs here, before
+  // <body>, so the page never paints in the theme's font first; settings.js
+  // calls applyUiFont() again whenever the setting changes or syncs in.
+  // Only the chosen font is fetched (plus all of them once the Settings
+  // dropdown opens, to draw each name in its own font: loadUiFontPreviews).
+  // Code, keyboard keys and the forum's
+  // LaTeX field stay monospace. The rule is injected from here rather than
+  // living in a stylesheet so a cached style.css can't lag behind it.
+  (function () {
+    // 'theme' (no override) is the default: the design theme's own font
+    // (css/themes.css; Impulse's is Inter). Picking a theme sets it again. A save from
+    // before Outfit became the default holds 'default' (or nothing) — both
+    // mean the default, same as migrateSettings().
+    var FONTS = window.UI_FONT_OPTIONS;
+    window.UI_FONT_DEFAULT = 'theme';
+    var style = null, sheets = {};
+    // Stylesheets are only ever added, never swapped: a font picked earlier
+    // stays loaded, so its name in the dropdown keeps its own face.
+    // Also asked by js/core/offline-mode.js, which stores the same address.
+    window.uiFontHref = function (f) {
+      return 'https://fonts.googleapis.com/css2?family=' + f.family.replace(/ /g, '+') + ':wght@' + f.weights + '&display=swap';
+    };
+    function loadFont(f) {
+      var href = window.uiFontHref(f);
+      if (sheets[href]) return;
+      sheets[href] = true;
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      document.head.appendChild(link);
+    }
+    window.loadUiFontPreviews = function () {
+      for (var i = 0; i < FONTS.length; i++) if (FONTS[i].family) loadFont(FONTS[i]);
+    };
+    window.applyUiFont = function (id) {
+      if (!id || id === 'default') id = window.UI_FONT_DEFAULT;
+      var f = null;
+      for (var i = 0; i < FONTS.length; i++) if (FONTS[i].id === id && FONTS[i].family) f = FONTS[i];
+      var root = document.documentElement;
+      if (!f) { root.removeAttribute('data-ui-font'); return; }
+      if (!style) {
+        style = document.createElement('style');
+        style.textContent =
+          'html[data-ui-font] body{--sans:var(--ui-font)!important;--mono:var(--ui-font)!important}' +
+          "html[data-ui-font] :is(code,pre,kbd,.forum-eq-input){font-family:'Roboto Mono','IBM Plex Mono',monospace}";
+        document.head.appendChild(style);
+      }
+      loadFont(f);
+      root.style.setProperty('--ui-font', "'" + f.family + "', sans-serif");
+      root.setAttribute('data-ui-font', f.id);
+    };
+    try {
+      var raw = JSON.parse(localStorage.getItem('flux_settings') || 'null');
+      var fontId = raw && raw.display && raw.display.uiFont;
+      // Outfit was the default before the redesign and defaults are saved
+      // with real choices, so a saved 'outfit' becomes Inter once
+      // (loadSettings in js/screens/settings.js saves it and sets this mark).
+      if (fontId === 'outfit' && !localStorage.getItem('flux_font_inter')) fontId = 'inter';
+      window.applyUiFont(fontId);
+    } catch (e) {}
+  })();
+</script>
+<!-- include: html/shared/theme-list.html -->
+<script>
+  // Settings > Appearance > Theme (js/core/themes.js): a design theme is a
+  // data-rd-theme attribute on <html> (css/themes.css), set here before
+  // <body> so the page never paints in Impulse's colours first. Each theme
+  // that needs a font not already loaded below fetches it once.
+  (function () {
+    var THEMES = window.RD_THEMES;
+    var loaded = {};
+    // Also asked by js/core/offline-mode.js, which stores the same address.
+    window.rdThemeFontHref = function (t) { return 'https://fonts.googleapis.com/css2?' + t.fonts + '&display=swap'; };
+    function loadFonts(t) {
+      if (!t.fonts || loaded[t.id]) return;
+      loaded[t.id] = true;
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = window.rdThemeFontHref(t);
+      document.head.appendChild(link);
+    }
+    // Settings' Theme tiles show each theme's heading font.
+    window.loadRdThemeFonts = function () { for (var i = 0; i < THEMES.length; i++) loadFonts(THEMES[i]); };
+    window.applyRdTheme = function (id) {
+      var t = null;
+      for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) t = THEMES[i];
+      var root = document.documentElement;
+      if (!t || t.id === 'default') { root.removeAttribute('data-rd-theme'); return 'default'; }
+      loadFonts(t);
+      root.setAttribute('data-rd-theme', t.id);
+      return t.id;
+    };
+    // js/core/themes.js keeps this copy of the synced choice (the course's storage
+    // prefix isn't known yet here).
+    try { window.applyRdTheme(localStorage.getItem('flux_rd_theme')); } catch (e) {}
+    // Settings > Plain background (display.plainThemeBg).
+    try {
+      var saved = JSON.parse(localStorage.getItem('flux_settings') || 'null');
+      if (saved && saved.display && saved.display.plainThemeBg === true) document.documentElement.classList.add('rd-plain-bg');
+    } catch (e) {}
+  })();
+</script>

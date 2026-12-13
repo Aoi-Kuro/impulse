@@ -1,5 +1,5 @@
 /* css/card-layouts.css · The Inline and Tabs problem card layouts, set by
-   js/card-layout.js. Only cards it has placed carry these classes, so review
+   js/problems/card-layout.js. Only cards it has placed carry these classes, so review
    cards keep the plain row.
 
    .card-answer-line  both layouts, in Random and in Solve Them All
@@ -10,7 +10,6 @@
 .card-fold, .see-eye { display: none; }
 
 .forum-tab-label, .mistake-btn-icon { display: none; }
-
 
 /* ── Inline and Tabs: the card's parts ─────────────────────────────────────
    A wrapping flex column of full-width parts, except that in Random the answer
@@ -41,11 +40,15 @@
   border-radius: calc(4px * var(--radius-mult)) 0 0 calc(4px * var(--radius-mult));
 }
 .card-answer-line .check-problem-btn {
-  flex: 0 0 5.5rem; margin: 0 0 0 -1px; padding: 0;
+  flex: 0 0 5.5rem;
+  margin: 0 0 0 -1px;
+  padding: 0;
   border-radius: 0 calc(4px * var(--radius-mult)) calc(4px * var(--radius-mult)) 0;
   background: rgba(var(--accent-rgb), .13);
   border-color: rgba(var(--accent-rgb), .45);
-  color: var(--accent); font-weight: 500;
+  color: var(--accent);
+  font-weight: 500;
+  position: relative;
 }
 .card-answer-line .check-problem-btn:hover { border-color: var(--accent); color: var(--accent); }
 .card-answer-line .answer-input:focus { position: relative; z-index: 1; }
@@ -66,6 +69,7 @@
   background: rgba(var(--correct-rgb), .13);
   border-color: rgba(var(--correct-rgb), .6);
   color: var(--correct);
+  --card-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.6l4.6 4.6L19 7.4'/%3E%3C/svg%3E");
 }
 /* Both marks are drawn here, in the stroke of the site's line icons. Each is a
    shape coloured through a mask, so the marks can't differ by font. */
@@ -76,10 +80,7 @@
   -webkit-mask: var(--card-mark) center / contain no-repeat;
   mask: var(--card-mark) center / contain no-repeat;
 }
-.card-answer-line .check-problem-btn.checked { --card-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.6l4.6 4.6L19 7.4'/%3E%3C/svg%3E"); }
 .card-self-check .check-problem-btn.just-wrong { --card-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 6.5l11 11M17.5 6.5l-11 11'/%3E%3C/svg%3E"); }
-.card-answer-line .check-problem-btn { position: relative; }
-
 
 /* ── Solve Them All: the result is on the button ───────────────────────────
    ✓ stays. ✗ shows in the same place, then gives way to Retry. */
@@ -131,7 +132,7 @@
 .btn-see-answer.open .see-eye-closed { opacity: 0; transform: scaleY(.2); }
 
 /* The box under the field. It opens and closes through smoothCardChange()
-   in js/card-layout.js, like the list of mistakes. */
+   in js/problems/card-layout.js, like the list of mistakes. */
 .card-self-check .card-fold.open { display: block; }
 .card-fold-text {
   padding: 0 1.1rem .8rem;
@@ -157,13 +158,12 @@
 }
 .card-answer-line .mistake-panel.open + .mistake-hit { display: none; }
 
-
-/* ── Ready before the first tap (prepareCardMotion, js/card-layout.js) ──── */
+/* ── Ready before the first tap (prepareCardMotion, js/problems/card-layout.js) ──── */
 #solveAllContainer.cards-settled > .problem-card {
   content-visibility: auto; contain-intrinsic-size: auto 26rem;
 }
 /* Within three screens: drawn ahead, so a fast scroll finds them ready
-   (js/card-layout.js). Further off they stay skipped (still found by
+   (js/problems/card-layout.js). Further off they stay skipped (still found by
    find-in-page, which content-visibility: hidden would not allow). */
 #solveAllContainer.cards-settled > .problem-card.card-near { content-visibility: visible; }
 /* While one moves, it keeps content-visibility (switching it off redrew the
@@ -172,8 +172,7 @@
 #solveAllContainer.cards-settled > .problem-card.card-moving { overflow-clip-margin: 1000px; }
 .problem-card.card-ready { transform: translateZ(0); }
 
-
-/* ── While a card opens or closes (smoothCardChange, js/card-layout.js) ───
+/* ── While a card opens or closes (smoothCardChange, js/problems/card-layout.js) ───
    The outline moves to ::before so it can stretch. What stays put is opaque
    and on top, so what opens comes out from under it. */
 .problem-card.card-moving {
@@ -200,13 +199,11 @@
 .card-moving > :first-child { border-radius: calc(5px * var(--radius-mult)) calc(5px * var(--radius-mult)) 0 0; }
 .card-moving > .card-bottom { border-radius: 0 0 calc(5px * var(--radius-mult)) calc(5px * var(--radius-mult)); }
 
-
 /* ── Inline: the tools row ─────────────────────────────────────────────── */
 .problem-card[data-layout="inline"] .card-check-row { padding: .55rem 1.1rem; gap: .9rem; }
 .problem-card[data-layout="inline"] .mistake-btn { font-size: .75rem; padding: .2rem 0; }
 .card-answer-line .mistake-btn { order: 1; }
 .card-answer-line .solution-btn { order: 2; margin-left: auto; }
-
 
 /* ── Tabs: equal cells built into the card ─────────────────────────────── */
 .problem-card[data-layout="tabs"] .card-check-row {
@@ -237,7 +234,6 @@
 .problem-card[data-layout="tabs"] .card-check-row.rq-locked > .forum-problem-btn { display: flex; visibility: hidden; }
 .problem-card[data-layout="tabs"] .card-check-row.rq-locked > .mistake-btn { visibility: hidden; }
 html.settings-mistakes-off .problem-card[data-layout="tabs"] .card-check-row > .mistake-btn { display: none; }
-
 
 /* ── Phones ────────────────────────────────────────────────────────────── */
 @media (max-width: 520px) {

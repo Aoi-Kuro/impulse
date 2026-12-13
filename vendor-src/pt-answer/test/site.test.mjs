@@ -1,11 +1,11 @@
 /**
  * Site-side tests: the built bundle (vendor/pt-answer/pt-answer.min.js) with
- * the course rules in js/answer-check.js, run in Node without a browser.
+ * the course rules in js/problems/answer-check.js, run in Node without a browser.
  *
  *   node --test vendor-src/pt-answer/test/site.test.mjs
  *
  * The problems of every course in courses/ are checked. Set OLD_ENGINE to a
- * file holding the old js/quiz-engine.js to print how points change against
+ * file holding an old js/quiz-engine.js to print how points change against
  * the old two-field engine.
  */
 import assert from 'node:assert/strict';
@@ -17,7 +17,7 @@ import vm from 'node:vm';
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const read = (p) => fs.readFileSync(path.resolve(ROOT, p), 'utf8');
 
-// fmt / fmtUnit come from js/quiz-engine.js, as on the site
+// fmt / fmtUnit come from js/exam/quiz-state.js, as on the site
 function pick(src, name) {
   const m = new RegExp(`^function ${name}\\(.*?^}`, 'ms').exec(src);
   if (!m) throw new Error(`no function ${name}`);
@@ -25,9 +25,9 @@ function pick(src, name) {
 }
 const ctx = vm.createContext({ console });
 vm.runInContext(read('vendor/pt-answer/pt-answer.min.js'), ctx);
-const quizEngine = read('js/quiz-engine.js');
+const quizEngine = read('js/exam/quiz-state.js');
 vm.runInContext(pick(quizEngine, 'fmt') + '\n' + pick(quizEngine, 'fmtUnit'), ctx);
-vm.runInContext(read('js/answer-check.js'), ctx);
+vm.runInContext(read('js/problems/answer-check.js'), ctx);
 const site = (name) => vm.runInContext(name, ctx);
 const gradeAnswer = site('gradeAnswer');
 const expectedAnswerText = site('expectedAnswerText');

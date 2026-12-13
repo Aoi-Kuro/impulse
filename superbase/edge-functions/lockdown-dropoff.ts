@@ -4,7 +4,7 @@
 // same as sync-quiz-attempts. "Verify JWT with legacy secret" OFF.
 //
 // Carries lockdown attempts out of Safe Exam Browser, whose separate browser
-// has no identity to sync with (see js/lockdown.js). The student's normal
+// has no identity to sync with (see js/exam/lockdown.js). The student's normal
 // browser makes a random ticket and passes it in the SEB link. Then:
 //   put   — SEB leaves a finished attempt under the ticket
 //   get   — the normal browser reads what's there and saves it locally, from

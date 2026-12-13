@@ -1,0 +1,120 @@
+<!-- ── MathJax (math rendering, STIX Two font) ── -->
+<script>
+  // MathJax-script below is `defer`, so it doesn't actually execute until
+  // after the document finishes parsing — but the plain (non-defer) scripts
+  // near the end of <body> (the forum files, etc.) run immediately as the parser
+  // reaches them, which is BEFORE that deferred script runs. Anything that
+  // calls renderMathIn() at load time (e.g. forum-equations.js building its
+  // insert-equation quick grid) would otherwise find `MathJax.typesetPromise`
+  // missing and silently skip typesetting, permanently. window.MathJaxReady
+  // resolves once MathJax has actually finished starting up, so callers can
+  // await it instead of racing it.
+  // Some users' browsers had previously toggled MathJax's a11y "Explorer"
+  // on via its right-click context menu, which MathJax persists to
+  // localStorage — so it kept coming back on reload even with the menu
+  // itself disabled below. Wipe any stored setting so everyone starts clean.
+  try { localStorage.removeItem('MathJax-Menu-Settings'); } catch (e) {}
+
+  window.MathJaxReady = new Promise(resolve => {
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']],
+        // Site-wide LaTeX macros — keep identical in this file, offline.html and editor/index.html (and the TikZ preamble in editor/editor.js).
+        macros: {
+          dd:   ['\\mathrm{d}#1', 1],                                        // \dd{x}
+          dv:   ['\\frac{\\mathrm{d}^{#1}#2}{\\mathrm{d}#3^{#1}}', 3, ''],  // \dv{x}{t}, \dv[2]{x}{t}
+          pdv:  ['\\frac{\\partial^{#1}#2}{\\partial #3^{#1}}', 3, ''],     // \pdv{f}{x}, \pdv[2]{f}{x}
+          vb:   ['\\mathbf{#1}', 1],                                        // bold vector
+          vu:   ['\\hat{\\mathbf{#1}}', 1],                                 // unit vector
+          abs:  ['\\left|#1\\right|', 1],
+          norm: ['\\left\\|#1\\right\\|', 1]
+        }
+      },
+      chtml: {
+        fontURL: 'vendor/mathjax/fonts/woff',
+        // Glyph ranges outside the bundle (accented Latin, Cyrillic,
+        // superscripts like ², most arrows and shapes...) are loaded on first
+        // use as <fontPath>/chtml/dynamic/<range>.js. The default fontPath
+        // is jsDelivr, which offline mode refuses: the load failed and took
+        // the whole typeset down with it. [mathjax] is the bundle's own
+        // folder, so this resolves the same from every page (editor/ too).
+        fontPath: '[mathjax]/stix2-font',
+        // A display equation wider than its box scrolls sideways — MathJax
+        // lays out the equation and its \tag as one scrollable unit. With the
+        // default ('overflow') a tagged equation spilled past the card and
+        // its tag ran off the screen. Keep in sync with editor/index.html
+        // and offline.html; changing it needs MATH_CACHE_SCHEMA bumped
+        // (js/maths/math-cache.js), since cached problem text keeps the old layout.
+        displayOverflow: 'scroll'
+      },
+      options: {
+        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+        // Disable MathJax's built-in accessibility popups (Explorer speech
+        // text + braille overlay, right-click menu, assistive MathML) —
+        // these were showing up as intrusive white boxes over equations.
+        enableMenu: false,
+        // MathJax's own speech and braille text off: preparing it took about
+        // 97% of the time every formula needed. js/maths/math-speech.js writes a
+        // screen-reader label instead (renderActions: after the formula is
+        // typeset, 150, and before it is inserted, 200). Keep in sync with
+        // offline.html and editor/index.html; changing what a formula's HTML
+        // holds needs MATH_CACHE_SCHEMA bumped (js/maths/math-cache.js).
+        enableEnrichment: false, enableSpeech: false, enableBraille: false,
+        enableExplorer: false, enableComplexity: false,
+        renderActions: { label: [155, (doc) => { for (const m of doc.math) if (window.labelMath) labelMath(m); }, (m) => { if (window.labelMath) labelMath(m); }] },
+        menuOptions: {
+          settings: {
+            assistiveMml: false,
+            collapsible: false,
+            explorer: false,
+            speech: false,
+            braille: false,
+            enrich: false,
+            inTabOrder: false
+          }
+        }
+      },
+      startup: {
+        typeset: false,
+        ready() {
+          MathJax.startup.defaultReady();
+          // ONE failed typeset (a font file that can't load) used to fail
+          // every later one: the failed math stays in MathJax's document and
+          // is retried by each typeset, and the promise every call is chained
+          // onto stays rejected. All math after it stayed raw TeX until a
+          // reload. Now a failure drops that call's math and unblocks the
+          // chain; the call itself still rejects for its caller. Keep in sync
+          // with offline.html and editor/index.html.
+          //
+          // MathJax also keeps every equation it typesets in a list, each
+          // entry pointing back to its element. Screens rebuilt with
+          // innerHTML (quiz cards, Solve all, forum) were never freed: the
+          // tab grew by hundreds of MB over a session. Before each typeset,
+          // entries whose equation is no longer in the page are dropped;
+          // the rendered output itself is not touched. Chained on the same
+          // promise as the typesets, so it never runs during one.
+          const pruneDetachedMath = () => {
+            try {
+              const list = MathJax.startup.document.math, dead = [];
+              for (const item of list) {
+                const node = item.typesetRoot || (item.start && item.start.node);
+                if (node && !node.isConnected) dead.push(item);
+              }
+              if (dead.length) list.remove(...dead);
+            } catch (e) { /* never let cleanup block typesetting */ }
+          };
+          const typeset = MathJax.typesetPromise;
+          MathJax.typesetPromise = (elements) => {
+            MathJax.startup.promise = MathJax.startup.promise.then(pruneDetachedMath);
+            const p = typeset(elements);
+            MathJax.startup.promise = p.catch(() => { MathJax.typesetClear(elements); });
+            return p;
+          };
+          resolve();
+        }
+      }
+    };
+  });
+</script>
+<script defer id="MathJax-script" src="vendor/mathjax/mathjax-stix2.js"></script>

@@ -19,7 +19,7 @@ window.TOP_BAR_TIPS = [
   "When an update is available and you're not in a practice exam, refresh the page. You won't lose any progress.",
   "Have a suggestion or want a new feature? Tell us on Telegram, even if it's very specific: it can become an optional setting.",
   "Light, dark or your device's choice: Settings → Display → Light or dark.",
-  "You can make your own theme (colours, roundness, fonts) by picking Custom in the theme picker.",
+  "The site has six themes, like Paper, Blueprint and Twilight. Pick yours in Settings → Display.",
   "You can turn off avatars, splashes, manual buttons and more in Settings → Display.",
   "Make figures bigger or smaller with Settings → Display → Figure size.",
   "Prefer calmer screens? Settings → Display → Reduce motion, always or only when the battery is low.",

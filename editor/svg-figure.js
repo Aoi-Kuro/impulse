@@ -6,7 +6,7 @@
    whole file pasted by mistake is accepted too: its header is ignored.
 
    What comes out is exactly what a TikZ figure produces: one normalized
-   SVG per step, all with the same viewBox (js/figure.js), so the
+   SVG per step, all with the same viewBox (js/maths/figure.js), so the
    practice site shows both kinds the same way and never knows which
    one it got.
 
@@ -35,7 +35,7 @@
    Nothing here ever runs the author's markup: parsing happens in an
    inert <template>, and whatever is put into the page goes through
    figSanitizeSvg (DOMPurify) first.
-   Requires js/figure.js.
+   Requires js/maths/figure.js.
    ─────────────────────────────────────────────────────────────────── */
 
 const SVGF_NS = 'http://www.w3.org/2000/svg';

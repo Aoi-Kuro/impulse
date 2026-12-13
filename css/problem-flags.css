@@ -1,4 +1,4 @@
-/* Flags on problem cards (js/problem-flags.js). */
+/* Flags on problem cards (js/problems/problem-flags.js). */
 
 /* The flag sits at the far right of .card-header, with the topic just
    before it: the number takes the free space instead of the topic, so
@@ -39,12 +39,7 @@
 .problem-flag-pop {
   position: fixed;
   z-index: 1000;
-  display: flex; gap: .25rem;
-  padding: .3rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(6px * var(--radius-mult));
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+  display: flex;
   animation: problemFlagPopIn .14s ease-out;
 }
 @keyframes problemFlagPopIn {
@@ -55,20 +50,15 @@
 }
 .problem-flag-choice {
   display: inline-flex; align-items: center; justify-content: center;
-  padding: .4rem .55rem;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: calc(4px * var(--radius-mult));
   cursor: pointer;
   transition: background .15s, border-color .15s;
 }
 .problem-flag-choice:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
-.problem-flag-choice[aria-pressed="true"] { border-color: currentColor; }
 
-/* Solve them all, flagged only (settleFlagFilter in js/problem-flags.js). */
+/* Solve them all, flagged only (settleFlagFilter in js/problems/problem-flags.js). */
 #solveAllContainer > .problem-card.flag-hidden { display: none; }
 
-/* Its button in the floating score box (#stickyScore, css/style.css). */
+/* Its button in the floating score box (#stickyScore, css/entire-set.css). */
 .sticky-flag-filter-btn {
   display: flex; align-items: center; justify-content: center; gap: .2rem;
   margin-top: .5rem;
@@ -101,7 +91,7 @@
 
 /* Flagged problems in the solution list: a filled flag in the box's
    top-left corner (the result dot keeps the bottom-right), blinking
-   slowly, all in step (js/problem-flags.js sets each one's delay). */
+   slowly, all in step (js/problems/problem-flags.js sets each one's delay). */
 .solution-list-flag {
   position: absolute; top: 2px; left: 2px;
   display: inline-flex; line-height: 0;

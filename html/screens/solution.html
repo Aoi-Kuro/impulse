@@ -1,0 +1,99 @@
+<!-- ── Solution Screen (js/screens/solutions.js) — a full screen like the forum,
+     not an overlay: problem on top, then the figure, then the solution. ── -->
+<div id="solutionScreen">
+  <div class="solution-wrap">
+    <!-- ‹ (back to where it was opened from, named in its label:
+         solutionBackLabel in js/screens/solutions.js) "Solution | P23 Set #2" | Share.
+         The ‹ is the setup pages' round back button. -->
+    <div class="solution-header">
+      <div class="rd-title-row sol-title-row">
+        <button type="button" class="rd-back" id="solutionCloseBtn" onclick="closeSolutionScreen()" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+        <h1 class="solution-title" id="solutionTitle">Solution</h1>
+      </div>
+      <button type="button" class="sol-share" id="problemForumBtn" onclick="openProblemForum()" title="Forum thread of this problem" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a7.5 7.5 0 0 1-7.5 7.5H5l1.6-2.6A7.5 7.5 0 1 1 20 12z"></path></svg><span>Forum</span></button>
+      <button type="button" class="sol-share" id="solutionShareBtn" onclick="shareSolutionLink()" title="Copy a link to this solution"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg><span id="solutionShareLabel">Share</span></button>
+    </div>
+
+    <section class="solution-problem" id="solutionProblem" aria-label="Problem">
+      <div class="problem-text" id="solutionProblemText"></div>
+      <!-- Opened from the ML guidance map: its chance (problemFactsHtml). -->
+      <div class="sol-problem-facts" id="solutionProblemFacts" hidden></div>
+    </section>
+
+    <!-- On the problem page (openProblemPage in js/screens/solutions.js) this bar
+         folds everything in the box; on the Solution page it is hidden and
+         the box is always open. -->
+    <div class="sol-fold" id="solutionFold">
+    <button type="button" class="sol-fold-bar" id="solutionFoldBar" onclick="toggleProblemSolution()" aria-expanded="false" aria-controls="solutionFoldBody" hidden><span id="solutionFoldLabel">Solution</span><svg class="sol-list-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+    <div class="sol-fold-body" id="solutionFoldBody">
+    <!-- "Default | By @name | …" when a problem has more than one published
+         solution (renderSolutionTabs in js/screens/solutions.js). -->
+    <div class="solution-versions" id="solutionTabs" hidden>
+      <div class="solution-list-title">Versions</div>
+      <div class="solution-tabs" id="solutionTabList" role="tablist" aria-label="Versions"></div>
+    </div>
+
+    <!-- Under the problem, so the problem doesn't move when it goes. -->
+    <div class="solution-loading" id="solutionLoading" hidden>Loading…</div>
+
+    <div class="solution-stale" id="solutionStale" hidden>
+      This problem has been edited since the solution was written, so some numbers may no longer match.
+    </div>
+
+    <!-- The figure (sticky on the left on wide screens) and the text. -->
+    <div class="sol-columns">
+      <section class="solution-figwrap" id="solutionFigureWrap" aria-label="Figure" hidden>
+        <!-- The figure and the magnifier lens over it — js/screens/solutions.js,
+             "Figure zoom & magnifier". -->
+        <div class="solution-figstage" id="solutionFigStage">
+          <div class="fig" id="solutionFigure"></div>
+          <div class="fig fig-lens" id="solutionFigLens" aria-hidden="true" hidden></div>
+        </div>
+        <div class="solution-nav" id="solutionNav">
+          <button type="button" class="solution-navbtn" id="solutionPrev" aria-label="Previous step" onclick="solutionStep(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <div class="solution-nav-mid">
+            <div class="solution-dots" id="solutionDots"></div>
+            <div class="solution-stepno" id="solutionStepNo"></div>
+          </div>
+          <button type="button" class="solution-navbtn" id="solutionNext" aria-label="Next step" onclick="solutionStep(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+        </div>
+        <div class="solution-caption sol-text" id="solutionCaption" role="status"></div>
+        <div class="fig-tools" id="solutionFigTools" role="toolbar" aria-label="Figure zoom">
+          <button type="button" class="fig-toolbtn" id="solutionZoomOut" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+          <button type="button" class="fig-toolbtn" id="solutionZoomIn" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+          <button type="button" class="fig-toolbtn" id="solutionLensBtn" aria-pressed="false" aria-label="Magnifier" title="Magnifier"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"></circle><path d="m20 20-5-5"></path></svg></button>
+          <!-- Figure above the text, larger, and back (toggleSolutionFigWide). -->
+          <button type="button" class="fig-toolbtn" id="solutionFigWideBtn" aria-pressed="false" aria-label="Figure above the text" title="Figure above the text"><svg class="sol-wide-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"></path><path d="M20 4l-6 6"></path><path d="M10 20H4v-6"></path><path d="M4 20l6-6"></path></svg><svg class="sol-wide-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10h-6V4"></path><path d="M14 10l6-6"></path><path d="M4 14h6v6"></path><path d="M10 14l-6 6"></path></svg></button>
+        </div>
+      </section>
+
+      <article class="solution-main" id="solutionMain" aria-label="Solution text">
+        <div class="sol-text" id="solutionBody"></div>
+        <div class="solution-credit" id="solutionCredit" hidden></div>
+      </article>
+    </div>
+    </div>
+    </div>
+
+    <!-- Previous / next problem with a published solution in this set, and
+         between them the button that opens and closes the Solution list
+         (renderSolutionPager, toggleSolutionList in js/screens/solutions.js). -->
+    <div class="solution-pager" id="solutionPager" hidden>
+      <button type="button" class="solution-pager-btn sol-pager-prev" id="solutionPrevProblem"></button>
+      <button type="button" class="solution-pager-btn sol-pager-list" id="solutionListBtn" onclick="toggleSolutionList()" aria-expanded="false" aria-controls="solutionList" title="Every problem of this set">Solution list<svg class="sol-list-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+      <button type="button" class="solution-pager-btn sol-pager-next" id="solutionNextProblem"></button>
+    </div>
+
+    <section class="solution-list" id="solutionList" aria-labelledby="solutionListH" hidden>
+      <div class="solution-list-head">
+        <h2 class="solution-list-title" id="solutionListH">Solution list</h2>
+        <div class="sol-legend" aria-hidden="true">
+          <span><i class="sol-legend-dot rd-mark-correct"></i>Solved</span>
+          <span><i class="sol-legend-dot rd-mark-wrong"></i>Missed</span>
+        </div>
+        <div class="solution-list-sets" id="solutionListSets" role="group" aria-label="Set"></div>
+      </div>
+      <div class="solution-list-grid" id="solutionListGrid"></div>
+    </section>
+  </div>
+</div>

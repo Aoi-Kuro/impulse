@@ -1,0 +1,87 @@
+<!-- ── Stats Screen ── -->
+<div id="statsScreen">
+  <div class="stats-wrap">
+    <div class="rd-title-row stats-title-row">
+      <button type="button" class="rd-back" onclick="closeStatsScreen()" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+      <h1 class="stats-title" id="statsTitle">Stats</h1>
+    </div>
+    <div class="db-offline-box"></div>
+
+    <!-- You and the site: avatar, name (live dot), joined; the account menu;
+         then five numbers (pollStatsPanel in js/screens/stats.js). -->
+    <section class="stats-forum-panel" id="statsForumPanel" aria-label="You and the site">
+      <div class="sfp-identity-row" id="sfpIdentityRow">
+        <div class="sfp-identity-avatar" id="sfpAvatar"></div>
+        <div class="sfp-identity-info">
+          <div class="sfp-identity-name-row">
+            <div class="sfp-identity-name" id="sfpNickname">—</div>
+            <span class="sfp-live-dot" id="sfpLiveDot" title="Live" style="display:none;"></span>
+          </div>
+          <div class="sfp-identity-joined" id="sfpJoinedAt">—</div>
+        </div>
+        <div class="sfp-settings-wrap">
+          <button type="button" class="sfp-settings-btn" id="sfpSettingsBtn" onclick="toggleSfpSettingsMenu(event)" aria-label="Account settings" title="Account settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"></path></svg></button>
+          <div class="sfp-settings-menu" id="sfpSettingsMenu">
+                <button type="button" class="sfp-settings-item" id="sfpSettingsGettingStartedItem" onclick="closeSfpSettingsMenu(); openSfpGettingStarted();" style="display:none;">Getting started</button>
+                <button type="button" class="sfp-settings-item" id="sfpSettingsChangeItem" onclick="closeSfpSettingsMenu(); openSfpNicknameEditor();">Change nickname</button>
+                <button type="button" class="sfp-settings-item" id="sfpSettingsPinItem" onclick="closeSfpSettingsMenu(); openForumPinModal();" style="display:none;">Your PIN</button>
+                <button type="button" class="sfp-settings-item" id="sfpSettingsExitItem" onclick="closeSfpSettingsMenu(); openForumExitDeviceModal();" style="display:none;">Exit on this device</button>
+                <button type="button" class="sfp-settings-item sfp-settings-item-danger" id="sfpSettingsDeleteItem" onclick="closeSfpSettingsMenu(); if (window.openAccountDeleteModal) openAccountDeleteModal();" style="display:none;">Delete account</button>
+              </div>
+        </div>
+      </div>
+      <div class="sfp-nums" id="sfpGrid">
+        <div class="sfp-cell"><div class="sfp-label">My forum messages</div><div class="sfp-value" id="sfpMyMessages">—</div></div>
+        <div class="sfp-cell"><div class="sfp-label">My practice exams</div><div class="sfp-value" id="sfpMyQuizzes">—</div></div>
+        <div class="sfp-cell"><div class="sfp-label">Forum participants</div><div class="sfp-value" id="sfpDialParticipants">—</div></div>
+        <div class="sfp-cell"><div class="sfp-label">Total visits</div><div class="sfp-value" id="sfpDialVisits">—</div></div>
+        <div class="sfp-cell"><div class="sfp-label">Practice exams taken</div><div class="sfp-value" id="sfpDialQuizzes">—</div></div>
+      </div>
+    </section>
+
+    <!-- Everything under the panel comes from practice exams only. -->
+    <p class="stats-mode-note" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5"></path><path d="M12 7.6h.01"></path></svg>Everything below counts practice exams only, not Entire set.</p>
+
+    <!-- Scores over time: Mode | the sets as chips | the chart
+         (renderFilters, drawChart in js/screens/stats.js). -->
+    <section class="stats-chart-card" aria-labelledby="statsChartH">
+      <div class="stats-card-head">
+        <h2 class="stats-card-title" id="statsChartH">Scores over time</h2>
+        <div class="stats-seg" id="statsModeSeg" role="radiogroup" aria-label="Mode"></div>
+      </div>
+      <div class="stats-set-chips" id="statsSetChips"></div>
+      <div class="stats-chart-wrap">
+        <!-- Shown instead of the chart while nothing is plotted. -->
+        <div class="stats-empty stats-chart-empty" id="statsChartEmpty" hidden>It takes at least two dots to make a line, go and create them!</div>
+        <canvas id="statsChart"></canvas>
+        <div class="chart-tooltip" id="chartTooltip"></div>
+      </div>
+    </section>
+
+    <div id="statsTableWrap"></div>
+    <!-- ML guidance: each problem's chance for this student, a row per topic
+         (renderAdaptiveMap in js/screens/stats.js); empty without a model. -->
+    <div id="statsAdaptiveMapWrap"></div>
+    <!-- All problems: every problem of a set, coloured by its last or best
+         result (renderProblemsOverview). -->
+    <div id="statsProblemsOverviewWrap"></div>
+    <!-- Topics: average and best per topic (renderTopicPerformance). -->
+    <div id="statsTopicsWrap"></div>
+  </div>
+</div>
+
+<!-- A past attempt from Stats (renderAttemptReview, js/screens/stats.js): the same
+     look as the Review tab after an attempt. ‹ back to Stats, Set #N and
+     its line, the score with a chip per problem (each scrolls to its card),
+     then the cards, read-only. -->
+<div id="reviewScreen">
+  <div class="review-wrap">
+    <div class="rd-title-row">
+      <button type="button" class="rd-back" onclick="closeAttemptReview()" aria-label="Stats" title="Stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+      <h1 class="rd-title" id="reviewTitle">Attempt</h1>
+    </div>
+    <p class="rd-lead review-line" id="reviewMeta"></p>
+    <div class="rd-review-summary" id="reviewScoreBoxes"></div>
+    <div class="review-problems results-shown" id="reviewProblems"></div>
+  </div>
+</div>

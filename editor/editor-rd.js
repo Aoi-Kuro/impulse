@@ -87,7 +87,7 @@
     }
   })();
 
-  /* ── Holiday drawing on the key window (js/holiday-art.js) ── */
+  /* ── Holiday drawing on the key window (js/home/holiday-art.js) ── */
   (function holiday() {
     const box = $('edxHoliday');
     const key = window.holidayArt && window.holidayArt.today && window.holidayArt.today();
@@ -180,7 +180,7 @@
 
   /* ── Settings window ── Shares the site's settings in this browser:
      light/dark ('-theme'), Follow device and the display settings in
-     flux_settings, the theme (js/themes.js). */
+     flux_settings, the theme (js/core/themes.js). */
   const SETTINGS_KEY = 'flux_settings';
   function readDisplay() {
     try { const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null'); return (s && s.display) || {}; }
@@ -468,7 +468,7 @@
   setTimeout(growAll, 0);
 
   /* ── TikZ | SVG: the same gliding pill as the other switches ──
-     js/rd-motion.js glides on aria-checked; mirror aria-pressed into it. */
+     js/core/rd-motion.js glides on aria-checked; mirror aria-pressed into it. */
   document.querySelectorAll('.ed-seg').forEach((seg) => {
     seg.classList.add('rd-seg');
     const btns = [...seg.querySelectorAll('.ed-segbtn')];

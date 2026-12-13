@@ -1,113 +1,144 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- The site's link preview (course/preview.png), drawn in the Paper dark
-     theme. Open it from the site's local server and screenshot it at
-     1920×1080 (tools/preview/render.mjs does that). Parameters:
-       ?brand=IMPULSE&course=PHYS%20161&top=%23d7263d&side=%2358a6ff
-     (top/side: the logo cube's colours; Lumen's are swapped). -->
+<!-- The site's link preview (course/preview.png), 2560×1440: the top bar's
+     logo, name and course code, one sentence, and figures of the course's
+     solutions (figures/<course>/<problem>.svg, one step each) as faint chalk
+     lines. Colours are the Chalkboard theme's; the fonts are the
+     site's usual ones. tools/preview/render.mjs screenshots it;
+     ?id=phys161 picks the course. -->
 <meta charset="UTF-8">
 <meta name="darkreader-lock">
 <title>Site preview</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@1,900&family=Fraunces:opsz,wght@9..144,600&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500&family=Inter+Tight:wght@600&family=Kanit:ital,wght@1,900&display=block" rel="stylesheet">
+<link href="/vendor/tikzjax/fonts.css" rel="stylesheet">
+<link href="/css/figure.css" rel="stylesheet">
 <style>
   :root {
-    --bg:#1b1712; --surface:#25201a; --text:#ece3d3; --text2:#d3c7b3; --muted:#9a8c78;
-    --accent:#e3a76f; --accent2:#8fb8de; --svg-red:#f08a7a; --svg-blue:#8fb8de;
+    /* theme colours: chalk dark, written by tools/themes/build_themes.py */
+    --bg: #1f2b26;
+    --surface: #27362f;
+    --text: #f1f0e8;
+    --text2: #d9d8cc;
+    --muted: #93a199;
+    --accent: #f6d860;
+    --accent2: #f2a0b8;
+    --svg-blue: #8fd3f5;
+    --svg-red: #f2a0b8;
+    /* end of theme colours */
   }
   html, body { margin: 0; background: var(--bg); }
   .card {
-    position: relative; width: 1920px; height: 1080px; overflow: hidden;
-    background: var(--bg); color: var(--text); font-family: 'Literata', Georgia, serif;
+    position: relative; width: 2560px; height: 1440px; overflow: hidden;
+    color: var(--text); -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(ellipse 75% 90% at 78% 38%, color-mix(in srgb, var(--text) 7%, transparent), transparent 70%),
+      radial-gradient(ellipse 90% 90% at 0% 110%, rgba(0, 0, 0, .22), transparent 70%),
+      var(--bg);
   }
-  /* The theme's dotted paper, very faint. */
-  .dots {
-    position: absolute; inset: 0;
-    background-image: radial-gradient(rgba(236, 227, 211, .05) 1px, transparent 1.3px);
-    background-size: 9px 9px;
+  /* Scattered behind the words and faded where the words are. Screened on,
+     so black adds nothing: a figure's background-coloured parts still cover
+     its own lines behind a label, but not the figure it overlaps. */
+  .figs {
+    position: absolute; inset: 0; mix-blend-mode: screen; --bg: #000; --surface: #000;
+    -webkit-mask-image: radial-gradient(ellipse 1060px 420px at 1280px 715px, rgba(0, 0, 0, .1) 62%, #000 118%);
+    mask-image: radial-gradient(ellipse 1060px 420px at 1280px 715px, rgba(0, 0, 0, .1) 62%, #000 118%);
   }
-  /* Blurred glows: orange high on the left, blue low on the right. */
-  .glows { position: absolute; inset: 0; filter: blur(130px); }
-  .glows i { position: absolute; border-radius: 50%; }
-  .g1 { left: -260px; top: -320px; width: 1100px; height: 1000px; background: rgba(227, 167, 111, .30); }
-  .g2 { right: -300px; bottom: -380px; width: 1100px; height: 1000px; background: rgba(143, 184, 222, .22); }
-  .g3 { left: 620px; bottom: -520px; width: 760px; height: 640px; background: rgba(227, 167, 111, .14); }
-  .g4 { right: -200px; top: -360px; width: 620px; height: 560px; background: rgba(143, 184, 222, .10); }
-  /* The course's own figures, faint, around the edges. */
-  .figs { position: absolute; inset: 0; color: var(--text); }
-  .figs div { position: absolute; opacity: .12; }
-  .figs svg { width: 100%; height: 100%; overflow: visible; }
-  .figs text { fill: currentColor; }
+  .figs > div { position: absolute; mix-blend-mode: screen; }
+  .figs svg { display: block; width: 100%; height: auto; max-height: none; }
 
-  .middle {
-    position: absolute; inset: 0;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  .words {
+    position: absolute; inset: 0; align-items: center; text-align: center;
+    display: flex; flex-direction: column; justify-content: center;
   }
-  .lockup { display: flex; align-items: center; gap: 46px; }
-  .cube { width: 150px; height: 160px; filter: drop-shadow(0 18px 40px rgba(0, 0, 0, .45)); }
+  .lockup { display: flex; align-items: center; }
+  .cube { width: 158px; height: 182px; }
   .brand {
-    font-family: 'Kanit', sans-serif; font-weight: 900; font-style: italic;
-    font-size: 168px; line-height: 1; letter-spacing: .02em; color: var(--text);
-    margin-right: 6px;
+    margin-left: 44px; font-family: 'Kanit', sans-serif; font-weight: 900; font-style: italic;
+    font-size: 200px; line-height: 1; letter-spacing: -.005em;
   }
-  .bar { width: 6px; height: 118px; border-radius: 3px; background: rgba(227, 167, 111, .45); }
-  .course { font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 84px; color: var(--accent); white-space: nowrap; }
-  .tag {
-    margin-top: 76px; max-width: 1500px; text-align: center;
-    font-size: 50px; line-height: 1.45; color: var(--muted); text-wrap: balance;
+  .bar { width: 3px; height: 128px; margin: 0 48px 0 56px; background: color-mix(in srgb, var(--text) 26%, transparent); }
+  .course { font-family: 'Inter', sans-serif; font-weight: 500; font-size: 74px; letter-spacing: -.015em; color: var(--text2); white-space: nowrap; }
+  .line {
+    margin-top: 72px; font-family: 'Inter Tight', 'Inter', sans-serif; font-weight: 600;
+    font-size: 88px; line-height: 1.16; letter-spacing: -.022em;
   }
-  .tag b { color: var(--text); font-weight: 600; white-space: nowrap; }
+  .line span { display: block; color: var(--muted); }
 </style>
 </head>
 <body>
-<div class="card" id="card">
-  <div class="dots"></div>
-  <div class="glows"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i></div>
+<div class="card">
   <div class="figs" id="figs"></div>
-  <div class="middle">
+  <div class="words">
     <div class="lockup">
-      <svg class="cube" viewBox="0 0 150 160" aria-hidden="true">
-        <polygon id="cTop" points="75,0 150,40 75,80 0,40"/>
-        <polygon points="0,40 75,80 75,160 0,120" fill="#ffffff"/>
-        <polygon id="cSide" points="150,40 75,80 75,160 150,120"/>
+      <svg class="cube" viewBox="0 0 118 136" aria-hidden="true">
+        <polygon id="cTop" points="59,0 118,34 59,68 0,34"/>
+        <polygon points="0,34 59,68 59,136 0,102" fill="#ffffff"/>
+        <polygon id="cSide" points="118,34 59,68 59,136 118,102"/>
       </svg>
-      <div class="brand" id="brand">IMPULSE</div>
+      <div class="brand" id="brand"></div>
       <div class="bar"></div>
-      <div class="course" id="course">PHYS 161</div>
+      <div class="course" id="course"></div>
     </div>
-    <div class="tag">Solve <b>practice exams</b>, work through <b>every set</b>, watch your
-      progress in <b>Stats</b> and study <b>worked solutions</b> with animated figures.</div>
+    <div class="line">Take timed practice exams <span>and learn from worked solutions.</span></div>
   </div>
 </div>
-<script src="/course/figures/quiz1.js"></script>
-<script src="/course/figures/quiz2.js"></script>
-<script src="/course/figures/quiz3.js"></script>
-<script src="/course/figures/quiz4.js"></script>
 <script>
-  const q = new URLSearchParams(location.search);
-  document.getElementById('brand').textContent = q.get('brand') || 'IMPULSE';
-  document.getElementById('course').textContent = q.get('course') || 'PHYS 161';
-  document.getElementById('cTop').setAttribute('fill', q.get('top') || '#d7263d');
-  document.getElementById('cSide').setAttribute('fill', q.get('side') || '#58a6ff');
+  // figures: [problem, centre x, centre y, width, tilt in degrees, strength].
+  const PREVIEWS = {
+    phys161: {
+      id: 'phys161', brand: 'IMPULSE', course: 'PHYS 161', top: '#d7263d', side: '#58a6ff',
+      figures: [
+        ['q4_P92', 340, 210, 960, -12, .40],
+        ['q3_P85i', 1200, 180, 880, 5, .27],
+        ['q3_P5i', 2110, 262, 920, 13, .42],
+        ['q4_P59', 135, 690, 980, 8, .52],
+        ['q3_P44i', 2500, 835, 590, 17, .44],
+        ['q4_P133', 360, 1225, 800, 12, .40],
+        ['q1_P129', 1180, 1230, 760, -5, .28],
+        ['q3_P94i', 2010, 1225, 1120, -8, .40],
+      ],
+    },
+    phys162: {
+      id: 'phys162', brand: 'LUMEN', course: 'PHYS 162', top: '#58a6ff', side: '#d7263d',
+      figures: [
+        ['q3_P79', 420, 230, 1120, -11, .40],
+        ['q1_P6', 1260, 190, 800, 7, .25],
+        ['q3_P28', 2070, 290, 920, 8, .42],
+        ['q3_P71', 122, 724, 1160, 9, .50],
+        ['q4_P49', 390, 1190, 1000, 10, .40],
+        ['q2_P47', 1230, 1240, 780, -6, .24],
+        ['q3_P20', 2120, 1140, 1060, -17, .40],
+      ],
+    },
+  };
+  const p = PREVIEWS[new URLSearchParams(location.search).get('id')] || PREVIEWS.phys161;
+  const $ = (id) => document.getElementById(id);
+  $('brand').textContent = p.brand;
+  $('course').textContent = p.course;
+  $('cTop').setAttribute('fill', p.top);
+  $('cSide').setAttribute('fill', p.side);
 
-  // Slots around the edges, clear of the middle: [left, top, width, height].
-  const SLOTS = [[40, 30, 560, 300], [700, 20, 520, 230], [1340, 40, 540, 300],
-                 [20, 760, 560, 300], [720, 840, 500, 220], [1360, 740, 520, 320]];
-  const all = Object.values(window.REDRAWN_FIGURES || {}).flatMap((f) => Object.values(f));
-  // Wide drawings suit the slots; pick spread-out ones for variety.
-  const wide = all.filter((s) => { const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(s); return m && m[1] / m[2] > 1.4; });
-  const pick = SLOTS.map((_, i) => wide[Math.floor((i + 0.5) * wide.length / SLOTS.length)]).filter(Boolean);
-  const box = document.getElementById('figs');
-  pick.forEach((svg, i) => {
-    const [l, t, w, h] = SLOTS[i];
+  const ready = p.figures.map(async ([key, x, y, width, tilt, strength]) => {
     const d = document.createElement('div');
-    d.style.cssText = `left:${l}px;top:${t}px;width:${w}px;height:${h}px;transform:rotate(${[-4, 2, 5, 3, -2, -5][i]}deg)`;
-    d.innerHTML = svg;
-    box.appendChild(d);
+    d.className = 'fig';
+    d.style.cssText = `left:${x}px;top:${y}px;width:${width}px;transform:translate(-50%,-50%) rotate(${tilt}deg);opacity:${strength}`;
+    d.innerHTML = await (await fetch(`figures/${p.id}/${key}.svg`)).text();
+    $('figs').appendChild(d);
+    // Even out the lines at this size: 2 to 7 px on the picture.
+    d.querySelectorAll('path, line, circle, ellipse, rect, polyline, polygon').forEach((el) => {
+      const style = getComputedStyle(el), m = el.getScreenCTM();
+      if (style.stroke === 'none' || !m) return;
+      const scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
+      el.style.strokeWidth = Math.min(7, Math.max(2, parseFloat(style.strokeWidth) * scale)) / scale;
+    });
   });
-  document.fonts.ready.then(() => { document.body.dataset.ready = '1'; });
+  Promise.all(ready).then(() => {
+    document.body.offsetWidth;  // lay out first, so the figures' TeX fonts are asked for
+    return document.fonts.ready;
+  }).then(() => { document.body.dataset.ready = '1'; });
 </script>
 </body>
 </html>

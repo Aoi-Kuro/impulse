@@ -11,7 +11,7 @@ export default defineConfig({
   outputDir: './test-results',
   timeout: 30_000,
   expect: { timeout: 8_000 },
-  globalTimeout: process.env.CI ? 8 * 60_000 : 4.5 * 60_000,
+  globalTimeout: process.env.CI ? 12 * 60_000 : 4.5 * 60_000,
   fullyParallel: true,
   workers: process.env.CI ? 2 : 4,
   retries: process.env.CI ? 1 : 0,
@@ -22,6 +22,9 @@ export default defineConfig({
   use: {
     // Browsers already installed: Edge on Windows, Chrome on GitHub's machines.
     channel: process.env.CHECKS_BROWSER || (process.platform === 'win32' ? 'msedge' : 'chrome'),
+    // A second lock after browser/backend.mjs: no address but this computer
+    // resolves, so not even a service worker can reach the live database.
+    launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] },
     viewport: { width: 1486, height: 744 },
     serviceWorkers: 'block', // an old worker could answer instead of the files on disk
     reducedMotion: 'reduce',

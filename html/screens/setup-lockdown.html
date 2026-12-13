@@ -1,0 +1,46 @@
+    <section class="home-setup" aria-labelledby="homeSetupTitle">
+      <!-- Inside Safe Exam Browser only. -->
+      <div class="ld-banner lockdown-only"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Lockdown mode: choose a set and hit start</div>
+      <div class="rd-title-row">
+        <button type="button" class="rd-back" onclick="closeHomeSetup()" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+        <h1 class="rd-title" id="homeSetupTitle">Practice exam</h1>
+      </div>
+      <p class="landing-sub"></p>
+      <!-- Kept for selectQuiz() (js/home/set-picker.js), which writes the set's
+           name here; not shown. -->
+      <div class="landing-eyebrow" id="eyebrowLandingPractice" hidden></div>
+      <h2 class="landing-title" id="landingTitle" hidden>Set</h2>
+
+      <h2 class="rd-section-title home-setup-set-h">Set</h2>
+      <div class="quiz-select-grid" id="quizSelectGrid" role="radiogroup" aria-label="Set">
+        <!-- Buttons are rendered dynamically by renderQuizButtons() -->
+      </div>
+
+      <div class="mode-switch-section">
+        <!-- Random N or Entire Set: set by the card that opened this view
+             (openHomeSetup), so the switch itself is hidden. -->
+        <div class="mode-switch-row rd-mode-row" hidden>
+          <span class="mode-option active" id="modeLabelQuiz">Random 6</span>
+          <div class="mode-toggle-track" id="modeToggle" onclick="toggleMode()">
+            <div class="mode-toggle-knob"></div>
+          </div>
+          <span class="mode-option" id="modeLabelSolveAll">Entire Set</span>
+        </div>
+        <div class="cumulative-switch-wrap" id="cumulativeSwitchWrap">
+          <h2 class="rd-section-title">Draw from</h2>
+          <div class="rd-seg" role="radiogroup" aria-label="Draw from">
+            <button type="button" role="radio" class="rd-seg-btn active" id="cumLabelSingle" onclick="setHomeCumulative(false)">This set</button>
+            <button type="button" role="radio" class="rd-seg-btn" id="cumLabelCumulative" onclick="setHomeCumulative(true)">Sets 1–2</button>
+          </div>
+          <div class="mode-toggle-track" id="cumulativeToggle" hidden><div class="mode-toggle-knob"></div></div>
+        </div>
+      </div>
+
+      <!-- Inside Safe Exam Browser only: what the attempt is (js/exam/lockdown-session.js),
+           and no database, no lockdown. -->
+      <p class="ld-setup-line lockdown-only" id="ldSetupLine"></p>
+      <div class="lockdown-only"><div class="db-offline-box"></div></div>
+      <div class="home-setup-actions">
+        <button class="rd-btn rd-btn-lg landing-start-btn" onclick="startSelected()">Start</button>
+      </div>
+    </section>

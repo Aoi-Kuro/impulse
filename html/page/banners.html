@@ -1,0 +1,48 @@
+<!-- ── Version update notification banner ── -->
+<div id="update-banner" role="status" aria-live="polite">
+  <span class="banner-icon rd-banner-tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg></span>
+  <span class="banner-text">New version available: <strong id="banner-new-version"></strong></span>
+  <button class="banner-reload" onclick="reloadForUpdate()">Reload</button>
+  <button class="banner-dismiss" onclick="dismissUpdate()" title="Dismiss">✕</button>
+</div>
+
+<!-- ── Overdue update warning: 5-minute countdown to a forced reload ──
+     Filled in by _renderForcedUpdateBanner() (js/core/update-check.js). Not
+     hidden by "Hide update reminder" or Go silent: it warns about a reload
+     that happens anyway. No ✕ for the same reason, except while it waits
+     for a timed quiz to end (.waiting): then ✕ hides it until that quiz is
+     over, and the countdown shows up once it is. -->
+<div id="update-forced-banner" role="status" aria-live="polite">
+  <svg class="forced-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.5"></circle>
+    <line x1="12" y1="7" x2="12" y2="13.2"></line>
+    <circle class="forced-icon-dot" cx="12" cy="16.6" r="1.1"></circle>
+  </svg>
+  <span class="banner-text">
+    <strong id="update-forced-title"></strong>
+    <span id="update-forced-body"></span>
+  </span>
+  <button class="banner-reload" id="update-forced-btn" onclick="reloadForUpdate()">Reload now</button>
+  <button class="banner-dismiss" onclick="dismissForcedUpdateForQuiz()" title="Hide until the exam ends">✕</button>
+</div>
+
+<!-- ── "Updated while you were away": 10 s after a forced reload nobody saw ──
+     The outline recedes over the 10 s (showUpdateDoneBanner, js/core/update-check.js).
+     Tap to close early. -->
+<div id="update-done-banner" role="status" aria-live="polite" hidden onclick="closeUpdateDoneBanner()">
+  <svg class="banner-ring" aria-hidden="true"><rect pathLength="100"></rect></svg>
+  <svg class="forced-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.5"></circle>
+    <polyline points="7.8,12.4 10.8,15.3 16.4,9.2"></polyline>
+  </svg>
+  <span class="banner-text" id="update-done-text"></span>
+</div>
+
+<!-- ── Random N full-screen reminder (auto-hides after 10 seconds) ── -->
+<button type="button" id="fullscreen-hint-banner" aria-live="polite" hidden
+        aria-label="Open Settings, Study section, for full-screen behaviour"
+        onclick="openFullscreenHintSettings()">
+  <svg class="fullscreen-hint-ring" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><rect x="1.5" y="1.5" rx="7"></rect></svg>
+  <span class="banner-icon rd-fs-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9V4h5"></path><path d="M20 9V4h-5"></path><path d="M4 15v5h5"></path><path d="M20 15v5h-5"></path></svg></span>
+  <span class="banner-text">Full screen is on. Press Esc to leave.</span>
+</button>

@@ -32,3 +32,43 @@ test('a post that fails goes back into the box', async ({ page, site, backend })
   await expect(page.locator('#forumBodyInput')).toHaveValue('A long message I would hate to lose');
   await expect(page.locator('#forumMessageList [data-msg-id^="pending-"]')).toHaveCount(0);
 });
+
+test('my own message can be edited, somebody else\'s cannot', async ({ page, site, backend }) => {
+  backend.addMessage('Somebody', 'Not mine');
+  await site.openAs('Student');
+  await openForum(page);
+  await page.locator('#forumBodyInput').fill('A mistke');
+  await page.locator('#forumSendBtn').click();
+  const mine = page.locator('#forumMessageList [data-msg-id="1002"]');
+  await expect(mine).toContainText('A mistke');
+  await expect(page.locator('#forumMessageList [data-msg-id="1001"] .forum-edit-btn')).toHaveCount(0);
+
+  await mine.locator('.forum-edit-btn').click();
+  const save = page.locator('[onclick="submitForumEditMessage()"]');
+  await page.locator('#forumEditBodyInput').fill('');
+  await save.click();
+  await expect(page.locator('#forumEditMessageStatus')).toHaveText("Message can't be empty.");
+  await page.locator('#forumEditBodyInput').fill('A mistake');
+  await save.click();
+  await expect(page.locator('#forumEditMessageModalBackdrop')).not.toHaveClass(/\bvisible\b/);
+  await expect(mine).toContainText('A mistake');
+  expect(backend.messages[1].body).toBe('A mistake');
+});
+
+test('the search finds messages of every set, and closing it brings the list back', async ({ page, site, backend }) => {
+  backend.addMessage('Somebody', 'About torque in general');
+  backend.addMessage('Somebody', 'Is 50% of the TORQUE lost?', { scope: 'problem', problem_key: 'q2_P5' });
+  backend.addMessage('Somebody', 'Something else');
+  const shown = () => page.locator('#forumMessageList [data-msg-id]').evaluateAll((all) => all.map((m) => Number(m.dataset.msgId)).sort());
+  await site.openAs('Student');
+  await openForum(page);
+  await page.locator('#forumSearchToggleBtn').click();
+  await page.locator('#forumSearchInput').fill('torque');
+  await expect.poll(shown).toEqual([1001, 1002]);
+  await page.locator('#forumSearchInput').fill('50%');
+  await expect.poll(shown).toEqual([1002]);
+  await page.locator('#forumSearchInput').fill('nothing like this');
+  await expect(page.locator('#forumScreen')).toContainText('No messages match');
+  await page.locator('#forumSearchToggleBtn').click();
+  await expect.poll(shown).toEqual([1001, 1002, 1003]);
+});

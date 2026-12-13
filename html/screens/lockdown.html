@@ -1,0 +1,59 @@
+<!-- ── Choice page: one screen, three views picked by data-view ──
+     order    — Entire Set: the order of the problems
+     start    — Random N: ordinary, or lockdown in Safe Exam Browser
+     lockdown — Safe Exam Browser opening, with help if it doesn't
+     See setChoiceView() in js/exam/lockdown.js. -->
+<div id="choicePage" class="hidden" data-view="order">
+  <div class="landing-box choice-view-start">
+    <h2 class="landing-title" style="margin-bottom:1.4rem;">How do you want to take it?</h2>
+    <div class="modal-choices" style="margin-bottom:0.9rem;">
+      <button class="modal-choice-btn" onclick="chooseQuizStart('ordinary')">Ordinary<br><span class="order-choice-sub">In this browser, no locking</span></button>
+      <button class="modal-choice-btn" onclick="chooseQuizStart('lockdown')">🔒 Lockdown browser<br><span class="order-choice-sub">All functions are blocked</span></button>
+    </div>
+    <label class="quiz-start-remember"><input type="checkbox" id="quizStartRemember"> Remember and don't ask again</label>
+    <button class="choice-back-btn" onclick="closeSolveAllModal()">← Back</button>
+  </div>
+  <div class="landing-box choice-view-lockdown">
+    <!-- Opening: the spinner, the text, and "I don't have it installed"
+         (opens by itself after 10 s). Unavailable (.db-blocked): the
+         database tile and "Take it as an ordinary exam". openLockdownView
+         in js/exam/lockdown.js. -->
+    <section class="lockdown-card" id="lockdownCard" role="dialog" aria-labelledby="lockdownStatus" aria-describedby="lockdownText">
+      <button type="button" class="ld-close" onclick="backFromLockdown()" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg></button>
+      <span class="lockdown-spinner" aria-hidden="true"></span>
+      <span class="ld-warn-tile" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3Z"></path><path d="M4 6v6c0 1.7 3.6 3 8 3"></path><path d="M4 12v6c0 1.7 3.6 3 8 3"></path><path d="m16 16 5 5"></path><path d="m21 16-5 5"></path></svg></span>
+      <div class="ld-card-head">
+        <h2 class="lockdown-card-title" id="lockdownStatus">Opening Safe Exam Browser…</h2>
+        <p class="ld-card-text" id="lockdownText">It fills the screen and blocks other apps and sites until you finish. Your attempt comes back to your Stats here.</p>
+      </div>
+      <div class="lockdown-db-block">
+        <button type="button" class="ld-btn ld-btn-wide" onclick="takeOrdinaryQuizInstead()">Take it as an ordinary exam</button>
+      </div>
+      <div class="lockdown-help-wrap">
+        <button type="button" class="lockdown-skip" id="lockdownHelpToggle" aria-expanded="false" aria-controls="lockdownHelp" onclick="toggleLockdownHelp()">I don’t have it installed<svg class="ld-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+        <div class="lockdown-help" id="lockdownHelp"><div class="lockdown-help-inner">
+          <p class="lockdown-help-text">It may need installing first. Safe Exam Browser is a free, open-source browser made by ETH Zurich for exams, so it’s safe to install.</p>
+          <p class="lockdown-help-text">Once it’s installed, you can start right away.</p>
+          <div class="lockdown-actions">
+            <a class="ld-btn ld-btn-quiet" href="https://safeexambrowser.org/download_en.html" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>Install</a>
+            <button type="button" class="ld-btn" onclick="openLockdownView()">Enter lockdown</button>
+          </div>
+        </div></div>
+      </div>
+    </section>
+  </div>
+  <div class="landing-box choice-view-order">
+    <h2 class="landing-title" style="margin-bottom:1.4rem;">Choose the order</h2>
+    <div class="modal-choices" style="margin-bottom:1.5rem;">
+      <button class="modal-choice-btn" onclick="startSolveAll('ordered')">In order<br><span class="order-choice-sub">(1, 2, 3...)</span></button>
+      <button class="modal-choice-btn" onclick="startSolveAll('unordered')">Random order<br><span class="order-choice-sub" id="randomOrderSample">(32, 6, 102...)</span></button>
+      <!-- Shown only for a set with a trained model (openSolveAllModal, js/exam/adaptive.js). -->
+      <button class="modal-choice-btn" id="adaptiveOrderBtn" style="display:none;" onclick="startSolveAll('adaptive')">Adaptive ML<br><span class="order-choice-sub">(picked for you)</span></button>
+    </div>
+    <!-- Builds a PDF of the set instead (js/entire-set/pdf-export.js). -->
+    <div class="modal-choices" style="margin-top:-0.7rem;margin-bottom:1.5rem;">
+      <button class="modal-choice-btn pdfx-choice-btn" onclick="window.openPdfExport&&openPdfExport()">Export PDF</button>
+    </div>
+    <button onclick="closeSolveAllModal()" style="background:none;border:1px solid var(--border);color:var(--muted);font-family:var(--mono);font-size:0.78rem;padding:0.5rem 1.2rem;border-radius:4px;cursor:pointer;transition:color 0.15s,border-color 0.15s;" onmouseover="this.style.color='var(--text)';this.style.borderColor='var(--text)'" onmouseout="this.style.color='var(--muted)';this.style.borderColor='var(--border)'">← Back</button>
+  </div>
+</div>

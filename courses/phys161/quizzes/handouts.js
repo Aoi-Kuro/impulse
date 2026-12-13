@@ -1,5 +1,5 @@
 // Handouts students were given during an exam, keyed by quiz number.
-// js/handout.js puts a button right after the number of every problem of
+// js/problems/handout.js puts a button right after the number of every problem of
 // that quiz (in a mixed quiz too) and shows the handout over the page, at
 // any time, a Random quiz attempt included: it was allowed in the exam.
 //

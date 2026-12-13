@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head data-course="{{site.course}}">
-<!-- The title is replaced by js/course-config.js at load.
+<!-- The title is replaced by js/core/course-config.js at load.
 
      The canvas's You are offline board: the top bar with a light/dark
      switch, "You are offline!", Try again, a physics law to look at
@@ -9,7 +9,7 @@
      and the solar system behind it at today's positions: drag to tilt and
      turn, play at one year a minute, names, back to today. Everything it
      needs is in this file or precached by sw.js (PRECACHE_URLS): no web
-     fonts, no app scripts but js/course-config.js. -->
+     fonts, no app scripts but js/core/course-config.js. -->
 <meta charset="UTF-8" />
 <meta name="darkreader-lock">
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -18,57 +18,17 @@
 <!-- The site's fonts, when the browser still has them; otherwise the
      system font (the wordmark's Kanit is precached, see the top bar). -->
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@200;600&display=swap" rel="stylesheet">
-<script src="js/course-config.js"></script>
+<script src="js/core/course-config.js"></script>
+<!-- include: html/shared/page-theme.html -->
 <script>
-  // Light or dark and the colour theme the site was last left in (the keys
-  // index.html and js/settings.js use): Follow device unless Dark or Light
-  // was picked, and the theme's own colours (css/themes.css).
-  (function () {
-    var root = document.documentElement, light = false, id = null;
-    try {
-      var st = JSON.parse(localStorage.getItem('flux_settings') || 'null');
-      var follow = !(st && st.display && st.display.followDeviceTheme === false && localStorage.getItem('flux_follow_device'));
-      var saved = localStorage.getItem(STORAGE_PREFIX + '-theme');
-      light = (follow || !saved) && window.matchMedia ? matchMedia('(prefers-color-scheme: light)').matches : saved === 'light';
-      id = localStorage.getItem('flux_rd_theme');
-    } catch (e) { /* no storage: dark */ }
-    if (light) root.classList.add('light');
-    // [bg, surface, text, muted, accent, button, text on button], dark then light
-    var P = {"paper":[["#1b1712","#25201a","#ece3d3","#9a8c78","#e3a76f","#e3a76f","#1b1712"],["#ebe3d2","#fbf7ee","#2b2520","#857766","#8c2f1b","#8c2f1b","#ffffff"]],"blueprint":[["#0b2342","#0f2f58","#e6f1ff","#86a3c8","#5fd0ff","#5fd0ff","#04203d"],["#dfe8f4","#f6faff","#0d2a4d","#5d7699","#0b5cad","#0b5cad","#ffffff"]],"chalk":[["#1f2b26","#27362f","#f1f0e8","#93a199","#f6d860","#f6d860","#1f2b26"],["#dfe7df","#f8faf6","#1e2b25","#66786e","#2f6f4f","#2f6f4f","#ffffff"]],"phosphor":[["#090b07","#10150d","#b6f39a","#62904f","#ffb000","#ffb000","#090b07"],["#e4ecdb","#f6f9f1","#1a2a14","#5e7255","#0f7a2f","#0f7a2f","#ffffff"]],"twilight":[["#1d1730","#282042","#f3edff","#9d92c0","#c4a5ff","#c4a5ff","#1d1730"],["#efe4f4","#fffaff","#2d2340","#83779a","#7c4dff","#7c4dff","#ffffff"]]};
-    var p = P[id];
-    if (!p) return;
-    p = p[light ? 1 : 0];
-    var v = '--bg:' + p[0] + ';--surface:' + p[1] + ';--tb-surface:' + p[1] + ';--chip:color-mix(in srgb,' + p[2] + ' 9%,' + p[1] + ');' +
-      '--pill:color-mix(in srgb,' + p[1] + ' 88%,transparent);--bar:color-mix(in srgb,' + p[1] + ' 85%,transparent);' +
-      '--text:' + p[2] + ';--sec:' + p[3] + ';--accent:' + p[4] + ';--btn:' + p[5] + ';--on-btn:' + p[6] + ';';
-    var s = document.createElement('style');
-    s.textContent = ':root:root{' + v.replace(/;/g, ' !important;') + '}';
-    document.head.appendChild(s);
-    // The theme's background, as on the site (css/themes.css, --rd-pattern):
-    // [image, size], unless Settings > Plain background is on. On a touch
-    // screen only the one-screen gradients stay fixed to the window.
-    if (st && st.display && st.display.plainThemeBg === true) return;
-    var mix = function (c, n, to) { return 'color-mix(in srgb,' + c + ' ' + n + '%,' + (to || 'transparent') + ')'; };
-    var grid = mix('var(--accent)', 9) + ' 1px,transparent 1px)';
-    var bg = {
-      paper: ['radial-gradient(' + mix('var(--text)', 5) + ' 0.7px,transparent 0.8px)', '6px 6px'],
-      blueprint: ['linear-gradient(' + grid + ',linear-gradient(90deg,' + grid, '28px 28px'],
-      chalk: ['radial-gradient(ellipse at 30% 20%,' + mix('var(--text)', 5) + ',transparent 60%),radial-gradient(ellipse at 80% 90%,' + mix('var(--text)', 4) + ',transparent 55%)', 'auto'],
-      phosphor: ['repeating-linear-gradient(0deg,' + mix('var(--text)', 4) + ' 0 1px,transparent 1px 3px)', 'auto'],
-      twilight: ['linear-gradient(160deg,' + mix('var(--accent)', 14, 'var(--bg)') + ',var(--bg) 45%,' + mix(light ? '#e0673a' : '#ffb38a', 12, 'var(--bg)') + ')', 'auto']
-    }[id];
-    if (!bg) return;
-    s.textContent += 'html:root body{background-image:' + bg[0] + ';background-size:' + bg[1] + ';background-attachment:fixed}' +
-      (id === 'chalk' || id === 'twilight' ? '' : '@media (pointer:coarse){html:root body{background-attachment:scroll}}');
-  })();
   if (typeof APP_NAME === 'string') document.title = APP_NAME + ' | Offline';
 </script>
 <style>
   /* No rubber band on a computer (css/style.css, "Solid edges"). */
   @media (hover: hover) and (pointer: fine) { html { overscroll-behavior-y: none; } }
   :root {
-    --bg: #0b0b0c; --surface: #161618; --chip: #232326; --bar: rgba(28, 28, 30, 0.8); --line: rgba(255, 255, 255, 0.08);
-    --line2: rgba(255, 255, 255, 0.16); --text: #f5f5f7; --sec: #8e8e93; --accent: #2997ff;
+    --chip: #232326; --bar: rgba(28, 28, 30, 0.8); --line: rgba(255, 255, 255, 0.08);
+    --line2: rgba(255, 255, 255, 0.16);
     --orbit: rgba(255, 255, 255, 0.09); --label: rgba(245, 245, 247, 0.55);
     --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --display: 'Inter Tight', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -77,8 +37,8 @@
     --side: max(48px, calc((100vw - 1120px) / 2));
   }
   html.light {
-    --bg: #e9e9ee; --surface: #ffffff; --chip: #e8e8ed; --bar: rgba(255, 255, 255, 0.85); --line: rgba(0, 0, 0, 0.08);
-    --line2: rgba(0, 0, 0, 0.14); --text: #1d1d1f; --sec: #6e6e73; --accent: #0066cc;
+    --chip: #e8e8ed; --bar: rgba(255, 255, 255, 0.85); --line: rgba(0, 0, 0, 0.08);
+    --line2: rgba(0, 0, 0, 0.14);
     --orbit: rgba(0, 0, 0, 0.1); --label: rgba(29, 29, 31, 0.6);
   }
   @media (max-width: 1023px) { :root { --side: 40px; } }
@@ -110,10 +70,10 @@
   h1 { margin: 0; font-family: var(--display); font-size: 80px; font-weight: 200; letter-spacing: -0.04em; line-height: 1.02; }
   .btn {
     pointer-events: auto; margin-top: 26px; height: 48px; padding: 0 26px; border: none; border-radius: 980px;
-    background: var(--btn, #0071e3); color: var(--on-btn, #ffffff); font-family: inherit; font-size: 16px; font-weight: 500; cursor: pointer;
+    background: var(--btn); color: var(--on-btn); font-family: inherit; font-size: 16px; font-weight: 500; cursor: pointer;
     display: inline-flex; align-items: center; gap: 8px;
   }
-  .btn:hover { background: var(--btn, #0071e3); filter: brightness(1.08); }
+  .btn:hover { background: var(--btn); filter: brightness(1.08); }
   .btn svg { width: 16px; height: 16px; stroke-width: 2.2; }
   .law {
     pointer-events: auto; cursor: default; margin-top: 56px; width: 100%; max-width: 460px;
@@ -161,12 +121,12 @@
     #namesBtn, #namesSep { display: none; }
   }
 
-  /* ── The site's top bar (index.html, css/redesign.css), copied to the
+  /* ── The site's top bar (html/page/top-bar.html, css/base.css), copied to the
      pixel: logo, wordmark and course on the left. Only that side: these pages
      have no links or Log in. ── */
   @font-face { font-family: 'Kanit'; font-style: italic; font-weight: 900; font-display: swap; src: local('Kanit Black Italic'), local('Kanit-BlackItalic'), url('vendor/fonts/kanit/Kanit-BlackItalic.ttf') format('truetype'); }
-  :root { --tb-line: rgba(255, 255, 255, 0.09); --tb-surface: #161618; --tb-gutter: max(48px, calc((100vw - 1120px) / 2)); }
-  html.light { --tb-line: rgba(0, 0, 0, 0.08); --tb-surface: #ffffff; }
+  :root { --tb-line: rgba(255, 255, 255, 0.09); --tb-gutter: max(48px, calc((100vw - 1120px) / 2)); }
+  html.light { --tb-line: rgba(0, 0, 0, 0.08); }
   @media (max-width: 599px) { :root { --tb-gutter: 20px; } }
   .tb {
     position: relative; z-index: 1000; flex: none; height: 56px;
@@ -199,8 +159,8 @@
   .tb-nav { display: flex; gap: 32px; }
   .tb-nav a, .tb-row a { position: relative; padding: 8px 0; color: var(--text); text-decoration: none; font-size: 14px; }
   .tb-nav a:hover, .tb-row a:hover { opacity: 0.75; }
-  .tb-login { padding: 7px 16px; border-radius: 980px; background: var(--btn, #0071e3); color: var(--on-btn, #ffffff); text-decoration: none; font-size: 14px; font-weight: 500; line-height: 18.2px; }
-  .tb-login:hover { background: var(--btn, #0071e3); filter: brightness(1.08); }
+  .tb-login { padding: 7px 16px; border-radius: 980px; background: var(--btn); color: var(--on-btn); text-decoration: none; font-size: 14px; font-weight: 500; line-height: 18.2px; }
+  .tb-login:hover { background: var(--btn); filter: brightness(1.08); }
   .tb-account { width: 34px; height: 34px; box-sizing: border-box; border: 1px solid var(--tb-line); border-radius: 50%; background: var(--tb-surface); display: flex; align-items: center; justify-content: center; overflow: hidden; }
   .tb-account svg, .tb-account img { width: 62%; height: 62%; border-radius: 3px; display: block; }
   .tb-account[hidden], .tb-login[hidden] { display: none; }
@@ -263,7 +223,7 @@
 </main>
 
 <!-- ── MathJax (STIX Two font), loaded from the local vendor copy so this
-     still works with zero connection — see index.html's own copy of this
+     still works with zero connection — see html/page/mathjax.html's own copy of this
      same config block for why MathJaxReady exists. ── -->
 <script>
   window.MathJaxReady = new Promise(resolve => {
@@ -271,7 +231,7 @@
       tex: {
         inlineMath: [['$', '$'], ['\\(', '\\)']],
         displayMath: [['$$', '$$'], ['\\[', '\\]']],
-        // Site-wide LaTeX macros — keep identical in index.html, offline.html and editor/index.html (and the TikZ preamble in editor/editor.js).
+        // Site-wide LaTeX macros — keep identical in html/page/mathjax.html, offline.html and editor/index.html (and the TikZ preamble in editor/editor.js).
         macros: {
           dd:   ['\\mathrm{d}#1', 1],                                        // \dd{x}
           dv:   ['\\frac{\\mathrm{d}^{#1}#2}{\\mathrm{d}#3^{#1}}', 3, ''],  // \dv{x}{t}, \dv[2]{x}{t}
@@ -282,21 +242,21 @@
           norm: ['\\left\\|#1\\right\\|', 1]
         }
       },
-      // displayOverflow: unlike index.html, no scroll box — there is only one
+      // displayOverflow: unlike html/page/mathjax.html, no scroll box — there is only one
       // equation here and its panel grows to fit it (.offline-law).
-      // fontPath: the font's on-demand glyph files, served locally — see index.html.
+      // fontPath: the font's on-demand glyph files, served locally — see html/page/mathjax.html.
       chtml: { fontURL: 'vendor/mathjax/fonts/woff', fontPath: '[mathjax]/stix2-font', displayOverflow: 'overflow' },
       options: {
         skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
-        // No speech or braille from MathJax, our own label instead: see index.html.
+        // No speech or braille from MathJax, our own label instead: see html/page/mathjax.html.
         enableEnrichment: false, enableSpeech: false, enableBraille: false, enableExplorer: false, enableComplexity: false,
         renderActions: { label: [155, (doc) => { for (const m of doc.math) if (window.labelMath) labelMath(m); }, (m) => { if (window.labelMath) labelMath(m); }] },
         menuOptions: { settings: { assistiveMml: false, collapsible: false, explorer: false, speech: false, braille: false, enrich: false } }
       },
-      // One failed typeset must not fail every later one — see index.html.
+      // One failed typeset must not fail every later one — see html/page/mathjax.html.
       startup: { typeset: false, ready() {
         MathJax.startup.defaultReady();
-        // Drop MathJax's entries for equations no longer in the page (they kept whole rebuilt screens in memory); rendered output untouched. Same as index.html.
+        // Drop MathJax's entries for equations no longer in the page (they kept whole rebuilt screens in memory); rendered output untouched. Same as html/page/mathjax.html.
         const pruneDetachedMath = () => { try { const list = MathJax.startup.document.math, dead = []; for (const item of list) { const node = item.typesetRoot || (item.start && item.start.node); if (node && !node.isConnected) dead.push(item); } if (dead.length) list.remove(...dead); } catch (e) {} };
         const typeset = MathJax.typesetPromise;
         MathJax.typesetPromise = (elements) => { MathJax.startup.promise = MathJax.startup.promise.then(pruneDetachedMath); const p = typeset(elements); MathJax.startup.promise = p.catch(() => { MathJax.typesetClear(elements); }); return p; };
@@ -305,7 +265,7 @@
     };
   });
 </script>
-<script src="js/math-speech.js"></script>
+<script src="js/maths/math-speech.js"></script>
 <script defer id="MathJax-script" src="vendor/mathjax/mathjax-stix2.js"></script>
 
 <script>

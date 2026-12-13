@@ -6,7 +6,7 @@
 //   Y change (minor) → level 1 (one tab in)
 //   Z change (patch) → level 2 (two tabs in)
 //
-// `scope` (see js/course-config.js's COURSE_CHANGELOG_SCOPE, js/changelog.js's
+// `scope` (see js/core/course-config.js's COURSE_CHANGELOG_SCOPE, js/screens/changelog.js's
 // renderChangelog): 0 = shown for every course. Otherwise, must match a
 // course's own changelogScope id (currently: phys162 = 2, phys161 = 1) to be
 // shown at all. When one or more consecutive entries are hidden this way, a
@@ -25,11 +25,11 @@
 
 // One-time message for this deploy: shown once as the main-menu splash to
 // everyone who already used the site before it, never to first-time
-// visitors (js/splash.js, takeDeployMessage). '' = nothing special. Set or
+// visitors (js/home/splash.js, takeDeployMessage). '' = nothing special. Set or
 // clear it on every deploy; changing only the text shows it again too.
 const DEPLOY_MESSAGE = '';
 
-// WARNING! The version has to be bumped in three places: here, in site-version.json ("version") and in quiz-engine.js
+// WARNING! The version has to be bumped in three places: here, in site-version.json ("version") and in js/core/update-check.js (CURRENT_VERSION)
 // One entry per version as this course sees it: two entries with the same
 // version only for a major release (X.0.0, a headline plus its details).
 // Renumbered on 2026-12-05 from 0.0.0 by how much each update really

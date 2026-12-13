@@ -1,0 +1,23 @@
+<!-- ── Export format picker modal ──
+     Custom in-app modal (not a native OS file-type picker) offering the
+     4 export formats. Rendered by openExportFormatModal()/
+     closeExportFormatModal() in js/screens/stats-export.js; runExport(format)
+     dispatches to the CSV/TXT/Excel/PDF generators in that file. -->
+<div class="stats-modal-backdrop" id="exportFormatModal" onclick="if(event.target===this) closeExportFormatModal()">
+  <div class="stats-modal-box rd-small-dlg" role="dialog" aria-labelledby="exportFormatTitle">
+    <div class="rd-dlg-head">
+      <div class="stats-modal-title" id="exportFormatTitle">Export stats</div>
+      <div class="stats-modal-desc">Choose a format for your attempt log.</div>
+    </div>
+    <!-- A tap starts the download (runExport, js/screens/stats.js). -->
+    <div class="rd-format-grid">
+      <button type="button" class="rd-format" onclick="runExport('pdf')"><span class="rd-format-tile" style="background:#ff453a">PDF</span>PDF</button>
+      <button type="button" class="rd-format" onclick="runExport('xlsx')"><span class="rd-format-tile" style="background:#30b158">XLS</span>Excel (.xlsx)</button>
+      <button type="button" class="rd-format" onclick="runExport('csv')"><span class="rd-format-tile" style="background:#0a84ff">CSV</span>CSV</button>
+      <button type="button" class="rd-format" onclick="runExport('txt')"><span class="rd-format-tile" style="background:#8e8e93">TXT</span>Text (.txt)</button>
+    </div>
+    <div class="rd-dlg-btns">
+      <button type="button" class="acct-btn" onclick="closeExportFormatModal()">Cancel</button>
+    </div>
+  </div>
+</div>

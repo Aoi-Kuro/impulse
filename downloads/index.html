@@ -7,7 +7,7 @@
      The top bar's Download link (App on phones) leads here, shown only in
      a browser tab (index.html). Self-contained like 404.html: the site's
      top bar and theme, nothing of the app's scripts but the course names
-     (js/course-config.js). data-course must match index.html's. -->
+     (js/core/course-config.js). data-course must match index.html's. -->
 <meta charset="UTF-8">
 <meta name="darkreader-lock">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -20,93 +20,23 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@200;600&family=Kanit:ital,wght@1,900&display=swap" rel="stylesheet">
-<script src="/js/course-config.js"></script>
+<script src="/js/core/course-config.js"></script>
 <script>
   // Inside the Windows app there is nothing to install: straight to the site.
   if (window.__impulseApp) location.replace('/');
 </script>
-<script>
-  // Light or dark and the colour theme the site was last left in, as in
-  // 404.html.
-  (function () {
-    var root = document.documentElement, light = false, id = null, st = null;
-    try {
-      st = JSON.parse(localStorage.getItem('flux_settings') || 'null');
-      var follow = !(st && st.display && st.display.followDeviceTheme === false && localStorage.getItem('flux_follow_device'));
-      var saved = localStorage.getItem(STORAGE_PREFIX + '-theme');
-      light = (follow || !saved) && window.matchMedia ? matchMedia('(prefers-color-scheme: light)').matches : saved === 'light';
-      id = localStorage.getItem('flux_rd_theme');
-    } catch (e) { /* no storage: dark */ }
-    if (light) root.classList.add('light');
-    // The fonts, as on the site: the colour theme's (css/themes.css), or
-    // the one picked in Settings > Display > Font over it (index.html's
-    // applyUiFont): [text font, title font, what to fetch].
-    var TF = {
-      paper: ['Literata', 'Fraunces', 'family=Literata:wght@400;500;600&family=Fraunces:wght@600'],
-      blueprint: ['IBM Plex Sans', 'IBM Plex Mono', 'family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@600'],
-      chalk: ['Nunito', 'Patrick Hand', 'family=Nunito:wght@400;600;700&family=Patrick+Hand'],
-      phosphor: ['Space Mono', 'VT323', 'family=Space+Mono:wght@400;700&family=VT323'],
-      twilight: ['Quicksand', 'Fredoka', 'family=Quicksand:wght@400;500;600;700&family=Fredoka:wght@600']
-    };
-    var UF = { atkinson: 'Atkinson Hyperlegible Next', golos: 'Golos Text', hanken: 'Hanken Grotesk', mona: 'Mona Sans', inter: 'Inter', outfit: 'Outfit', source: 'Source Sans 3' };
-    var ui = null;
-    try {
-      var fid = st && st.display && st.display.uiFont;
-      if (fid === 'outfit' && !localStorage.getItem('flux_font_inter')) fid = 'inter';
-      ui = UF[fid] || null;
-    } catch (e) { /* the theme's font */ }
-    var tf = TF[id] || null, fetchFonts = tf ? tf[2] : '';
-    if (ui && ui !== 'Inter') fetchFonts += (fetchFonts ? '&' : '') + 'family=' + ui.replace(/ /g, '+') + ':wght@400;500;600;700';
-    if (fetchFonts) {
-      var link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/css2?' + fetchFonts + '&display=swap';
-      document.head.appendChild(link);
-    }
-    var sans = ui || (tf && tf[0]), title = tf ? (ui || tf[1]) : null;
-    if (sans) root.style.setProperty('--sans', "'" + sans + "', system-ui, sans-serif");
-    if (title) root.style.setProperty('--display', "'" + title + "', system-ui, sans-serif");
-    // [bg, surface, text, muted, accent, button, text on button], dark then light
-    var P = {"paper":[["#1b1712","#25201a","#ece3d3","#9a8c78","#e3a76f","#e3a76f","#1b1712"],["#ebe3d2","#fbf7ee","#2b2520","#857766","#8c2f1b","#8c2f1b","#ffffff"]],"blueprint":[["#0b2342","#0f2f58","#e6f1ff","#86a3c8","#5fd0ff","#5fd0ff","#04203d"],["#dfe8f4","#f6faff","#0d2a4d","#5d7699","#0b5cad","#0b5cad","#ffffff"]],"chalk":[["#1f2b26","#27362f","#f1f0e8","#93a199","#f6d860","#f6d860","#1f2b26"],["#dfe7df","#f8faf6","#1e2b25","#66786e","#2f6f4f","#2f6f4f","#ffffff"]],"phosphor":[["#090b07","#10150d","#b6f39a","#62904f","#ffb000","#ffb000","#090b07"],["#e4ecdb","#f6f9f1","#1a2a14","#5e7255","#0f7a2f","#0f7a2f","#ffffff"]],"twilight":[["#1d1730","#282042","#f3edff","#9d92c0","#c4a5ff","#c4a5ff","#1d1730"],["#efe4f4","#fffaff","#2d2340","#83779a","#7c4dff","#7c4dff","#ffffff"]]};
-    var p = P[id];
-    if (!p) return;
-    p = p[light ? 1 : 0];
-    var v = '--bg:' + p[0] + ';--surface:' + p[1] + ';--tb-surface:' + p[1] + ';--chip:color-mix(in srgb,' + p[2] + ' 9%,' + p[1] + ');' +
-      '--pill:color-mix(in srgb,' + p[1] + ' 88%,transparent);--bar:color-mix(in srgb,' + p[1] + ' 85%,transparent);' +
-      '--text:' + p[2] + ';--sec:' + p[3] + ';--accent:' + p[4] + ';--btn:' + p[5] + ';--on-btn:' + p[6] + ';';
-    var s = document.createElement('style');
-    s.textContent = ':root:root{' + v.replace(/;/g, ' !important;') + '}';
-    document.head.appendChild(s);
-    // The theme's background, as on the site (css/themes.css, --rd-pattern):
-    // [image, size], unless Settings > Plain background is on. On a touch
-    // screen only the one-screen gradients stay fixed to the window.
-    if (st && st.display && st.display.plainThemeBg === true) return;
-    var mix = function (c, n, to) { return 'color-mix(in srgb,' + c + ' ' + n + '%,' + (to || 'transparent') + ')'; };
-    var grid = mix('var(--accent)', 9) + ' 1px,transparent 1px)';
-    var bg = {
-      paper: ['radial-gradient(' + mix('var(--text)', 5) + ' 0.7px,transparent 0.8px)', '6px 6px'],
-      blueprint: ['linear-gradient(' + grid + ',linear-gradient(90deg,' + grid, '28px 28px'],
-      chalk: ['radial-gradient(ellipse at 30% 20%,' + mix('var(--text)', 5) + ',transparent 60%),radial-gradient(ellipse at 80% 90%,' + mix('var(--text)', 4) + ',transparent 55%)', 'auto'],
-      phosphor: ['repeating-linear-gradient(0deg,' + mix('var(--text)', 4) + ' 0 1px,transparent 1px 3px)', 'auto'],
-      twilight: ['linear-gradient(160deg,' + mix('var(--accent)', 14, 'var(--bg)') + ',var(--bg) 45%,' + mix(light ? '#e0673a' : '#ffb38a', 12, 'var(--bg)') + ')', 'auto']
-    }[id];
-    if (!bg) return;
-    s.textContent += 'html:root body{background-image:' + bg[0] + ';background-size:' + bg[1] + ';background-attachment:fixed}' +
-      (id === 'chalk' || id === 'twilight' ? '' : '@media (pointer:coarse){html:root body{background-attachment:scroll}}');
-  })();
-</script>
+<!-- include: html/shared/page-theme.html -->
+<!-- include: html/shared/page-fonts.html -->
 <style>
   /* No rubber band on a computer (css/style.css, "Solid edges"). */
   @media (hover: hover) and (pointer: fine) { html { overscroll-behavior-y: none; } }
   :root {
-    --bg: #0b0b0c; --surface: #161618; --chip: #232326; --line: rgba(255, 255, 255, 0.08);
-    --text: #f5f5f7; --sec: #8e8e93; --accent: #2997ff;
+    --chip: #232326; --line: rgba(255, 255, 255, 0.08);
     --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --display: 'Inter Tight', 'Inter', system-ui, sans-serif;
   }
   html.light {
-    --bg: #e9e9ee; --surface: #ffffff; --chip: #e8e8ed; --line: rgba(0, 0, 0, 0.08);
-    --text: #1d1d1f; --sec: #6e6e73; --accent: #0066cc;
+    --chip: #e8e8ed; --line: rgba(0, 0, 0, 0.08);
   }
   * { box-sizing: border-box; }
   html { scrollbar-gutter: stable; }
@@ -121,8 +51,8 @@
 
   /* ── The site's top bar, as in 404.html, with its links and Log in ── */
   @font-face { font-family: 'Kanit'; font-style: italic; font-weight: 900; font-display: swap; src: local('Kanit Black Italic'), local('Kanit-BlackItalic'), url('/vendor/fonts/kanit/Kanit-BlackItalic.ttf') format('truetype'); }
-  :root { --tb-line: rgba(255, 255, 255, 0.09); --tb-surface: #161618; }
-  html.light { --tb-line: rgba(0, 0, 0, 0.08); --tb-surface: #ffffff; }
+  :root { --tb-line: rgba(255, 255, 255, 0.09); }
+  html.light { --tb-line: rgba(0, 0, 0, 0.08); }
   .tb {
     font-family: var(--sans);
     position: sticky; top: 0; z-index: 1000; height: 56px;
@@ -146,7 +76,7 @@
   .tb-nav a::before, .tb-row a::before { content: attr(data-label) / ""; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; white-space: nowrap; }
   .tb-nav a:hover, .tb-row a:hover { opacity: 0.75; }
   .tb-nav a[aria-current="page"], .tb-row a[aria-current="page"] { font-weight: 600; }
-  .tb-login { padding: 7px 16px; border-radius: 980px; background: var(--btn, #0071e3); color: var(--on-btn, #ffffff); text-decoration: none; font-size: 14px; font-weight: 500; line-height: 18.2px; }
+  .tb-login { padding: 7px 16px; border-radius: 980px; background: var(--btn); color: var(--on-btn); text-decoration: none; font-size: 14px; font-weight: 500; line-height: 18.2px; }
   .tb-login:hover { filter: brightness(1.08); }
   .tb-account { width: 34px; height: 34px; border: 1px solid var(--tb-line); border-radius: 10px; background: var(--tb-surface); display: flex; align-items: center; justify-content: center; color: var(--text); text-decoration: none; font-size: 14px; font-weight: 600; }
   .tb-account[hidden], .tb-login[hidden] { display: none; }
@@ -217,7 +147,7 @@
   kbd { padding: 1px 7px; border-radius: 6px; background: var(--chip); font: 500 13px var(--sans); white-space: nowrap; }
   .actions { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
   .btn { height: 44px; padding: 0 22px; border: 0; border-radius: 980px; display: inline-flex; align-items: center; gap: 8px; font: 500 15px var(--sans); text-decoration: none; cursor: pointer; }
-  .btn.primary { background: var(--btn, #0071e3); color: var(--on-btn, #ffffff); }
+  .btn.primary { background: var(--btn); color: var(--on-btn); }
   .btn.primary:hover { filter: brightness(1.08); }
   .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .btn[hidden], .actions[hidden], .card[hidden] { display: none; }
@@ -335,7 +265,7 @@
     } catch (e) { /* no storage: Log in */ }
     if (name) {
       var acc = document.getElementById('tbAccount');
-      // Your identicon from the site's own cache (js/forum.js
+      // Your identicon from the site's own cache (js/forum/forum-avatars.js
       // setCachedAvatarSvg), as the main page shows it; else the letter.
       var svg = null;
       try {

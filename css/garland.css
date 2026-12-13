@@ -1,4 +1,4 @@
-/* New Year garland along the top bar (js/garland.js). */
+/* New Year garland along the top bar (js/top-bar/garland.js). */
 .top-garland {
   position: fixed;
   top: calc(var(--top-bar-h) + env(safe-area-inset-top, 0px) - 1px);
@@ -51,7 +51,7 @@ html.lockdown .top-garland,
 html.lockdown .top-garland-glow { display: none; }
 
 /* On dark themes the bulbs light the space under the bar in their own
-   colours (.glow, js/garland.js), over a faint white base, so the black wire
+   colours (.glow, js/top-bar/garland.js), over a faint white base, so the black wire
    shows; light themes get neither. */
 .top-garland { background: linear-gradient(to bottom, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015) 70%, rgba(255, 255, 255, 0)); }
 .top-garland.on-light { background: none; }

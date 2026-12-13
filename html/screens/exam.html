@@ -1,0 +1,143 @@
+<!-- ── App page (quiz content) ── -->
+<div id="appPage">
+
+<!-- Practice exam header (the redesign): back to the setup page, the set,
+     a line of what was chosen, and the clock (renderAttemptHeader and the
+     attempt clock in js/exam/exam-timer.js). The clock counts down from 50:00
+     when the attempt stops at 50 minutes, and up from 00:00 when it doesn't.
+     On phones the back button and the clock form a strip that stays under
+     the top bar. -->
+<header id="quizHeader" class="quiz-title-header rd-attempt-head">
+  <div class="rd-attempt-strip">
+    <button type="button" class="rd-back rd-attempt-back" onclick="backToExamSetup()" aria-label="Setup" title="Setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg><span class="rd-attempt-back-text">Setup</span></button>
+    <div class="rd-attempt-timer" id="attemptTimer" role="timer" aria-label="Time left">
+      <span class="rd-timer-label" id="attemptTimerLabel">Time left</span>
+      <span class="rd-timer-val" id="attemptTimerVal">50:00</span>
+      <span class="rd-timer-bar" aria-hidden="true"><span id="attemptTimerBar"></span></span>
+    </div>
+  </div>
+  <div class="rd-attempt-titles">
+    <h1 id="attemptTitle">Set #1</h1>
+    <p class="rd-attempt-meta" id="attemptMeta"></p>
+  </div>
+  <div class="filter-active-note" id="filterActiveNote" style="display:none;"></div>
+</header>
+
+<!-- After Check answers (js/exam/exam-results.js, _setResultsMode): what this
+     attempt was, Results | Review, and Next attempt. Results shows the
+     score and the panels under it; Review the checked problems. -->
+<div class="rd-results-nav" id="resultsNav" hidden>
+  <p class="rd-results-line" id="resultsLine"></p>
+  <div class="rd-seg rd-results-tabs">
+    <div class="rd-results-tablist" role="tablist" aria-label="Attempt">
+      <button type="button" role="tab" class="rd-seg-btn active" id="resultsTabBtn" data-rtab="results" aria-selected="true" onclick="setResultsTab('results')">Results</button>
+      <button type="button" role="tab" class="rd-seg-btn" id="reviewTabBtn" data-rtab="review" aria-selected="false" onclick="setResultsTab('review')">Review</button>
+    </div>
+    <button type="button" class="rd-seg-btn rd-next-tab" onclick="requestNewQuiz()">Next attempt <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></button>
+  </div>
+  <div class="rd-review-summary" id="reviewSummary"></div>
+</div>
+
+<!-- Problem pool filter, at the top of the practice exam: a bar that says
+     what is chosen and opens the filter (toggleFilterPanel, js/exam/exam-filter.js).
+     The reset button lives OUTSIDE #topicSelector: initTopics() does
+     `topicSelector.innerHTML = ''` on every rebuild (topic/number toggle,
+     quiz switch, etc.), which was wiping out the reset button since it used
+     to live inside that same element. Living here instead, it now survives
+     every rebuild. -->
+<div class="topic-selector-wrap collapsed" id="topicSelectorWrap">
+  <button type="button" class="filter-toggle" id="filterToggle" aria-expanded="false" aria-controls="filterBody" onclick="toggleFilterPanel()">
+    <svg class="filter-toggle-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M7 12h10"/><path d="M10 17h4"/></svg>
+    <span class="filter-toggle-title">Filter</span>
+    <span class="filter-toggle-state" id="filterToggleState">No filter</span>
+    <svg class="filter-toggle-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </button>
+  <!-- .filter-body-inner is what folds away (css/exam.css): the body's one
+       grid row eases between full height and none. -->
+  <div class="filter-body" id="filterBody">
+    <div class="filter-body-inner">
+      <button class="filter-reset-btn" id="filterResetBtn" onclick="handleResetClick()" title="Reset all filter preferences">
+        <svg class="reset-confirm-ring" viewBox="0 0 100 32" preserveAspectRatio="none"><rect x="1.5" y="1.5" rx="7"></rect></svg>
+        <span class="filter-reset-label">Reset</span>
+      </button>
+      <div class="topic-selector" id="topicSelector">
+        <div class="topic-selector-header">Problem Pool Filter</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main id="quizContainer"></main>
+
+<div class="actions">
+  <button class="btn btn-primary" id="checkBtn" onclick="checkAll()">Check answers</button>
+  <button class="btn btn-secondary" onclick="requestNewQuiz()">New exam</button>
+  <button type="button" class="btn btn-secondary quiz-fs-btn" id="quizFullscreenBtn" onclick="toggleQuizFullscreen()" title="Full screen" aria-label="Full screen" hidden>
+    <svg class="quiz-fs-enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+    <svg class="quiz-fs-exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/></svg>
+  </button>
+</div>
+
+<!-- Results tab: the score card, then the ML forecast card when the draw
+     was ML-guided (_renderAdaptiveForecast adds it), Last attempts and
+     Topics in this attempt. -->
+<div class="result-panel" id="resultPanel">
+  <section class="rd-card rd-score-card" aria-label="Score">
+    <div class="rd-score-top">
+      <div class="rd-score-main">
+        <span class="rd-card-label">Score</span>
+        <span class="rd-score" id="resultScore"></span>
+      </div>
+      <div class="rd-score-stats">
+        <div><span class="rd-card-label">Duration</span><span class="rd-score-stat" id="resultDuration"></span></div>
+        <div><span class="rd-card-label">Correct</span><span class="rd-score-stat" id="resultCorrect"></span></div>
+      </div>
+    </div>
+    <div class="result-label" id="resultMaxScore" hidden>Final Score</div>
+    <div class="result-breakdown pq-row" id="resultBreakdown"></div>
+  </section>
+</div>
+
+<!-- Inside Safe Exam Browser, after Check answers: saving, then saved, or
+     why not (setLockdownSaveState in js/exam/lockdown-session.js). -->
+<div class="ld-save-layer" id="lockdownSaveLayer" hidden>
+  <section class="ld-save-card" id="lockdownSaveCard" role="status" aria-live="polite" data-state="saving">
+    <span class="lockdown-spinner ld-save-spin" aria-hidden="true"></span>
+    <span class="ld-ok-tile" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg></span>
+    <span class="ld-warn-tile" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3Z"></path><path d="M4 6v6c0 1.7 3.6 3 8 3"></path><path d="M4 12v6c0 1.7 3.6 3 8 3"></path><path d="m16 16 5 5"></path><path d="m21 16-5 5"></path></svg></span>
+    <h2 class="ld-save-title" id="lockdownSaveTitle">Saving your attempt…</h2>
+    <p class="ld-card-text" id="lockdownSaveNote">Keep this window open for a moment.</p>
+    <div class="ld-save-actions">
+      <div class="ld-save-buttons">
+      <button type="button" class="ld-btn ld-btn-quiet" onclick="newLockdownAttempt()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>New attempt</button>
+      <button type="button" class="ld-btn" onclick="exitLockdown()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"></path><path d="M10 12H3"></path><path d="m6 9-3 3 3 3"></path></svg>Exit lockdown</button>
+      </div>
+      <button type="button" class="ld-save-review" onclick="closeLockdownSaveCard()">See your results</button>
+    </div>
+  </section>
+</div>
+
+<section class="recent-attempts-panel rd-card" id="recentAttemptsPanel" aria-labelledby="recentAttemptsTitle">
+  <h2 class="rd-card-title" id="recentAttemptsTitle">Last attempts</h2>
+  <div class="recent-attempts-list" id="recentAttemptsList"></div>
+  <button type="button" class="rd-link-btn see-full-stats-btn" onclick="openFullStatsFromQuiz()">See full stats</button>
+</section>
+
+<!-- Topics of the attempt just checked: average and best over all
+     attempts (renderAttemptTopicsMini in js/exam/exam-results.js). -->
+<section class="recent-attempts-panel attempt-topics-panel rd-card" id="attemptTopicsPanel" aria-labelledby="attemptTopicsTitle">
+  <div class="attempt-topics-head">
+    <h2 class="rd-card-title" id="attemptTopicsTitle">Topics in this attempt</h2>
+    <span class="rd-topics-legend" id="attemptTopicsLegend"><span><i class="rd-key-avg"></i>Your average</span><span><i class="rd-key-best"></i>Best</span></span>
+  </div>
+  <div id="attemptTopicsList"></div>
+</section>
+
+<div class="rd-results-foot" id="resultsFoot">
+  <button type="button" class="rd-btn" onclick="requestNewQuiz()">Next attempt <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></button>
+</div>
+
+
+<!-- include: html/screens/entire-set.html -->
+
+</div><!-- /#appPage -->

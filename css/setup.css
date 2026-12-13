@@ -1,0 +1,565 @@
+/* css/setup.css
+   What opens from Home before the problems: the Practice exam and Entire set
+   setup pages and the scenario editor (js/exam/exam-setup.js, js/entire-set/entire-setup.js,
+   js/home/scenarios.js). */
+
+/* "(1, 2, 3...)" / "(32, 6, 102...)" under the Choose-the-order buttons.
+   Each shuffling number gets a fixed, right-aligned slot as wide as the
+   largest problem number, so the line never shifts as they change. */
+.order-choice-sub { font-size: 0.68rem; color: var(--muted); white-space: nowrap; }
+.order-choice-num { display: inline-block; text-align: right; }
+.modal-choice-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(var(--accent-rgb),0.07); }
+.modal-choice-btn-danger:hover { border-color: var(--wrong); color: var(--wrong); background: rgba(var(--wrong-rgb),0.07); }
+
+/* ═══ Practice exam setup (js/exam/exam-setup.js) ═══ */
+.rd-lead { margin: 8px 0 0; font-size: 18px; line-height: 1.4; color: var(--muted); }
+.exam-setup { display: flex; flex-direction: column; }
+.exam-layout { margin-top: 32px; display: flex; gap: 48px; align-items: flex-start; }
+.exam-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
+.exam-sec { display: flex; flex-direction: column; gap: 12px; }
+.exam-sec[hidden], .exam-ml[hidden], .exam-ml-goals[hidden] { display: none; }
+.exam-h2 {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.exam-sets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.exam-set-btn {
+  height: 64px;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.exam-set-btn:hover:not(:disabled):not(.selected) { background: color-mix(in srgb, var(--surface) 92%, var(--text)); }
+.exam-set-btn.selected { border-color: var(--rd-sel); color: var(--rd-sel); }
+.exam-set-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.exam-seg { align-self: flex-start; }
+
+/* Icon in a rounded square (ML guidance, the two modes). */
+.exam-icon-box {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--rd-chip);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.exam-icon-box svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.exam-icon-box svg circle { fill: currentColor; stroke: none; }
+.exam-icon-accent { color: var(--rd-sel); }
+
+.exam-ml {
+  box-sizing: border-box;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.exam-ml-head { display: flex; align-items: center; gap: 16px; }
+.exam-ml-text { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.exam-ml-title { font-size: 17px; font-weight: 600; color: var(--text); }
+.exam-ml-desc { font-size: 14px; line-height: 1.45; color: var(--muted); }
+.exam-ml-goals {
+  padding-top: 16px;
+  border-top: 1px solid var(--rd-line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.exam-goals { display: flex; flex-wrap: wrap; gap: 8px; }
+.exam-goal {
+  height: 36px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-chip);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.exam-goal.active { background: var(--text); color: var(--bg); }
+.exam-goal-hint { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+
+/* Switch drawn as a button (role="switch"), same look as the others. */
+.rd-switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: var(--rd-switch-off);
+  cursor: pointer;
+  transition: background-color 0.22s;
+}
+.rd-switch > span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--rd-knob-off);
+  transition: transform 0.22s cubic-bezier(.4, 0, .2, 1), background-color 0.22s;
+}
+.rd-switch.on { background: var(--rd-btn); }
+.rd-switch.on > span { background: #ffffff; transform: translateX(20px); }
+.rd-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.exam-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.exam-mode {
+  box-sizing: border-box;
+  padding: 18px 20px;
+  border-radius: 18px;
+  border: 2px solid transparent;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--sans);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  transition: border-color 0.15s;
+}
+.exam-mode.selected { border-color: var(--rd-sel); }
+.exam-mode.selected .exam-icon-box { color: var(--rd-sel); }
+.exam-mode:disabled { opacity: 0.4; cursor: not-allowed; }
+.exam-mode-text { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.exam-mode-name { font-size: 17px; font-weight: 600; }
+.exam-mode-desc { font-size: 14px; line-height: 1.45; color: var(--muted); }
+.exam-radio {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.exam-radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; }
+.exam-mode.selected .exam-radio { border-color: var(--rd-sel); background: var(--rd-sel); }
+.exam-mode.selected .exam-radio::after { background: var(--rd-on-btn); }
+.exam-set-btn:focus-visible,
+.exam-goal:focus-visible,
+.exam-mode:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Your attempt: a column on the right; a bar under the choices on
+   tablets; pinned to the bottom of the screen on phones. */
+.exam-summary {
+  width: 360px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 28px;
+  border-radius: 22px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+}
+.exam-summary-text { display: flex; flex-direction: column; }
+.exam-summary-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.exam-summary-title {
+  margin-top: 10px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.exam-summary-line { display: none; font-size: 14px; color: var(--muted); }
+.exam-summary-line strong { font-weight: 600; color: var(--text); }
+.exam-summary-rows { margin: 20px 0 0; border-top: 1px solid var(--rd-line); }
+.exam-summary-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rd-line);
+  font-size: 15px;
+}
+.exam-summary-rows dt { color: var(--muted); }
+.exam-summary-rows dd { margin: 0; color: var(--text); text-align: right; }
+.exam-start { margin-top: 24px; width: 100%; }
+
+@media (max-width: 1023px) {
+  .rd-lead { font-size: 17px; }
+  .exam-layout { margin-top: 36px; flex-direction: column; align-items: stretch; gap: 40px; }
+  .exam-seg { align-self: stretch; display: flex; }
+  .exam-seg .rd-seg-btn { flex: 1; min-width: 0; height: 44px; }
+  .exam-ml { margin-top: -8px; }
+  .exam-goal { height: 40px; }
+  .exam-mode { padding: 18px; gap: 14px; }
+  .exam-summary {
+    width: auto;
+    padding: 24px 28px;
+    flex-direction: row;
+    align-items: center;
+    gap: 24px;
+  }
+  .exam-summary-text { flex: 1; gap: 6px; min-width: 0; }
+  .exam-summary-title { margin-top: 0; font-size: 24px; }
+  .exam-summary-line { display: block; }
+  .exam-summary-line strong,
+  .exam-summary-line .exam-summary-sep { display: none; }
+  .exam-summary-rows { display: none; }
+  .exam-start { margin-top: 0; width: 180px; flex-shrink: 0; }
+}
+
+@media (max-width: 599px) {
+  #landingScreen:not([data-view="home"]) > .landing-box.rd-page { padding-top: 16px; }
+  .rd-title-row { gap: 12px; }
+  .rd-lead { margin-top: 6px; font-size: 15px; }
+  .exam-layout { margin-top: 28px; gap: 28px; }
+  .exam-main { gap: 24px; }
+  .exam-h2 { font-size: 18px; }
+  .exam-sets { gap: 8px; }
+  .exam-set-btn { height: 56px; border-radius: 14px; font-size: 15px; }
+  .rd-seg.exam-seg { padding: 3px; }
+  .exam-seg .rd-seg-btn { font-size: 14px; padding: 0 8px; }
+  .exam-ml { margin-top: -8px; padding: 16px; border-radius: 16px; gap: 14px; }
+  .exam-ml-head { align-items: flex-start; gap: 14px; }
+  .exam-ml-head .exam-icon-box { display: none; }
+  .exam-ml-title { font-size: 16px; }
+  .exam-ml-desc { font-size: 13px; line-height: 1.4; }
+  .exam-ml-goals { padding-top: 14px; gap: 10px; }
+  .exam-goal { padding: 0 14px; }
+  .exam-goal-hint { font-size: 13px; line-height: 1.4; }
+  .exam-modes { grid-template-columns: 1fr; gap: 10px; }
+  .exam-mode { padding: 16px; border-radius: 16px; gap: 14px; }
+  .exam-mode .exam-icon-box { width: 36px; height: 36px; border-radius: 10px; }
+  .exam-mode-name { font-size: 16px; }
+  .exam-mode-desc { font-size: 13px; line-height: 1.4; }
+  .exam-mode-text { gap: 3px; }
+  .exam-summary {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    margin: 0 -20px calc(-4rem - env(safe-area-inset-bottom, 0px));
+    padding: 14px 20px calc(28px + env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+    border-top: 1px solid var(--rd-line);
+    background: var(--bg);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .exam-summary-label,
+  .exam-summary-title { display: none; }
+  .exam-summary-line { font-size: 13px; }
+  .exam-summary-line strong,
+  .exam-summary-line .exam-summary-sep { display: inline; }
+  .exam-start { width: 100%; }
+}
+
+/* ═══ Entire set setup (js/entire-set/entire-setup.js) ═══
+   The Practice exam setup's frame (.exam-layout, .exam-sec, .exam-h2) with
+   its own Set and Order cards and a "Your set" column that, on tablets and
+   phones, is a card under the choices. */
+#landingScreen:not([data-view="entire"]) .entire-setup,
+#landingScreen[data-view="entire"] .home-footer,
+#landingScreen[data-view="entire"] .changelog-page { display: none; }
+.entire-setup { display: flex; flex-direction: column; }
+@media (min-width: 600px) {
+  .entire-setup { zoom: 0.78; }
+}
+
+.entire-sets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.entire-set {
+  box-sizing: border-box;
+  padding: 16px;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--sans);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.entire-set:hover:not(:disabled):not(.selected) { background: color-mix(in srgb, var(--surface) 92%, var(--text)); }
+.entire-set.selected { border-color: var(--rd-sel); }
+.entire-set:disabled { opacity: 0.4; cursor: not-allowed; }
+.entire-set-name { font-size: 17px; font-weight: 600; }
+.entire-set.selected .entire-set-name { color: var(--rd-sel); }
+.entire-set-bar {
+  height: 4px;
+  border-radius: 980px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  overflow: hidden;
+}
+.entire-set-bar > span { display: block; height: 100%; background: var(--rd-sel); }
+.entire-set-bar > span.all { background: var(--rd-good); }
+.entire-set-done { font-size: 13px; color: var(--muted); }
+
+.entire-orders { display: grid; grid-template-columns: repeat(var(--entire-cols, 3), minmax(0, 1fr)); gap: 12px; }
+.entire-order {
+  box-sizing: border-box;
+  padding: 18px;
+  border-radius: 18px;
+  border: 2px solid transparent;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--sans);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.entire-order.selected { border-color: var(--rd-sel); }
+.entire-order-top { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.entire-order-icon {
+  height: 40px;
+  min-width: 40px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--rd-chip);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.entire-order.selected .entire-order-icon { color: var(--rd-sel); }
+.entire-order-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.entire-order-icon svg circle { fill: currentColor; stroke: none; }
+.entire-sample {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.entire-order-text { display: flex; flex-direction: column; gap: 4px; }
+.entire-order-name { font-size: 17px; font-weight: 600; }
+.entire-order-desc { font-size: 14px; line-height: 1.45; color: var(--muted); }
+.entire-order.selected .exam-radio { border-color: var(--rd-sel); background: var(--rd-sel); }
+.entire-order.selected .exam-radio::after { background: var(--rd-on-btn); }
+
+.entire-lock { margin-top: 4px; display: flex; align-items: center; gap: 16px; }
+.entire-lock-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.entire-lock-title { font-size: 15px; font-weight: 500; color: var(--text); }
+.entire-lock-desc { font-size: 13px; line-height: 1.4; color: var(--muted); }
+
+.entire-summary {
+  flex: 0 0 360px;
+  box-sizing: border-box;
+  padding: 28px;
+  border-radius: 22px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+}
+.entire-summary-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.entire-summary-title {
+  margin-top: 10px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.entire-summary-rows { margin: 20px 0 0; border-top: 1px solid var(--rd-line); }
+.entire-summary-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rd-line);
+  font-size: 15px;
+}
+.entire-summary-rows dt { color: var(--muted); }
+.entire-summary-rows dd { margin: 0; color: var(--text); text-align: right; }
+.entire-start { margin-top: 24px; width: 100%; }
+.entire-pdf {
+  margin-top: 10px;
+  height: 46px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-chip);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.entire-pdf:hover { background: color-mix(in srgb, var(--rd-chip) 85%, var(--text)); }
+.entire-pdf svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.entire-set:focus-visible,
+.entire-order:focus-visible,
+.entire-pdf:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 1023px) {
+  .entire-summary { flex: none; width: auto; }
+}
+@media (max-width: 599px) {
+  .entire-sets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .entire-set { padding: 14px; border-radius: 14px; gap: 8px; }
+  .entire-set-name { font-size: 15px; }
+  .entire-set-done { font-size: 12px; }
+  .entire-orders { grid-template-columns: 1fr; gap: 10px; }
+  .entire-order { padding: 16px; border-radius: 16px; gap: 12px; }
+  .entire-order-icon { height: 36px; min-width: 36px; border-radius: 10px; }
+  .entire-order-name { font-size: 16px; }
+  .entire-order-desc { font-size: 13px; line-height: 1.4; }
+  .entire-order-text { gap: 3px; }
+  .entire-lock { gap: 14px; }
+  .entire-lock-title { font-size: 14px; }
+  .entire-lock-desc { font-size: 12px; }
+  .entire-summary { padding: 20px; border-radius: 18px; }
+  .entire-summary-title { margin-top: 6px; font-size: 24px; }
+  .entire-summary-rows { margin-top: 14px; }
+  .entire-summary-rows > div { padding: 12px 0; font-size: 14px; }
+  .entire-start { margin-top: 18px; }
+  .entire-pdf { height: 42px; font-size: 14px; }
+}
+
+/* ═══ Scenarios (js/home/scenarios.js) ═══
+   The editor: the practice exam setup's own parts (.exam-*) plus a name,
+   the filter and Save, on data-view="scenario" at the setup pages' 78%.
+   Home: a saved scenario fills a slot as a card (set colour, name, what
+   it is) with a pencil; Add scenario takes the rest. */
+#landingScreen:not([data-view="scenario"]) .scenario-setup,
+#landingScreen[data-view="scenario"] .home-footer,
+#landingScreen[data-view="scenario"] .changelog-page { display: none; }
+.scenario-setup { display: flex; flex-direction: column; }
+@media (min-width: 600px) { .scenario-setup { zoom: 0.78; } }
+
+.sc-name-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sc-name {
+  flex: 0 1 420px;
+  min-width: 0;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 0 18px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.sc-name:focus { border-color: var(--rd-sel); }
+.sc-name::placeholder { color: var(--muted); font-weight: 500; }
+.sc-suggest, .sc-mini button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 15px;
+  cursor: pointer;
+}
+.sc-suggest[hidden] { display: none; }
+.sc-filter-seg[hidden], .sc-filter-body[hidden], .sc-filter-note[hidden] { display: none; }
+.sc-filter-note { margin: 0; font-size: 15px; line-height: 1.45; color: var(--muted); }
+.sc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sc-chip {
+  height: 40px;
+  padding: 0 14px;
+  border: 2px solid transparent;
+  border-radius: 980px;
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.sc-chip span { font-size: 13px; color: var(--muted); opacity: 0.8; }
+.sc-chip.on { border-color: var(--rd-sel); color: var(--text); }
+.sc-chip i { width: 10px; height: 10px; border-radius: 3px; }
+.sc-type-unattempted i { background: var(--rd-none, #3a3a3d); }
+.sc-type-wrong i { background: var(--rd-bad); }
+.sc-type-partial i { background: var(--rd-part); }
+.sc-type-correct i { background: var(--rd-good); }
+.sc-mini { margin-top: 10px; font-size: 15px; color: var(--muted); }
+.sc-num-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sc-ranges {
+  flex: 0 1 320px;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 16px;
+  outline: none;
+}
+.sc-ranges:focus { border-color: var(--rd-sel); }
+#scSave:disabled { opacity: 0.5; cursor: default; }
+.sc-delete {
+  align-self: center;
+  margin-top: 6px;
+  padding: 8px 0;
+  border: none;
+  background: none;
+  color: var(--rd-bad);
+  font-family: var(--sans);
+  font-size: 15px;
+  cursor: pointer;
+}
+.sc-delete[hidden] { display: none; }
+/* Picks on the setup pages ease over now that the buttons stay the same
+   elements (rdSetHTML): these had no transition of their own. */
+.entire-order, .exam-goal, .exam-radio, .exam-radio::after, .exam-icon-box { transition: border-color 0.18s, background-color 0.18s, color 0.18s; }

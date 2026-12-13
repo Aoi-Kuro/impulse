@@ -7,7 +7,7 @@
 // secret" is OFF for this function too (same dashboard quirk noted for
 // post-message).
 //
-// Called once per page load from js/site-visits.js — see that file for why
+// Called once per page load from js/core/site-visits.js — see that file for why
 // this fires unconditionally on every page, not just when the forum is
 // opened. Two independent effects, both best-effort:
 //
@@ -21,11 +21,7 @@
 // No moderation, no secrets beyond what Supabase auto-injects — this never
 // touches user-authored content, just counters.
 import { withSupabase } from 'npm:@supabase/server@^1';
-
-function isUuid(v: unknown): v is string {
-  return typeof v === 'string' &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-}
+import { isUuid } from './_shared/basics.ts';
 
 export default {
   fetch: withSupabase({ auth: 'publishable' }, async (req, ctx) => {

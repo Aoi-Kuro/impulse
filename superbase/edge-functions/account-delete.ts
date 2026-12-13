@@ -6,7 +6,7 @@
 // (PIN_PEPPER, DEVICE_SECRET_PEPPER, DEVICE_TOKEN_SECRET).
 //
 // Everything a student can do about deleting their account
-// (js/account-delete.js). Every call carries { device_id, device_secret,
+// (js/account/account-delete.js). Every call carries { device_id, device_secret,
 // device_token? } like the other functions, plus an action:
 //
 //   "status"   What this device should show. One of:
@@ -34,102 +34,18 @@
 // minutes), since the PIN check here is the same check.
 
 import { withSupabase } from 'npm:@supabase/server@^1';
+import { isUuid, sha256Hex } from './_shared/basics.ts';
+import { issueDeviceToken, issueIdentityToken, verifyOrRegisterDevice } from './_shared/device-auth.ts';
 
 const LOCK_MINUTES = 15;
 const MAX_FAILED_ATTEMPTS = 5;
 const PIN_PEPPER = Deno.env.get('PIN_PEPPER');
-const DEVICE_SECRET_PEPPER = Deno.env.get('DEVICE_SECRET_PEPPER');
-const DEVICE_TOKEN_SECRET = Deno.env.get('DEVICE_TOKEN_SECRET');
-const DEVICE_TOKEN_TTL_SECONDS = 12 * 60 * 60;
-const IDENTITY_TOKEN_TTL_SECONDS = 300;
 const PAGE = 1000;
-
-function isUuid(v: unknown): v is string {
-  return typeof v === 'string' &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-}
-
-async function sha256Hex(input: string): Promise<string> {
-  const bytes = new TextEncoder().encode(input);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function randomHex(byteLen: number): string {
-  const arr = new Uint8Array(byteLen);
-  crypto.getRandomValues(arr);
-  return Array.from(arr).map((b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 // Names are compared the way claim-nickname compares them (NFC, trimmed,
 // lower case).
 function nicknameKey(raw: unknown): string {
   return typeof raw === 'string' ? raw.normalize('NFC').trim().toLowerCase() : '';
-}
-
-// ── Device proof: copied from drop-nickname.ts ──────────────────────────────
-async function hmacHex(payload: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(DEVICE_TOKEN_SECRET!),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  );
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
-  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function issueDeviceToken(deviceId: string): Promise<{ token: string; expiresAt: number } | null> {
-  if (!DEVICE_TOKEN_SECRET) return null;
-  const expiresAt = Math.floor(Date.now() / 1000) + DEVICE_TOKEN_TTL_SECONDS;
-  const payload = `${deviceId}:${expiresAt}`;
-  return { token: btoa(payload) + '.' + await hmacHex(payload), expiresAt };
-}
-
-async function verifyDeviceToken(deviceId: string, token: unknown): Promise<boolean> {
-  if (!DEVICE_TOKEN_SECRET || typeof token !== 'string' || !token.includes('.')) return false;
-  const [encoded, sig] = token.split('.');
-  let payload: string;
-  try { payload = atob(encoded); } catch { return false; }
-  const [tokenDeviceId, expiresAtStr] = payload.split(':');
-  if (tokenDeviceId !== deviceId) return false;
-  const expiresAt = Number(expiresAtStr);
-  if (!Number.isFinite(expiresAt) || Date.now() / 1000 > expiresAt) return false;
-  const expected = await hmacHex(payload);
-  if (expected.length !== sig.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i);
-  return diff === 0;
-}
-
-async function issueIdentityToken(deviceId: string, identityId: string | null): Promise<{ token: string; expiresAt: number } | null> {
-  if (!DEVICE_TOKEN_SECRET) return null;
-  const expiresAt = Math.floor(Date.now() / 1000) + IDENTITY_TOKEN_TTL_SECONDS;
-  const payload = `${deviceId}:${identityId ?? ''}:${expiresAt}`;
-  return { token: btoa(payload) + '.' + await hmacHex(payload), expiresAt };
-}
-
-async function verifyOrRegisterDevice(db: any, deviceId: string, secret: unknown, token?: unknown): Promise<boolean> {
-  if (await verifyDeviceToken(deviceId, token)) return true;
-  if (!DEVICE_SECRET_PEPPER || typeof secret !== 'string' || secret.length < 16 || secret.length > 200) {
-    return false;
-  }
-  const { data: row, error } = await db
-    .from('device_secrets').select('secret_hash, secret_salt').eq('device_id', deviceId).maybeSingle();
-  if (error) { console.error('account-delete: device-auth lookup error', error); return false; }
-  if (!row) {
-    const salt = randomHex(16);
-    const hash = await sha256Hex(`${DEVICE_SECRET_PEPPER}:${salt}:${secret}`);
-    const { error: insErr } = await db
-      .from('device_secrets').insert({ device_id: deviceId, secret_hash: hash, secret_salt: salt });
-    if (!insErr) return true;
-    const { data: retryRow, error: retryErr } = await db
-      .from('device_secrets').select('secret_hash, secret_salt').eq('device_id', deviceId).maybeSingle();
-    if (retryErr || !retryRow) { console.error('account-delete: device-auth race-retry error', retryErr); return false; }
-    return (await sha256Hex(`${DEVICE_SECRET_PEPPER}:${retryRow.secret_salt}:${secret}`)) === retryRow.secret_hash;
-  }
-  return (await sha256Hex(`${DEVICE_SECRET_PEPPER}:${row.secret_salt}:${secret}`)) === row.secret_hash;
 }
 
 // ── PIN: the same check and lock as claim-nickname.ts ───────────────────────

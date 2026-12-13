@@ -1,0 +1,30 @@
+<!-- The site's fonts on Download and Privacy, after page-theme.html: the
+     colour theme's, or the one picked in Settings > Font over it
+     (applyUiFont in html/page/before-paint.html). Sets --sans and --display. -->
+<!-- include: html/shared/theme-list.html -->
+<!-- include: html/shared/ui-fonts.html -->
+<script>
+  (function () {
+    var root = document.documentElement, theme = null, font = null, fetchFonts = [];
+    window.RD_THEMES.forEach(function (t) { if (t.id !== 'default' && t.id === root.getAttribute('data-rd-theme')) theme = t; });
+    try {
+      var st = JSON.parse(localStorage.getItem('flux_settings') || 'null');
+      var id = st && st.display && st.display.uiFont;
+      // As in before-paint.html: a saved 'outfit' from before the redesign means Inter.
+      if (id === 'outfit' && !localStorage.getItem('flux_font_inter')) id = 'inter';
+      window.UI_FONT_OPTIONS.forEach(function (f) { if (f.id === id && f.family) font = f.family; });
+    } catch (e) { /* the theme's font */ }
+    if (theme) fetchFonts.push(theme.siteFonts, theme.fonts);
+    if (font && font !== 'Inter') fetchFonts.push('family=' + font.replace(/ /g, '+') + ':wght@400;500;600;700');
+    fetchFonts = fetchFonts.filter(Boolean).join('&');
+    if (fetchFonts) {
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?' + fetchFonts + '&display=swap';
+      document.head.appendChild(link);
+    }
+    var own = font && "'" + font + "', system-ui, sans-serif";
+    if (own || theme) root.style.setProperty('--sans', own || theme.sans);
+    if (theme) root.style.setProperty('--display', own || theme.display);
+  })();
+</script>

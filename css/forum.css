@@ -18,7 +18,7 @@
    double-scroll problem at the root, rather than working around it. The
    message list just grows to fit its content and the page gets taller, the
    same way any normal webpage does. The live-update/"new messages" logic in
-   forum.js was updated to track window.scrollY / document scroll height
+   forum-live.js was updated to track window.scrollY / document scroll height
    instead of the old list.scrollTop / list.scrollHeight. */
 #forumScreen {
   display: none;
@@ -26,10 +26,14 @@
   background: var(--bg);
   font-family: var(--sans);
   z-index: 200;
+  padding: 0;
+  --fm-col: clamp(720px, 60vw, 1080px);
+  --fm-side: max(4px, calc((100vw - var(--fm-col)) / 2 - 1rem));
 }
 #forumScreen.visible {
   display: block;
   animation: fadeInPage 0.38s ease forwards;
+  min-height: 0;
 }
 #forumScreen.fading-out {
   animation: fadeOutPage 0.28s ease forwards;
@@ -53,63 +57,6 @@
   margin: 0 auto;
   padding: 1.3rem 1.4rem calc(2rem + env(safe-area-inset-bottom, 0px));
 }
-
-/* ── Header (matches .stats-header) ── */
-.forum-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1.1rem;
-  flex: 0 0 auto;
-}
-.forum-header-left {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-}
-.forum-header-right {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-/* All three buttons here have different text (emoji vs "✕") with
-   different natural line-heights, so without this they'd render at
-   slightly different heights despite matching padding. Pin height+
-   box-sizing explicitly instead of trying to fudge padding until they
-   happen to match. */
-.forum-header-right button {
-  height: 2.05rem;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.forum-title {
-  font-family: var(--mono);
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--text);
-  letter-spacing: 0.02em;
-}
-.forum-subtitle {
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  color: var(--muted);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.forum-close-btn {
-  background: none;
-  border: 1px solid var(--border);
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  padding: 0.38rem 0.6rem;
-  border-radius: calc(6px * var(--radius-mult));
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
-}
-.forum-close-btn:hover { color: var(--text); border-color: var(--text); }
 
 .forum-reply-banner {
   display: flex;
@@ -187,7 +134,7 @@
 .forum-push-toggle-btn.active { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 /* Blocked (browser-level denial) gets its own icon + color below, rather
    than looking identical to the plain off state — see renderPushToggleBtn()
-   in js/push-notifications.js. Left tappable (not :disabled) so a tap can
+   in js/forum/push-notifications.js. Left tappable (not :disabled) so a tap can
    still explain what happened instead of just silently eating the touch. */
 .forum-push-toggle-btn.blocked { color: var(--wrong); border-color: var(--wrong); opacity: 0.85; }
 .forum-push-toggle-btn.blocked:hover { color: var(--wrong); border-color: var(--wrong); }
@@ -301,7 +248,7 @@
   cursor: pointer;
   padding: 0;
 }
-/* Only the claim modal's own instance of this link (index.html,
+/* Only the claim modal's own instance of this link (html/windows/account.html,
    #forumClaimModalRestoreLink) needs extra top margin, to sit clear of
    .stats-modal-actions below it — the composer's plain inline copy of this
    same class (right above the scope dropdown, not a button row) never had
@@ -338,10 +285,6 @@
   height: 26px;
   border-radius: calc(6px * var(--radius-mult));
 }
-.forum-identity-actions {
-  display: flex;
-  gap: 0.4rem;
-}
 .forum-identity-btn {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -360,21 +303,12 @@
    (#forumClaimPinInput, .forum-pin-input above) — center it to match rather
    than left-aligning while the field right below it is centered. */
 #forumClaimNicknameInput { text-align: center; }
-.forum-pin-display {
-  font-family: var(--mono);
-  font-size: 1.9rem;
-  font-weight: 700;
-  letter-spacing: 0.25em;
-  color: var(--accent);
-  text-align: center;
-  margin-bottom: 1.2rem;
-}
 
 .stats-modal-btn.danger { border-color: var(--wrong); color: var(--wrong); }
 .stats-modal-btn.danger:hover { background: var(--wrong); color: var(--chrome-light); }
 
-/* ── Getting Started screen (index.html #gettingStartedModalBackdrop,
-   js/forum.js openGettingStartedModal/toggleGsFaq) ──
+/* ── Getting Started screen (html/windows/getting-started.html #gettingStartedModalBackdrop,
+   js/forum/forum-account.js openGettingStartedModal/toggleGsFaq) ──
    Reuses .stats-modal-box's card skin but widens/heightens it — the FAQ
    list needs more room than a plain confirm dialog — and caps its own
    height with internal scrolling so it never grows past the viewport on
@@ -408,11 +342,26 @@
 }
 .gs-faq-toggle:hover { color: var(--accent); }
 .gs-faq.open .gs-faq-toggle { margin-bottom: 0.5rem; }
-.gs-faq.open .gs-faq-toggle .gs-faq-caret { transform: rotate(90deg); color: var(--accent); }
 .gs-faq-list { display: block; }
-.gs-faq-list[hidden] { display: none; }   /* opened and closed by rdReveal (js/forum.js) */
-/* Under the FAQ: the manual's page on what is stored (js/manual.js). */
-.gs-privacy-link { display: block; margin: 0.9rem auto 0; }
+.gs-faq-list[hidden] { display: none; }
+
+/* opened and closed by rdReveal (js/forum/forum-account.js) */
+/* Under the FAQ: the manual's page on what is stored (js/screens/manual.js). */
+.gs-privacy-link {
+  display: block;
+  margin: 0 0 12px;
+  padding: 12px 0 0;
+  width: 100%;
+  border: none;
+  border-top: 1px solid var(--rd-line);
+  background: none;
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
 .gs-faq-item {
   border-top: 1px solid var(--border);
 }
@@ -433,12 +382,6 @@
   cursor: pointer;
 }
 .gs-faq-q:hover { color: var(--accent); }
-.gs-faq-caret {
-  flex-shrink: 0;
-  color: var(--muted);
-  transition: transform 0.15s;
-}
-.gs-faq-item.open .gs-faq-caret { transform: rotate(90deg); color: var(--accent); }
 .gs-faq-a {
   font-size: 0.78rem;
   color: var(--muted);
@@ -583,7 +526,7 @@
 .forum-send-btn:hover:not(:disabled) { opacity: 0.88; }
 .forum-send-btn:disabled { opacity: 0.6; cursor: default; }
 /* Shown in place of the normal Send button only after a LaTeX-assist
-   conversion failure (submitForumMessage() in forum.js) — retry is the
+   conversion failure (submitForumMessage() in forum-send.js) — retry is the
    round accent button so it visually reads as "try again", force-send is
    the muted/outline one since posting the raw &...& text unconverted is
    the fallback choice, not the encouraged one. Both get an explicit height
@@ -630,36 +573,18 @@
 .forum-eq-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: color-mix(in srgb, var(--backdrop, var(--shadow)) calc(0.6 * 100%), transparent);
   z-index: 3000;
   display: flex;
   align-items: center;
   justify-content: center;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.18s;
 }
 .forum-eq-modal-backdrop.visible { opacity: 1; pointer-events: all; }
 .forum-eq-modal-box {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(12px * var(--radius-mult));
-  padding: 1.4rem 1.5rem;
-  max-width: 420px;
-  width: 90%;
   max-height: 88vh;
   overflow-y: auto;
   text-align: left;
-}
-.forum-eq-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-family: var(--mono);
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--text);
-  margin-bottom: 0.9rem;
 }
 .forum-eq-modal-header button {
   background: none;
@@ -716,22 +641,14 @@
 .forum-eq-quick-btn:active { transform: scale(0.95); }
 
 .forum-eq-display-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
   font-family: var(--sans);
-  font-size: 0.75rem;
+  margin: 0 auto 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
   color: var(--muted);
-  margin: 0.6rem 0 1rem;
   cursor: pointer;
-}
-.forum-eq-preview-label {
-  font-family: var(--mono);
-  font-size: 0.65rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin-bottom: 0.35rem;
 }
 .forum-eq-preview {
   min-height: 2.6rem;
@@ -745,9 +662,11 @@
   margin-bottom: 1.1rem;
 }
 .forum-eq-modal-actions {
-  display: flex;
-  gap: 0.6rem;
   justify-content: flex-end;
+  margin: 2px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .forum-eq-modal-btn {
   background: var(--bg);
@@ -790,7 +709,7 @@
 }
 
 /* Sub-filter select shown only once a specific quiz chip (q1..q4) is active
-   — see updateForumFilterProblemSelect() in forum.js. Styled to match the
+   — see updateForumFilterProblemSelect() in forum-feed.js. Styled to match the
    .sf-chip pills above it (pill radius, mono font, colored border/text tied
    to that quiz's --chip-color) rather than looking like a plain form
    field, since it's really just a second-level chip. It's a normal flex
@@ -832,7 +751,7 @@
 /* Sticks near the top of the viewport as the reader scrolls down into older
    messages further down the page (same idea as Twitter/Slack's floating
    "N new messages" banner) — see forumLiveTick()/scrollForumToTop() in
-   forum.js. `position: sticky` rather than `fixed`: #forumScreen's own
+   forum-live.js. `position: sticky` rather than `fixed`: #forumScreen's own
    entrance animation applies a `transform` (see fadeInPage/fadeOutPage),
    and a transformed ancestor turns any `position: fixed` descendant into
    something anchored to *that ancestor's* box instead of the real browser
@@ -862,7 +781,7 @@
 
 /* ── Pinned message banner ──────────────────────────────────────────────────
    Frames the one hardcoded welcome message (FORUM_PINNED_MESSAGE_ID,
-   forum.js) shown at the top of the forum until it's dismissed or expires
+   forum-feed.js) shown at the top of the forum until it's dismissed or expires
    (renderForumPinnedBanner). The message row inside it is the exact same
    .forum-message markup as any other row (renderForumMessage is reused
    as-is) — this just wraps it in an accented frame with a small "Pinned"
@@ -931,7 +850,7 @@
   animation: forumMessageEnter 0.3s ease;
 }
 
-/* "Gemini is thinking" row (forumBuildGeminiThinkingRow in forum.js): the
+/* "Gemini is thinking" row (forumBuildGeminiThinkingRow in forum-gemini.js): the
    same shape as Gemini's answer will have, so the answer can take its place
    with only the text and the height changing. One line of status words that
    swap every few seconds, a soft shimmer over them, three bouncing dots, and
@@ -941,8 +860,8 @@
   display: flex;
   align-items: flex-end;
 }
-.forum-gemini-phrase { min-width: 0; }
 .forum-gemini-phrase {
+  min-width: 0;
   color: var(--muted);
   background: linear-gradient(90deg, var(--muted) 0%, var(--muted) 35%, var(--text) 50%, var(--muted) 65%, var(--muted) 100%);
   background-size: 250% 100%;
@@ -1012,7 +931,7 @@
 
 /* Official Gemini bot avatar — only ever attached to rows whose device_id
    matches the reserved sentinel the Edge Function itself inserts under
-   (see FORUM_GEMINI_BOT_DEVICE_ID in forum.js), so it can't be spoofed by
+   (see FORUM_GEMINI_BOT_DEVICE_ID in forum-core.js), so it can't be spoofed by
    someone just naming themselves "Gemini". Colored with var(--text), the
    site's already-theme-aware near-black/near-white text color. */
 .forum-message-avatar {
@@ -1034,7 +953,7 @@
   fill: var(--text);
 }
 /* Official Gemini logo (images/gemini-logo.svg, loaded via <img> — see
-   forumGeminiAvatarEl in forum.js) is already full-color on its own, so it's
+   forumGeminiAvatarEl in forum-avatars.js) is already full-color on its own, so it's
    naturally excluded from the theme-aware `fill: var(--text)` rule above
    (that only applies to inline <svg>, and this is an <img>) — object-fit
    keeps its own aspect ratio instead of stretching to the wrapper's square,
@@ -1045,7 +964,7 @@
   height: 18px;
   object-fit: contain;
 }
-/* Stored DiceBear identicon (forumUserAvatarEl in forum.js) — unlike the
+/* Stored DiceBear identicon (forumUserAvatarEl in forum-avatars.js) — unlike the
    Gemini mark and the old sparkle glyph, this is a full-color image meant
    to fill the whole square, not a small themed icon centered in padding,
    so it overrides the generic 14px/fill:var(--text) rule above entirely.
@@ -1058,7 +977,7 @@
   fill: initial;
 }
 
-/* Fallback for forumInitialsAvatarEl (js/forum.js) — a plain colored square
+/* Fallback for forumInitialsAvatarEl (js/forum/forum-avatars.js) — a plain colored square
    with the person's first letter, used in the profile popup when they have
    no stored DiceBear identicon (never claimed a nickname, or claimed before
    avatars shipped). Background color comes from forumColorForName() inline
@@ -1071,7 +990,7 @@
 
 /* Invisible same-size stand-in on every non-bot row, so message text always
    starts at the same left edge as Gemini's rows regardless of whether that
-   row has an avatar. See forumAvatarSpacerEl() in forum.js. */
+   row has an avatar. See forumAvatarSpacerEl() in forum-avatars.js. */
 .forum-message-avatar-spacer {
   visibility: hidden;
   border-color: transparent;
@@ -1101,7 +1020,7 @@
   outline: none;
 }
 /* Gemini's own posts (identified server-side by device_id, see
-   FORUM_GEMINI_BOT_DEVICE_ID in forum.js) render in Google Sans Flex — the
+   FORUM_GEMINI_BOT_DEVICE_ID in forum-core.js) render in Google Sans Flex — the
    actual free/open-source font Google's Gemini product itself uses — rather
    than the site's usual --mono/--sans, so the official bot visually reads
    as "Gemini" the same way it does in Google's own apps. Falls back to the
@@ -1129,7 +1048,7 @@
    tag gets pulled into the same flush-right group as the date instead of
    landing to its left, still glued against the author/tag on the other
    side. Always rendered (see the `edited` element in renderForumMessage
-   and forumEditBtnSpacerEl's sibling logic in forum.js), just
+   and forumEditBtnSpacerEl's sibling logic in forum-avatars.js), just
    visibility:hidden when the message wasn't edited — that's what keeps
    the date starting at the same x position on every row either way. */
 .forum-message-edited {
@@ -1146,7 +1065,7 @@
 /* The date's own column-alignment problem (a single-digit hour is one
    character narrower than a two-digit one, e.g. "9:56" vs "10:56") is
    handled by padding the string itself in formatForumTimeAligned (see
-   forum.js) rather than here — that's what lets the icon sit flush
+   forum-messages.js) rather than here — that's what lets the icon sit flush
    against the date below with no min-width/text-align juggling. */
 .forum-message-time {
   font-family: var(--mono);
@@ -1205,7 +1124,7 @@
 .forum-edit-btn:hover { opacity: 1; color: var(--accent); }
 /* Invisible stand-in for your own message once it's 'deleted' — not
    flaggable (no self-flagging) and not editable, so neither icon renders
-   (see forumEditBtnSpacerEl in forum.js), but this still reserves the
+   (see forumEditBtnSpacerEl in forum-avatars.js), but this still reserves the
    same width so the date lines up with every other human row's. */
 .forum-edit-btn-spacer {
   visibility: hidden;
@@ -1221,7 +1140,7 @@
 }
 /* Stand-in for an &...&/&&...&& LaTeX-shorthand span while a just-sent
    message is still waiting on the server's conversion pass — see
-   FORUM_LATEX_ASSIST_RE in forum.js and applyLatexAssist in
+   FORUM_LATEX_ASSIST_RE in forum-core.js and applyLatexAssist in
    post-message.ts, which this mirrors client-side. Same muted/italic
    treatment as .forum-message-deleted-notice above (the ban-reason-style
    grey the person asked for), but inline rather than block-level since it
@@ -1240,7 +1159,7 @@
   text-align: left;
   overflow-wrap: break-word;
   /* Anchor point for .forum-message-mention-highlight overlays (absolute,
-     positioned by forum.js from measured row geometry). isolation:isolate
+     positioned by forum-messages.js from measured row geometry). isolation:isolate
      gives this its own stacking context so the overlays' z-index:-1 can't
      accidentally slip behind anything outside this message. */
   position: relative;
@@ -1248,7 +1167,7 @@
 }
 
 /* Each real line of a message body is its own block (see
-   renderForumMessageBody in forum.js), so multi-line messages actually
+   renderForumMessageBody in forum-messages.js), so multi-line messages actually
    display as separate lines instead of collapsing into one flowed
    paragraph. An empty line (a deliberate blank line the person typed)
    still needs to take up space even with no inline content in it. */
@@ -1284,7 +1203,7 @@
    of the viewer's own "@name" mention chips — not the whole logical line/
    paragraph, but also not a tight box hugging only the mention's words.
    These are absolutely-positioned by positionForumMentionHighlights() in
-   forum.js, which measures actual wrapped-row geometry with
+   forum-messages.js, which measures actual wrapped-row geometry with
    Range.getClientRects() (the browser only knows where a paragraph
    actually wraps after layout, so this can't be done in CSS alone).
    z-index:-1 relative to .forum-message-body's isolated stacking context
@@ -1303,7 +1222,7 @@
 }
 
 /* Tappable "@name" chip inside a message body. role="button" + tabindex is
-   set in forum.js so it's keyboard-reachable, not just clickable. */
+   set in forum-messages.js so it's keyboard-reachable, not just clickable. */
 .forum-mention-chip {
   display: inline;
   background: color-mix(in srgb, var(--accent) 18%, transparent);
@@ -1314,7 +1233,7 @@
   cursor: pointer;
 }
 
-/* Mention profile popup box (index.html's #forumMentionModalBackdrop) — own
+/* Mention profile popup box (html/windows/forum-message.html's #forumMentionModalBackdrop) — own
    layout, not the shared .stats-modal-box skin every other forum dialog
    uses, so this reads as a person's profile card rather than a Stats-screen
    dialog. Sits inside the same .stats-modal-backdrop overlay mechanics
@@ -1331,7 +1250,7 @@
 }
 /* Reuses the same .forum-message-avatar element/markup a message row's
    avatar uses (forumUserAvatarEl/forumGeminiAvatarEl/forumInitialsAvatarEl
-   in forum.js) just scaled way up, so it's visibly "the same avatar, bigger"
+   in forum-avatars.js) just scaled way up, so it's visibly "the same avatar, bigger"
    rather than a differently-shaped one-off. */
 .forum-profile-modal-avatar {
   display: flex;
@@ -1395,34 +1314,7 @@
 .forum-load-more-btn:hover    { color: var(--accent); border-color: var(--accent); }
 .forum-load-more-btn:disabled { opacity: 0.6; cursor: default; }
 
-/* ── Launch button + unread badge (landing screen) ── */
-.forum-launch-wrap {
-  position: relative;
-  width: 100%;
-}
-.forum-launch-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  width: 100%;
-  background: rgba(var(--accent-rgb),0.07);
-  border: 1.5px solid var(--accent);
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  font-weight: 600;
-  padding: 0.55rem 1.2rem;
-  border-radius: calc(8px * var(--radius-mult));
-  cursor: pointer;
-  transition: all 0.18s;
-  margin-top: 0.6rem;
-  box-shadow: 0 0 0 0 rgba(var(--accent-rgb),0.15);
-}
-.forum-launch-btn:hover {
-  background: rgba(var(--accent-rgb),0.14);
-  box-shadow: 0 0 0 3px rgba(var(--accent-rgb),0.12);
-}
+/* ── Unread badge ── */
 .forum-badge {
   display: none;
   align-items: center;
@@ -1447,7 +1339,7 @@
 /* "Someone tagged you" indicator — shown ALONGSIDE .forum-badge (not instead
    of it), offset to the opposite corner so the two never overlap. Same pill
    shape/sizing as .forum-badge, just a different color+glyph, and driven by
-   its own .visible class (toggled in setForumUnreadBadge, forum.js) rather
+   its own .visible class (toggled in setForumUnreadBadge, forum-live.js) rather
    than an inline display style, since unlike the count it's a plain boolean. */
 .forum-at-badge {
   display: none;
@@ -1474,7 +1366,7 @@
 /* ── Floating Forum button (bottom-left) ──
    A second, always-around entry point to the Forum — visible on any screen
    other than the landing screen (which already has the big "💬 Forum"
-   button) or a plain "Random 6" quiz (see syncForumFabVisibility(), forum.js).
+   button) or a plain "Random 6" quiz (see syncForumFabVisibility(), forum-screen.js).
    `position: fixed` gives it its own containing block, so the two badges
    inside can be positioned against just the round button the same way
    .forum-badge/.forum-at-badge already are against the main-screen button. */
@@ -1537,9 +1429,6 @@
   .forum-wrap {
     padding: 0.9rem 0.8rem calc(0.7rem + env(safe-area-inset-bottom, 0px));
   }
-  .forum-header { margin-bottom: 0.8rem; }
-  .forum-title { font-size: 1rem; }
-  .forum-close-btn { padding: 0.32rem 0.5rem; font-size: 0.76rem; }
 
   .forum-composer { padding: 0.65rem 0.7rem; gap: 0.45rem; }
 
@@ -1571,8 +1460,7 @@
   .forum-message-body { font-size: 0.84rem; }
 }
 
-
-/* The database is off (js/db-status.js): the box says so, and what needs it
+/* The database is off (js/core/db-status.js): the box says so, and what needs it
    goes. Messages this tab already loaded stay readable. */
 html.db-offline #forumComposer,
 html.db-offline #forumFilters,
@@ -1582,7 +1470,7 @@ html.db-offline #forumPushToggleBtn,
 html.db-offline #forumLoadMoreBtn,
 html.db-offline #forumMessageList:has(> .forum-status) { display: none !important; }
 
-/* ── Accounts made while the database is offline (js/offline-account.js) ──
+/* ── Accounts made while the database is offline (js/account/offline-account.js) ──
    .acct-modal: the layout of the windows for those accounts (rename, a week
    offline, and the claim window in its two offline modes). Left-aligned
    text reads better than centered once it runs past a line or two; the field
@@ -1621,7 +1509,6 @@ html.db-offline #forumMessageList:has(> .forum-status) { display: none !importan
 }
 .acct-text-quiet { color: var(--muted); font-size: 0.8rem; }
 .acct-name { font-weight: 600; color: var(--accent); }
-.acct-field { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 1.1rem; }
 .acct-modal .forum-name-input,
 .acct-modal #forumClaimNicknameInput { text-align: left; padding: 0.6rem 0.75rem; font-size: 0.9rem; }
 .acct-modal .forum-composer-status:empty { display: none; }
@@ -1650,23 +1537,9 @@ html.db-offline #forumMessageList:has(> .forum-status) { display: none !importan
   gap: 0.5rem;
   margin-top: 1.4rem;
 }
-.acct-modal .acct-aside { margin-right: auto; }
 .acct-modal .forum-identity-link-btn { font-size: 0.75rem; align-self: center; }
-/* Deleting an account (js/account-delete.js). */
-.acct-list {
-  margin: 0 0 0.8rem;
-  padding-left: 1.1rem;
-  font-size: 0.84rem;
-  line-height: 1.55;
-  color: var(--text);
-  text-align: left;
-}
-.acct-list li + li { margin-top: 0.3rem; }
-.acct-row { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
-.acct-row .acct-text-quiet { flex: 1; min-width: 10rem; }
-.acct-modal .acct-row + .acct-field { margin-top: 0.6rem; }
+/* Deleting an account (js/account/account-delete.js). */
 .acct-modal #accountExportStatus:not(:empty) { margin-top: 0.45rem; }
-.acct-gap { margin-top: 0.8rem; }
 .acct-modal .stats-modal-btn:disabled { opacity: 0.5; cursor: default; }
 
 /* The claim window keeps its own link out of the way in the offline modes. */
@@ -1677,7 +1550,6 @@ a.stats-modal-btn { display: inline-flex; align-items: center; justify-content: 
   .stats-modal-box.acct-modal { padding: 1.4rem 1.25rem 1.25rem; }
   .acct-modal .acct-actions { flex-direction: column-reverse; align-items: stretch; }
   .acct-modal .acct-actions > * { width: 100%; box-sizing: border-box; padding-top: 0.7rem; padding-bottom: 0.7rem; }
-  .acct-modal .acct-aside { margin-right: 0; }
   .acct-modal .forum-identity-link-btn { padding: 0.35rem 0; }
 }
 
@@ -1689,8 +1561,6 @@ a.stats-modal-btn { display: inline-flex; align-items: center; justify-content: 
    #forumScreen so it wins over the older look above. */
 body { --fm-bar: #111113; --fm-glass: rgba(28, 28, 30, 0.78); --fm-bot-bg: rgba(41, 151, 255, 0.16); --fm-quote-bg: rgba(255, 255, 255, 0.04); }
 body.light { --fm-bar: #ffffff; --fm-glass: rgba(255, 255, 255, 0.82); --fm-bot-bg: rgba(0, 113, 227, 0.1); --fm-quote-bg: rgba(0, 0, 0, 0.03); }
-
-#forumScreen.visible { min-height: 0; }
 #forumScreen .forum-wrap {
   max-width: none;
   width: 100%;
@@ -1700,6 +1570,7 @@ body.light { --fm-bar: #ffffff; --fm-glass: rgba(255, 255, 255, 0.82); --fm-bot-
   height: calc(100dvh - var(--top-bar-h) - env(safe-area-inset-top, 0px));
   display: flex;
   flex-direction: column;
+  position: relative;
 }
 #forumScreen ~ .site-footer,
 #forumScreen .site-footer { display: none; }
@@ -1725,17 +1596,20 @@ html:has(#forumScreen.visible) { overflow: hidden; }
 }
 .fm-back:hover { background: var(--rd-chip); }
 .fm-back svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#forumScreen > .forum-wrap > .db-offline-box { flex: none; margin: 8px var(--rd-gutter) 0; }
+#forumScreen > .forum-wrap > .db-offline-box {
+  flex: none;
+  margin: 8px var(--fm-side) 0;
+}
 
 /* The problem */
 #forumScreen .forum-problem-context {
   flex: none;
-  margin: 8px var(--rd-gutter) 6px;
   padding: 0;
   border: none;
   border-radius: 16px;
   background: var(--surface);
   overflow: hidden;
+  margin: 12px var(--fm-side) 6px;
 }
 #forumScreen .forum-problem-context-toggle {
   width: 100%;
@@ -1775,10 +1649,10 @@ html:has(#forumScreen.visible) { overflow: hidden; }
   margin: 0;
   padding: 0 16px 16px;
   border: none;
-  font-family: var(--font-math);
-  font-size: 18px;
-  line-height: 1.5;
   color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.55;
 }
 
 /* The messages */
@@ -1835,110 +1709,119 @@ html:has(#forumScreen.visible) { overflow: hidden; }
 }
 
 /* Pinned */
-#forumScreen .forum-pinned-wrap { margin: 20px 0 0; padding: 0; border: none; background: none; }
+#forumScreen .forum-pinned-wrap {
+  margin: 20px 0 0;
+  padding: 0;
+  border: none;
+  background: none;
+  margin-top: 12px;
+}
 
 /* A day */
 .fm-day {
-  margin: 28px 0 8px;
   display: flex;
   align-items: center;
   gap: 14px;
   font-family: var(--sans);
-  font-size: 13px;
   font-weight: 600;
   color: var(--muted);
+  margin: 18px 0 4px;
+  font-size: 12px;
 }
 .fm-day span { flex: 1; height: 1px; background: var(--rd-line); }
 
 /* A message */
 #forumScreen .forum-message {
   margin: 0;
-  padding: 12px 0;
   border: none;
-  border-radius: 0;
-  background: none;
   display: flex;
   align-items: flex-start;
-  gap: 14px;
-}
-#forumScreen .forum-message-avatar {
-  width: 38px;
-  height: 38px;
-  flex: none;
-  margin: 0;
-  box-sizing: border-box;
-  border-radius: 11px;   /* a rounded square, like the avatars themselves */
+  gap: 12px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
   background: var(--surface);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
+  transition: opacity 0.18s ease;
 }
 #forumScreen .forum-message-avatar-user svg,
-#forumScreen .forum-message-avatar-user img { width: 20px; height: 20px; border-radius: 2px; }
+#forumScreen .forum-message-avatar-user img { border-radius: 2px; }
 #forumScreen .forum-message-avatar-spacer { visibility: hidden; }
-#forumScreen .forum-message-bot .forum-message-avatar { border-radius: 12px; background: var(--fm-bot-bg); }
-#forumScreen .forum-message-bot .forum-message-avatar img { width: 20px; height: 20px; }
-#forumScreen .forum-message-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+#forumScreen .forum-message-bot .forum-message-avatar {
+  background: var(--fm-bot-bg);
+  border-radius: 9px;
+}
+#forumScreen .forum-message-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 #forumScreen .forum-message-meta {
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 4px 10px;
-  flex-wrap: wrap;
   font-family: var(--sans);
+  gap: 4px 8px;
+  flex-wrap: nowrap;
+  min-height: 26px;
 }
-#forumScreen .forum-message-author { font-size: 15px; font-weight: 600; cursor: pointer; }
+#forumScreen .forum-message-author {
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
 #forumScreen .forum-message-bot .forum-message-author::after {
   content: 'bot';
-  margin-left: 10px;
-  height: 20px;
-  padding: 0 7px;
   border-radius: 6px;
   background: var(--fm-bot-bg);
   color: var(--accent);
-  font-size: 11px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   vertical-align: 2px;
+  margin-left: 8px;
+  height: 18px;
+  padding: 0 6px;
+  font-size: 10.5px;
 }
 #forumScreen .forum-message-tag {
   order: 1;
-  height: 22px;
   margin: 0;
-  padding: 0 8px;
   border: none;
   border-radius: 980px;
   background: color-mix(in srgb, var(--tag-color, var(--muted)) 15%, transparent);
   color: var(--tag-color, var(--muted));
   font-family: var(--sans);
-  font-size: 12px;
   font-weight: 600;
   letter-spacing: normal;
   text-transform: none;
   display: inline-flex;
   align-items: center;
 }
-#forumScreen .forum-message-timestamp-group { display: contents; }
-#forumScreen .forum-message-time { order: 2; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-#forumScreen .forum-message-edited { order: 3; font-size: 13px; color: var(--muted); }
+#forumScreen .forum-message-time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  order: 0;
+  margin-left: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#forumScreen .forum-message-edited {
+  order: 3;
+  color: var(--muted);
+  font-size: 12px;
+}
 #forumScreen .forum-message-edited-hidden { display: none; }
-#forumScreen .forum-reply-btn { order: 4; margin-left: auto; }
-#forumScreen .forum-edit-btn,
-#forumScreen .forum-flag-btn { order: 5; }
 #forumScreen .forum-reply-btn,
 #forumScreen .forum-edit-btn,
 #forumScreen .forum-flag-btn {
-  width: 32px;
-  height: 32px;
   margin: 0;
   padding: 0;
   border: none;
-  border-radius: 8px;
   background: transparent;
   color: var(--muted);
-  font-size: 15px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1958,23 +1841,23 @@ html:has(#forumScreen.visible) { overflow: hidden; }
 #forumScreen .forum-reply-quote {
   align-self: stretch;
   margin: 0;
-  padding: 6px 12px;
   border: none;
   border-left: 2px solid var(--accent);
   border-radius: 0 8px 8px 0;
-  background: var(--fm-quote-bg);
   font-family: var(--sans);
-  font-size: 13px;
   color: var(--muted);
   cursor: pointer;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
 }
 #forumScreen .forum-message-body {
-  max-width: 760px;
   margin: 0;
-  font-family: var(--font-math);
-  font-size: 18px;
-  line-height: 1.5;
   color: var(--text);
+  max-width: none;
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.55;
 }
 #forumScreen .forum-mention-chip {
   padding: 0 6px;
@@ -1989,7 +1872,6 @@ html:has(#forumScreen.visible) { overflow: hidden; }
 /* The message box */
 #forumScreen .forum-composer {
   flex: none;
-  margin: 0;
   padding: 12px var(--rd-gutter) calc(18px + env(safe-area-inset-bottom, 0px));
   border: none;
   border-top: 1px solid var(--rd-line);
@@ -1999,6 +1881,9 @@ html:has(#forumScreen.visible) { overflow: hidden; }
   display: flex;
   flex-direction: column;
   gap: 10px;
+  margin: 0 calc(-1rem - env(safe-area-inset-right, 0px)) 0 calc(-1rem - env(safe-area-inset-left, 0px));
+  padding-left: calc(var(--fm-side) + 1rem + env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--fm-side) + 1rem + env(safe-area-inset-right, 0px));
 }
 #forumScreen .forum-search-bar { margin: 0; gap: 8px; align-items: center; }
 #forumScreen .forum-search-input {
@@ -2068,9 +1953,14 @@ html:has(#forumScreen.visible) { overflow: hidden; }
 #forumScreen .forum-identity-avatar svg,
 #forumScreen .forum-identity-avatar img { width: 12px; height: 12px; border-radius: 1px; }
 #forumScreen .forum-identity-avatar > * { width: auto; height: auto; display: flex; align-items: center; justify-content: center; }
-/* PIN, Change and Exit live in your account (Stats) now. */
-#forumScreen .forum-identity-actions { display: none; }
-#forumScreen .forum-identity-unclaimed { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }
+#forumScreen .forum-identity-unclaimed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  flex-direction: row;
+}
 #forumScreen .forum-name-input {
   width: 150px;
   height: 32px;
@@ -2085,7 +1975,15 @@ html:has(#forumScreen.visible) { overflow: hidden; }
 }
 #forumScreen .forum-identity-link-btn { padding: 0; border: none; background: none; color: var(--accent); font-family: var(--sans); font-size: 12px; cursor: pointer; }
 .fm-sep { color: color-mix(in srgb, var(--text) 20%, transparent); }
-#forumScreen .forum-composer-scope-row { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#forumScreen .forum-composer-scope-row {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  flex-wrap: nowrap;
+  flex-direction: row;
+}
 .fm-thread-label { color: var(--muted); }
 #forumScreen .forum-scope-select {
   height: 32px;
@@ -2140,7 +2038,13 @@ html:has(#forumScreen.visible) { overflow: hidden; }
 #forumScreen .forum-push-toggle-btn.active { background: var(--fm-bot-bg); color: var(--accent); }
 #forumScreen .forum-push-toggle-btn.blocked { color: var(--muted); }
 
-#forumScreen .forum-composer-body-row { margin: 0; display: flex; align-items: flex-end; gap: 8px; }
+#forumScreen .forum-composer-body-row {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  flex-direction: row;
+  align-items: flex-end;
+}
 #forumScreen .forum-eq-btn {
   width: 44px;
   height: 44px;
@@ -2171,7 +2075,14 @@ html:has(#forumScreen.visible) { overflow: hidden; }
 #forumScreen .forum-body-input { width: 100%; background: var(--surface); color: var(--text); resize: none; outline: none; overflow-y: hidden; transition: height 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.15s; }
 @media (prefers-reduced-motion: reduce) { #forumScreen .forum-body-input { transition: box-shadow 0.15s; } }
 #forumScreen .forum-body-input:focus-visible { box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.45); }
-#forumScreen .forum-composer-actions { margin: 0; display: flex; gap: 8px; align-items: flex-end; }
+#forumScreen .forum-composer-actions {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  flex-direction: row;
+  justify-content: flex-start;
+}
 #forumScreen .forum-send-btn {
   width: 44px;
   height: 44px;
@@ -2197,29 +2108,17 @@ html:has(#forumScreen.visible) { overflow: hidden; }
 #forumScreen .forum-composer-status { margin: 0; font-family: var(--sans); font-size: 13px; color: var(--muted); }
 #forumScreen .forum-composer-status:empty { display: none; }
 
-/* The row of links under the top bar (.rd-nav-phone, css/redesign.css). */
+/* The row of links under the top bar (.rd-nav-phone, css/base.css). */
 @media (max-width: 799px) {
   #forumScreen .forum-wrap { height: calc(100dvh - var(--top-bar-h) - 45px - env(safe-area-inset-top, 0px)); }
 }
 @media (max-width: 599px) {
-  #forumScreen .forum-message-body,
-  #forumScreen .forum-problem-context-body { font-size: 17px; }
   #forumScreen .forum-problem-context-body { max-height: 230px; }
   #forumScreen .forum-composer { padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px)); }
   .fm-ctx-hint { display: none; }
 }
-#forumScreen { padding: 0; }
 #forumScreen #forumFilters[hidden] { display: none !important; }
-#forumScreen .forum-identity-unclaimed { flex-direction: row; }
-#forumScreen .forum-composer-scope-row { flex: none; flex-wrap: nowrap; flex-direction: row; }
 /* The bar runs the full width, past the page's 1rem side padding. */
-#forumScreen .forum-composer {
-  margin: 0 calc(-1rem - env(safe-area-inset-right, 0px)) 0 calc(-1rem - env(safe-area-inset-left, 0px));
-  padding-left: calc(var(--rd-gutter) + 1rem + env(safe-area-inset-left, 0px));
-  padding-right: calc(var(--rd-gutter) + 1rem + env(safe-area-inset-right, 0px));
-}
-#forumScreen .forum-composer-body-row { flex-direction: row; align-items: flex-end; }
-#forumScreen .forum-composer-actions { flex-direction: row; justify-content: flex-start; }
 @media (max-width: 599px) {
   /* One line on a phone (user 2026-12-05): the avatar stays, the name goes. */
   #forumScreen .fm-meta-row { gap: 6px 8px; flex-wrap: nowrap; }
@@ -2237,18 +2136,24 @@ body.light #forumScreen .forum-push-toggle-btn.active { background: var(--fm-bot
 /* The old forum's scale (user 2026-12-04): smaller avatars and text, the
    message in the UI font, tighter rows; the buttons and the date together
    at the right edge as before. */
-#forumScreen .forum-message { padding: 9px 0; gap: 12px; }
-#forumScreen .forum-message-avatar { width: 30px; height: 30px; }
+#forumScreen .forum-message-avatar {
+  flex: none;
+  margin: 0;
+  box-sizing: border-box;
+  border-radius: 11px;
+  /* a rounded square, like the avatars themselves */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  width: 30px;
+  height: 30px;
+  background: var(--bg);
+}
 #forumScreen .forum-message-avatar-user svg,
 #forumScreen .forum-message-avatar-user img,
 #forumScreen .forum-message-bot .forum-message-avatar img { width: 16px; height: 16px; }
-#forumScreen .forum-message-bot .forum-message-avatar { border-radius: 9px; }
-#forumScreen .forum-message-content { gap: 4px; }
-#forumScreen .forum-message-meta { gap: 4px 8px; flex-wrap: nowrap; min-height: 26px; }
-#forumScreen .forum-message-author { font-size: 13.5px; white-space: nowrap; }
-#forumScreen .forum-message-bot .forum-message-author::after { margin-left: 8px; height: 18px; padding: 0 6px; font-size: 10.5px; }
 #forumScreen .forum-message-tag { height: 20px; padding: 0 7px; font-size: 11px; white-space: nowrap; }
-#forumScreen .forum-message-edited { font-size: 12px; }
 #forumScreen .forum-message-timestamp-group {
   order: 4;
   margin-left: auto;
@@ -2260,15 +2165,9 @@ body.light #forumScreen .forum-push-toggle-btn.active { background: var(--fm-bot
 #forumScreen .forum-reply-btn { order: 0; margin-left: 0; }
 #forumScreen .forum-edit-btn,
 #forumScreen .forum-flag-btn { order: 0; }
-#forumScreen .forum-message-time { order: 0; margin-left: 4px; font-size: 12px; white-space: nowrap; }
 #forumScreen .forum-reply-btn,
 #forumScreen .forum-edit-btn,
 #forumScreen .forum-flag-btn { width: 26px; height: 26px; border-radius: 7px; font-size: 13px; }
-#forumScreen .forum-reply-quote { padding: 4px 10px; font-size: 12.5px; }
-#forumScreen .forum-message-body { max-width: none; font-family: var(--sans); font-size: 15px; line-height: 1.55; }
-#forumScreen .forum-problem-context-body { font-family: var(--sans); font-size: 15px; line-height: 1.55; }
-.fm-day { margin: 18px 0 4px; font-size: 12px; }
-#forumScreen .forum-pinned-wrap { margin-top: 12px; }
 @media (max-width: 599px) {
   #forumScreen .forum-message-body,
   #forumScreen .forum-problem-context-body { font-size: 15px; }
@@ -2278,18 +2177,7 @@ body.light #forumScreen .forum-push-toggle-btn.active { background: var(--fm-bot
 /* The old forum column (user 2026-12-04): clamp(720px, 60vw, 1080px),
    centred, for the messages, the problem and the message box's contents.
    --fm-side is the space either side of it inside the page's 1rem padding. */
-#forumScreen {
-  --fm-col: clamp(720px, 60vw, 1080px);
-  --fm-side: max(4px, calc((100vw - var(--fm-col)) / 2 - 1rem));
-}
-#forumScreen .forum-wrap { position: relative; }
 #forumScreen .forum-scroll-inner { padding: 8px var(--fm-side) 24px; }
-#forumScreen .forum-problem-context { margin: 12px var(--fm-side) 6px; }
-#forumScreen > .forum-wrap > .db-offline-box { margin: 8px var(--fm-side) 0; }
-#forumScreen .forum-composer {
-  padding-left: calc(var(--fm-side) + 1rem + env(safe-area-inset-left, 0px));
-  padding-right: calc(var(--fm-side) + 1rem + env(safe-area-inset-right, 0px));
-}
 
 /* ‹ back: a round button that takes no row. Left of the column where
    there's room, otherwise floating over its top-left corner. */
@@ -2327,21 +2215,12 @@ body.light #forumScreen .forum-push-toggle-btn.active { background: var(--fm-bot
 
 /* Each message on its own surface card (user 2026-12-04). The list is
    column-reverse, so the gap goes on the top of each card. */
-#forumScreen .forum-message {
-  margin-top: 8px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: var(--surface);
-}
 #forumScreen .fm-day { margin: 20px 0 4px; }
-#forumScreen .forum-message-avatar { background: var(--bg); }
-#forumScreen .forum-reply-quote { background: color-mix(in srgb, var(--text) 5%, transparent); }
 #forumScreen .forum-message-highlight { box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.5); }
 /* A row waits, invisible, for its maths (renderForumMessage), then fades in.
    Its entrance animation (.forum-message-enter) is paused meanwhile: an
    animation overrides opacity, so it would show the raw LaTeX, and it then
    plays once, when the row appears. */
-#forumScreen .forum-message { transition: opacity 0.18s ease; }
 #forumScreen .forum-message.fm-math-wait {
   opacity: 0;
   visibility: hidden;
@@ -2366,16 +2245,12 @@ body.light #pushPermissionModalBackdrop { background: rgba(0, 0, 0, 0.25); }
 .forum-eq-modal-box,
 #pushPermissionModalBackdrop .fm-push-box {
   box-sizing: border-box;
-  width: min(460px, calc(100vw - 32px));
   max-width: none;
-  padding: 24px;
   border: none;
-  border-radius: 22px;
   background: var(--surface);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
   display: flex;
   flex-direction: column;
-  gap: 14px;
   font-family: var(--sans);
 }
 .forum-eq-modal-header {
@@ -2384,7 +2259,6 @@ body.light #pushPermissionModalBackdrop { background: rgba(0, 0, 0, 0.25); }
   align-items: center;
   justify-content: space-between;
   font-family: var(--font-display);
-  font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--text);
@@ -2407,7 +2281,6 @@ body.light #pushPermissionModalBackdrop { background: rgba(0, 0, 0, 0.25); }
 .forum-eq-modal-box .forum-eq-input {
   box-sizing: border-box;
   width: 100%;
-  min-height: 64px;
   margin: 0;
   padding: 12px 14px;
   border: none;
@@ -2415,7 +2288,6 @@ body.light #pushPermissionModalBackdrop { background: rgba(0, 0, 0, 0.25); }
   background: var(--bg);
   color: var(--text);
   font-family: var(--mono);
-  font-size: 15px;
   line-height: 1.5;
   resize: vertical;
   outline: none;
@@ -2424,7 +2296,6 @@ body.light #pushPermissionModalBackdrop { background: rgba(0, 0, 0, 0.25); }
 .forum-eq-modal-box .forum-eq-input::placeholder { color: var(--muted); }
 .forum-eq-modal-box .forum-eq-quick-grid { margin: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .forum-eq-modal-box .forum-eq-quick-btn {
-  height: 38px;
   min-width: 0;
   margin: 0;
   padding: 0 4px;
@@ -2432,15 +2303,12 @@ body.light #pushPermissionModalBackdrop { background: rgba(0, 0, 0, 0.25); }
   border-radius: 10px;
   background: var(--rd-chip);
   color: var(--text);
-  font-size: 14px;
   overflow: hidden;
   cursor: pointer;
   transition: background-color 0.12s;
 }
 .forum-eq-modal-box .forum-eq-quick-btn:hover { background: color-mix(in srgb, var(--rd-chip) 86%, var(--text)); }
-.forum-eq-modal-box .forum-eq-preview-label { display: none; }
 .forum-eq-modal-box .forum-eq-preview {
-  min-height: 52px;
   margin: 0;
   padding: 12px 14px;
   box-sizing: border-box;
@@ -2452,16 +2320,6 @@ body.light #pushPermissionModalBackdrop { background: rgba(0, 0, 0, 0.25); }
   align-items: center;
   justify-content: center;
   overflow-x: auto;
-}
-.forum-eq-modal-actions { margin: 2px 0 0; display: flex; align-items: center; gap: 8px; }
-.forum-eq-display-toggle {
-  margin: 0 auto 0 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--muted);
-  cursor: pointer;
 }
 .forum-eq-display-toggle .settings-switch { position: relative; flex: none; width: 40px; height: 24px; display: inline-block; }
 .forum-eq-display-toggle .settings-switch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
@@ -2483,15 +2341,12 @@ body.light #pushPermissionModalBackdrop { background: rgba(0, 0, 0, 0.25); }
 .forum-eq-display-toggle input:focus-visible + .settings-switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
 .forum-eq-modal-actions .forum-eq-modal-btn,
 #pushPermissionModalBackdrop .stats-modal-btn {
-  height: 40px;
   margin: 0;
-  padding: 0 18px;
   border: none;
   border-radius: 980px;
   background: var(--rd-chip);
   color: var(--text);
   font-family: var(--sans);
-  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.15s;
@@ -2502,20 +2357,17 @@ body.light #pushPermissionModalBackdrop { background: rgba(0, 0, 0, 0.25); }
 #pushPermissionModalBackdrop .stats-modal-btn.primary:hover { background: var(--rd-btn-hover); }
 
 /* Tag notifications: a blue bell tile, two lines, Not now | Allow. */
-#pushPermissionModalBackdrop .fm-push-box { width: min(380px, calc(100vw - 32px)); align-items: flex-start; text-align: left; }
+#pushPermissionModalBackdrop .fm-push-box { align-items: flex-start; text-align: left; }
 .fm-push-tile {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
   background: rgba(var(--accent-rgb), 0.16);
   color: var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.fm-push-tile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#pushPermissionModalBackdrop .stats-modal-title { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); text-align: left; }
-#pushPermissionModalBackdrop .stats-modal-desc { margin: -6px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); text-align: left; }
+.fm-push-tile svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#pushPermissionModalBackdrop .stats-modal-title { margin: 0; font-family: var(--font-display); font-weight: 600; letter-spacing: -0.02em; color: var(--text); text-align: left; }
+#pushPermissionModalBackdrop .stats-modal-desc { margin: -6px 0 0; color: var(--muted); text-align: left; }
 #pushPermissionModalBackdrop .stats-modal-actions { margin: 4px 0 0; align-self: stretch; display: flex; justify-content: flex-end; gap: 8px; }
 @media (max-width: 599px) {
   .forum-eq-modal-box .forum-eq-quick-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -2536,13 +2388,10 @@ body.light #pushPermissionModalBackdrop { background: rgba(0, 0, 0, 0.25); }
 body.light .stats-modal-backdrop:has(> .acct-dlg) { background: rgba(0, 0, 0, 0.25); }
 .stats-modal-box.acct-dlg {
   box-sizing: border-box;
-  width: min(500px, calc(100vw - 32px));
   max-width: none;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
-  padding: 28px;
   border: none;
-  border-radius: 24px;
   background: var(--surface-2);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
   text-align: left;
@@ -2550,46 +2399,40 @@ body.light .stats-modal-backdrop:has(> .acct-dlg) { background: rgba(0, 0, 0, 0.
   color: var(--text);
   display: flex;
   flex-direction: column;
-  gap: 18px;
 }
 body.light .stats-modal-box.acct-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18); }
-.acct-dlg .acct-step { display: flex; flex-direction: column; gap: 18px; }
+.acct-dlg .acct-step { display: flex; flex-direction: column; }
 .acct-dlg .acct-step[style*="none"] { display: none !important; }
 .acct-grip { display: none; }
-.acct-head { display: flex; align-items: flex-start; gap: 14px; }
+.acct-head { display: flex; align-items: flex-start; }
 .acct-tile {
-  width: 44px;
-  height: 44px;
   flex: none;
-  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .acct-tile svg,
 .acct-fate-tile svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.acct-tile svg { width: 22px; height: 22px; }
 .acct-tile-blue { background: rgba(var(--accent-rgb), 0.16); color: var(--accent); }
 .acct-tile-amber { background: var(--ld-lock-bg, rgba(255, 179, 64, 0.16)); color: var(--ld-lock, #ffb340); }
 .acct-tile-red { background: var(--rd-bad-bg); color: var(--rd-bad); }
 .acct-tile-green { background: var(--rd-good-bg); color: var(--rd-good); }
 .acct-tile-grey { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--muted); }
-.acct-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-top: 2px; }
+.acct-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .acct-dlg .stats-modal-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 22px;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.2;
   text-align: left;
   color: var(--text);
 }
-.acct-lead { margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted); }
+.acct-lead { margin: 0; color: var(--muted); }
 .acct-dlg .acct-name { font-weight: 600; color: var(--text); }
 .acct-dlg .acct-lead strong { font-weight: 600; color: var(--text); }
-.acct-dlg .acct-text { margin: 0; font-size: 15px; line-height: 1.55; color: var(--rd-text2); }
-.acct-quiet { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.acct-dlg .acct-text { margin: 0; color: var(--rd-text2); }
+.acct-quiet { margin: 0; line-height: 1.5; color: var(--muted); }
 .acct-dlg .acct-note { margin: 0; font-size: 14px; color: var(--muted); }
 .acct-dlg .forum-composer-status { margin: 0; font-size: 13px; }
 .acct-dlg .forum-composer-status:empty { display: none; }
@@ -2600,14 +2443,11 @@ body.light .stats-modal-box.acct-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.1
 .acct-input {
   width: 100%;
   box-sizing: border-box;
-  height: 50px;
   padding: 0 16px;
   border: 1.5px solid color-mix(in srgb, var(--text) 16%, transparent);
-  border-radius: 14px;
   background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
-  font-size: 16px;
   outline: none;
   transition: border-color 0.15s;
 }
@@ -2616,71 +2456,59 @@ body.light .stats-modal-box.acct-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.1
 .acct-pin-input { letter-spacing: 0.3em; }
 
 /* Your PIN: a box per digit */
-.acct-pin { display: flex; gap: 10px; }
+.acct-pin { display: flex; }
 .acct-pin > span {
   flex: 1;
-  max-width: 72px;
-  height: 76px;
-  border-radius: 16px;
   background: var(--rd-chip);
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-display);
-  font-size: 38px;
   font-weight: 300;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
 
 /* Exit: what stays, what to do first */
-.acct-checks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
-.acct-checks li { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; line-height: 1.5; color: var(--rd-text2); }
+.acct-checks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.acct-checks li { display: flex; gap: 12px; align-items: flex-start; color: var(--rd-text2); }
 .acct-mark {
-  width: 22px;
-  height: 22px;
   flex: none;
   margin-top: 1px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
   font-weight: 700;
 }
 .acct-mark.ok { background: var(--rd-good-bg); color: var(--rd-good); }
 .acct-mark.warn { background: var(--ld-lock-bg, rgba(255, 179, 64, 0.16)); color: var(--ld-lock, #ffb340); }
 
 /* Delete: what happens to what */
-.acct-fate { padding: 4px 16px; border-radius: 16px; background: var(--rd-chip); }
-.acct-fate-row { padding: 12px 0; display: flex; gap: 12px; align-items: flex-start; }
+.acct-fate { background: var(--rd-chip); }
+.acct-fate-row { display: flex; gap: 12px; align-items: flex-start; }
 .acct-fate-row + .acct-fate-row { border-top: 1px solid var(--rd-line); }
 .acct-fate-tile { width: 26px; height: 26px; flex: none; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
 .acct-fate-tile svg { width: 14px; height: 14px; stroke-width: 2.2; }
 .acct-fate-row > span:last-child { display: flex; flex-direction: column; gap: 2px; }
-.acct-fate-row strong { font-size: 15px; font-weight: 600; color: var(--text); }
-.acct-fate-row > span:last-child > span { font-size: 14px; line-height: 1.45; color: var(--muted); }
+.acct-fate-row strong { font-weight: 600; color: var(--text); }
+.acct-fate-row > span:last-child > span { line-height: 1.45; color: var(--muted); }
 .acct-data {
   display: flex;
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
-  padding: 14px 16px;
   border: 1px solid var(--rd-line);
-  border-radius: 16px;
 }
 .acct-data-text { flex: 1 1 200px; display: flex; flex-direction: column; gap: 2px; }
 .acct-data-text strong { font-size: 15px; font-weight: 600; }
 .acct-data-text span { font-size: 13px; color: var(--muted); }
 .acct-chip {
-  height: 40px;
-  padding: 0 16px;
   border: none;
   border-radius: 980px;
   background: var(--rd-chip);
   color: var(--text);
   font-family: var(--sans);
-  font-size: 14px;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -2692,17 +2520,13 @@ body.light .stats-modal-box.acct-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.1
 .acct-dlg .acct-data { margin: 0; }
 
 /* Buttons */
-.acct-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.acct-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; }
 .acct-btn {
-  min-width: 120px;
-  height: 48px;
-  padding: 0 22px;
   border: none;
   border-radius: 980px;
   background: var(--rd-chip);
   color: var(--text);
   font-family: var(--sans);
-  font-size: 15px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.15s, opacity 0.15s;
@@ -2719,14 +2543,9 @@ body.light .stats-modal-box.acct-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.1
 @media (max-width: 599px) {
   .stats-modal-backdrop:has(> .acct-dlg) { align-items: flex-end; }
   .stats-modal-box.acct-dlg {
-    width: 100%;
     max-height: 92dvh;
-    padding: 24px 20px calc(34px + env(safe-area-inset-bottom, 0px));
-    border-radius: 24px 24px 0 0;
   }
   .acct-grip { display: block; align-self: center; width: 36px; height: 5px; margin: -6px 0 -4px; border-radius: 980px; background: color-mix(in srgb, var(--text) 20%, transparent); }
-  .acct-btn { flex: 1 1 0; min-width: 0; }
-  .acct-pin > span { height: 64px; font-size: 32px; }
 }
 
 /* ═══ Getting started (the canvas's Getting started board) ═══
@@ -2744,13 +2563,10 @@ body.light .stats-modal-box.acct-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.1
 body.light .stats-modal-backdrop:has(> .gs-dlg) { background: rgba(0, 0, 0, 0.25); }
 .stats-modal-box.gs-dlg {
   box-sizing: border-box;
-  width: min(560px, calc(100vw - 32px));
   max-width: none;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
-  padding: 36px;
   border: none;
-  border-radius: 28px;
   background: var(--surface-2);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
   text-align: left;
@@ -2758,15 +2574,13 @@ body.light .stats-modal-backdrop:has(> .gs-dlg) { background: rgba(0, 0, 0, 0.25
   color: var(--text);
   display: flex;
   flex-direction: column;
-  gap: 22px;
 }
 body.light .stats-modal-box.gs-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18); }
 .gs-intro { display: flex; flex-direction: column; gap: 10px; }
-.gs-cube { display: block; margin-bottom: 10px; }
+.gs-cube { display: block; }
 .gs-dlg .stats-modal-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 32px;
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.1;
@@ -2774,19 +2588,16 @@ body.light .stats-modal-box.gs-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18)
   color: var(--text);
 }
 .gs-lead,
-.gs-dlg .stats-modal-desc { margin: 0; font-size: 16px; line-height: 1.5; color: var(--muted); text-align: left; }
+.gs-dlg .stats-modal-desc { margin: 0; line-height: 1.5; color: var(--muted); text-align: left; }
 .gs-dlg .stats-modal-desc:empty { display: none; }
 .gs-dlg .gs-offline-note { margin: 0; padding: 12px 14px; border: none; border-radius: 14px; background: var(--ld-lock-bg, rgba(255, 179, 64, 0.14)); color: var(--rd-text2); font-size: 14px; line-height: 1.5; }
 
 /* Buttons */
 .gs-dlg .gs-start-row { margin: 0; display: flex; gap: 10px; flex-wrap: wrap; }
 .gs-go-btn, .gs-alt-btn, .gs-back-btn {
-  height: 50px;
-  padding: 0 28px;
   border: none;
   border-radius: 980px;
   font-family: var(--sans);
-  font-size: 16px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.15s, color 0.15s;
@@ -2795,9 +2606,9 @@ body.light .stats-modal-box.gs-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18)
 .gs-go-btn:hover { background: var(--rd-btn-hover); }
 .gs-alt-btn { background: var(--rd-chip); color: var(--text); }
 .gs-alt-btn:hover { background: color-mix(in srgb, var(--rd-chip) 86%, var(--text)); }
-.gs-back-btn { padding: 0 18px; background: transparent; color: var(--muted); }
+.gs-back-btn { background: transparent; color: var(--muted); }
 .gs-back-btn:hover { color: var(--text); }
-.gs-dlg .gs-start-btn { flex: 1 1 180px; padding: 0 20px; font-size: 16px; }
+.gs-dlg .gs-start-btn { padding: 0 20px; }
 .gs-actions { margin-top: 4px; display: flex; align-items: center; gap: 12px; }
 .gs-actions .gs-go-btn { margin-left: auto; }
 .gs-go-btn:focus-visible, .gs-alt-btn:focus-visible, .gs-back-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -2806,14 +2617,11 @@ body.light .stats-modal-box.gs-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18)
 .gs-dlg .gs-faq { margin: 0; border: none; border-radius: 18px; background: var(--rd-chip); }
 .gs-dlg .gs-faq-toggle {
   width: 100%;
-  height: 52px;
   margin: 0;
-  padding: 0 18px;
   border: none;
   background: transparent;
   color: var(--text);
   font-family: var(--sans);
-  font-size: 16px;
   font-weight: 600;
   letter-spacing: normal;
   text-transform: none;
@@ -2827,18 +2635,15 @@ body.light .stats-modal-box.gs-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18)
 .gs-chev { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s ease; }
 .gs-faq.open > .gs-faq-toggle .gs-chev,
 .gs-faq-item.open .gs-chev { transform: rotate(180deg); }
-.gs-dlg .gs-faq-list { max-height: 320px; overflow-y: auto; padding: 0 18px 6px; }
+.gs-dlg .gs-faq-list { max-height: 320px; overflow-y: auto; }
 .gs-dlg .gs-faq-item { border: none; border-top: 1px solid var(--rd-line); }
 .gs-dlg .gs-faq-item:last-child { border-bottom: none; }
 .gs-dlg .gs-faq-q {
   width: 100%;
-  min-height: 48px;
-  padding: 12px 0;
   border: none;
   background: transparent;
   color: var(--text);
   font-family: var(--sans);
-  font-size: 15px;
   font-weight: 500;
   text-align: left;
   display: flex;
@@ -2849,37 +2654,21 @@ body.light .stats-modal-box.gs-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18)
 }
 .gs-dlg .gs-faq-q:hover { color: var(--text); }
 .gs-dlg .gs-faq-q .gs-chev { width: 16px; height: 16px; }
-.gs-dlg .gs-faq-a { padding: 0; font-family: var(--sans); font-size: 14px; line-height: 1.55; color: var(--muted); }
+.gs-dlg .gs-faq-a { padding: 0; font-family: var(--sans); line-height: 1.55; color: var(--muted); }
 .gs-dlg .gs-faq-item.open .gs-faq-a { padding: 0 0 14px; }
-.gs-privacy-link {
-  margin: 0 0 12px;
-  padding: 12px 0 0;
-  width: 100%;
-  border: none;
-  border-top: 1px solid var(--rd-line);
-  background: none;
-  color: var(--accent);
-  font-family: var(--sans);
-  font-size: 14px;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-}
 
 /* Choose a nickname | Log in | That name is taken */
 .gs-claim .gs-input {
   width: 100%;
   box-sizing: border-box;
-  height: 54px;
   margin: 0;
   padding: 0 18px;
   border: 1.5px solid color-mix(in srgb, var(--text) 16%, transparent);
-  border-radius: 14px;
   background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
-  font-size: 18px;
   outline: none;
+  text-align: left;
 }
 .gs-claim .gs-input:focus { border-color: var(--accent); }
 .gs-claim .forum-pin-input { letter-spacing: 0.2em; }
@@ -2893,21 +2682,16 @@ body.light .stats-modal-box.gs-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18)
 @media (max-width: 599px) {
   .stats-modal-backdrop:has(> .gs-dlg) { align-items: stretch; }
   .stats-modal-box.gs-dlg {
-    width: 100%;
     max-height: none;
     min-height: 100dvh;
-    padding: calc(28px + env(safe-area-inset-top, 0px)) 24px calc(36px + env(safe-area-inset-bottom, 0px));
-    border-radius: 0;
     box-shadow: none;
   }
-  .gs-dlg .stats-modal-title { font-size: 30px; }
   .gs-claim .gs-actions { margin-top: auto; }
   .gs-claim .gs-actions .gs-go-btn { flex: 1 1 auto; }
 }
-.gs-claim .gs-input { text-align: left; }
 #forumClaimModalBackdrop .gs-input, #forumClaimModalBackdrop .gs-input::placeholder { text-align: left; }
 
-/* No account yet: the composer's way into Getting started (index.html). */
+/* No account yet: the composer's way into Getting started (html/screens/forum.html). */
 #forumScreen .forum-identity-btn.forum-gs-btn {
   padding: 7px 14px;
   border: none;

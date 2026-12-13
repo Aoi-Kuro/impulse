@@ -1,0 +1,32 @@
+<!-- ── Solve-all mode ── -->
+<div id="solveAllMode">
+  <header class="rd-entire-head" id="solveAllHeader">
+    <button type="button" class="rd-back rd-entire-back" onclick="backToEntireSetup()" aria-label="Setup" title="Setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg><span class="rd-entire-back-text">Setup</span></button>
+    <div class="rd-entire-row">
+      <div class="rd-entire-titles">
+        <h1 id="entireTitle">Set #1</h1>
+        <p class="rd-attempt-meta" id="entireMeta"></p>
+      </div>
+      <div class="rd-entire-actions">
+        <!-- Every problem of this set, the ones with a solution clickable
+             (openSolutionBrowser in js/screens/solutions.js). -->
+        <button type="button" class="rd-entire-list" onclick="openSolutionBrowser(selectedQuizNum)" title="Solutions for this set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2Z"></path><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8Z"></path></svg>Solution list</button>
+        <button type="button" class="rd-entire-reset" onclick="resetSolveAll()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>Reset progress</button>
+      </div>
+    </div>
+  </header>
+  <!-- Stats' All problems card for this set, coloured by its Entire set
+       progress: a tap goes to the problem (syncSolveAllOverview in
+       js/entire-set/entire-set-overview.js). -->
+  <section class="sa-overview" id="saOverview" aria-label="All problems">
+    <h2>All problems</h2>
+    <div class="problems-overview-legend" aria-hidden="true">
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-correct"></span>Correct</span>
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-partial"></span>Almost correct</span>
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-wrong"></span>Wrong</span>
+      <span class="po-legend-item"><span class="po-legend-swatch score-box-unattempted"></span>Not tried</span>
+    </div>
+    <div class="sa-overview-grid" id="saOverviewGrid"></div>
+  </section>
+  <div id="solveAllContainer"></div>
+</div>

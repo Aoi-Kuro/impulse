@@ -3,7 +3,7 @@ make_config.py  ·  Writes the Safe Exam Browser configs for lockdown mode.
 
     python tools/seb/make_config.py
 
-Writes seb/<host>.seb for every host in HOSTS; js/lockdown.js links to them.
+Writes seb/<host>.seb for every host in HOSTS; js/exam/lockdown.js links to them.
 A host added here must also go in LOCKDOWN_HOSTS there.
 
 A .seb file is gzip("plnd" + gzip(plist XML)), the unencrypted format from
@@ -31,9 +31,9 @@ def settings(host, origin):
     return {
         'startURL': f'{origin}/',
         # Adds what follows a second "?" in the seb link to startURL: the
-        # drop-off ticket from js/lockdown.js.
+        # drop-off ticket from js/exam/lockdown.js.
         'startURLAppendQueryParameter': True,
-        # Navigating here closes SEB (exitLockdown() in js/lockdown.js).
+        # Navigating here closes SEB (exitLockdown() in js/exam/lockdown.js).
         # Pages serves seb/quit.html as /seb/quit; the local python server
         # needs the file's own name (exitLockdown() uses the same two).
         'quitURL': f'{origin}/seb/quit' + ('.html' if host == 'localhost' else ''),
@@ -46,7 +46,7 @@ def settings(host, origin):
         # Exit lockdown on the site, or Ctrl+Q if the site itself won't load.
         'allowQuit': True,
         # 3 = prefer the modern web view, which has the JavaScript API that
-        # js/lockdown.js looks for.
+        # js/exam/lockdown.js looks for.
         'browserWindowWebView': 3,
         'sendBrowserExamKey': False,
         # Pages may only open on this site. The content filter stays off: the

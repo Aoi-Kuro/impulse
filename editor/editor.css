@@ -1,5 +1,5 @@
 /* Editor layout. Colors, fonts, radius come from the site's theme variables
-   (css/style.css + js/themes.js), so every theme and day/night works as-is. */
+   (css/style.css + js/core/themes.js), so every theme and day/night works as-is. */
 
 html { scrollbar-gutter: auto; height: 100%; }
 body.ed { padding: 0; min-height: 0; height: 100dvh; overflow: hidden; }
@@ -7,25 +7,8 @@ body.ed.dragging { user-select: none; cursor: col-resize; }
 body.ed.dragging.vert { cursor: row-resize; }
 
 .top-bar-backdrop { background: var(--surface); border-bottom: 1px solid var(--border); }
-
-/* top-left cluster */
-.ed-topleft {
-  position: fixed; top: env(safe-area-inset-top, 0px);
-  /* Sits where the main site's logo sits (css/style.css .site-logo-link), so
-     the two pages line up; the sidebar toggle and title follow to its right. */
-  left: calc(1.2rem + env(safe-area-inset-left, 0px));
-  height: var(--top-bar-h); z-index: 1001;
-  display: flex; align-items: center; gap: .7rem;
-}
 .ed-logo { display: flex; align-items: center; opacity: .92; transition: opacity .15s, transform .15s; }
 .ed-logo:hover { opacity: 1; transform: scale(1.06); }
-.ed-logo-img { width: 26px; height: auto; display: block; }
-.ed-iconbtn {
-  background: none; border: 1px solid transparent; color: var(--text); cursor: pointer;
-  font-size: 1.05rem; line-height: 1; padding: .35rem .5rem;
-  border-radius: calc(6px * var(--radius-mult)); transition: background .15s, border-color .15s;
-}
-.ed-iconbtn:hover { background: var(--bg); border-color: var(--border); }
 .ed-title { font-family: var(--mono); font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 
 /* app frame */
@@ -243,7 +226,6 @@ body.sb-closed .ed-sidebar { margin-left: calc(var(--sb-w) * -1); }
 }
 .ed-gate[hidden] { display: none; }
 .ed-gate-box { width: min(22rem, 100%); display: flex; flex-direction: column; gap: .7rem; }
-.ed-gate-eyebrow { font-family: var(--mono); font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
 .ed-gate-title { font-size: 1.35rem; font-weight: 600; }
 .ed-gate-sub { color: var(--muted); font-size: .84rem; }
 .ed-gate-input { font-family: var(--mono); letter-spacing: .08em; }
@@ -322,21 +304,13 @@ body.prob-closed .ed-prob { display: none; }
 .ed-ver-part.outdated { color: var(--wrong); font-weight: 600; }
 .ed-ver.outdated:hover .ed-ver-part.outdated { text-decoration: underline; }
 /* Forum identicon of the main-site sign-in (editor.js "site identicon") */
-/* The row is a flex box, which drops the label's trailing space; restore it. */
-.ed-who-label { margin-right: .4em; }
-.ed-face {
-  display: inline-flex; width: 18px; height: 18px; margin-left: .45rem; vertical-align: middle;
-  border: 1px solid var(--border); border-radius: calc(4px * var(--radius-mult)); overflow: hidden;
-}
-.ed-face[hidden] { display: none; }
-.ed-face img { width: 100%; height: 100%; display: block; }
 .ed-who-name {
   background: none; border: 0; padding: 0; cursor: pointer;
   font: inherit; font-weight: 600; color: var(--accent);
 }
 .ed-who-name:hover { text-decoration: underline; }
 /* Narrow screens keep just the @name, which is also the sign-out button. */
-@media (max-width: 860px) { .ed-who-label, .ed-who .ed-mock { display: none; } }
+@media (max-width: 860px) { .ed-who .ed-mock { display: none; } }
 
 /* per-problem state panel */
 .ed-statebtn {
@@ -953,15 +927,6 @@ body.ed-locked :is(#edTikz, #edSvg, #edSvgBox, #edSol, #edCaps input, .ed-lc inp
 .ed-manual .manual-wrap { padding-top: 1.4rem; }
 .ed-manual .manual-sidebar { top: 1rem; }
 body.man-open #edManualBtn { opacity: 1; transform: scale(1.1); }
-/* ✕ in the header, same as the site manual's. css/stats.css (where
-   .stats-close-btn lives) isn't loaded here, so its look is repeated. */
-.stats-close-btn {
-  background: none; border: 1px solid var(--border); color: var(--muted);
-  font-family: var(--mono); font-size: .82rem; padding: .38rem .6rem;
-  border-radius: calc(6px * var(--radius-mult)); cursor: pointer;
-  transition: color .15s, border-color .15s;
-}
-.stats-close-btn:hover { color: var(--text); border-color: var(--text); }
 .manual-content-body kbd {
   font-family: var(--mono); font-size: .76em; white-space: nowrap; color: var(--text);
   padding: .05em .4em; border: 1px solid var(--border); border-bottom-width: 2px;
@@ -983,12 +948,11 @@ body.man-open #edManualBtn { opacity: 1; transform: scale(1.1); }
 
 /* static code window */
 .edm-code { margin: .9rem 0 1.2rem; border: 1px solid var(--border); border-radius: calc(10px * var(--radius-mult)); overflow: hidden; background: var(--bg); }
-.edm-code-bar, .edm-bar {
+.edm-bar {
   display: flex; align-items: center; gap: .5rem; padding: .4rem .7rem;
   background: var(--surface); border-bottom: 1px solid var(--border);
   font-family: var(--mono); font-size: .62rem; letter-spacing: .06em; color: var(--muted);
 }
-.edm-code-bar { text-transform: uppercase; }
 .edm-code pre { margin: 0; padding: .7rem .85rem; overflow-x: auto; font-family: var(--mono); font-size: .76rem; line-height: 1.55; color: var(--text); }
 .edm-code pre b { color: var(--accent); font-weight: 600; }
 
@@ -1067,46 +1031,7 @@ body.man-open #edManualBtn { opacity: 1; transform: scale(1.1); }
   font-family: var(--mono); font-size: .6rem; font-weight: 700; font-style: normal; letter-spacing: 0;
 }
 
-/* the workspace map (Getting started) */
-.edm-ws { font-family: var(--mono); font-size: .62rem; color: var(--muted); background: var(--bg); }
-.edm-ws-top { display: flex; align-items: center; gap: .5rem; padding: .45rem .6rem; background: var(--surface); border-bottom: 1px solid var(--border); }
-.edm-ws-top b { color: var(--text); font-weight: 600; letter-spacing: .08em; }
-.edm-ws-right { margin-left: auto; letter-spacing: .2em; }
-.edm-ws-body { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); min-height: 15rem; }
-.edm-ws-side { padding: .45rem .5rem; border-right: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; gap: .25rem; }
-.edm-ws-q { color: var(--accent); display: flex; align-items: center; letter-spacing: .06em; }
-.edm-ws-q small { margin-left: auto; }
-.edm-ws-item { display: flex; align-items: center; justify-content: space-between; padding: .1rem .3rem; border-radius: calc(4px * var(--radius-mult)); color: var(--text); }
-.edm-ws-item.on { background: var(--accent-dim); }
-.edm-ws-foot { margin-top: auto; color: var(--accent); }
-.edm-ws-main { display: flex; flex-direction: column; min-width: 0; }
-.edm-ws-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .4rem .6rem; border-bottom: 1px solid var(--border); color: var(--text); }
-.edm-ws-chip { border: 1px solid var(--border); border-radius: calc(5px * var(--radius-mult)); padding: .05rem .4rem; color: var(--muted); }
-.edm-ws-bar .edm-ws-chip:first-of-type { margin-left: auto; }
-.edm-ws-split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.edm-ws-pane { padding: .45rem .6rem; display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
-.edm-ws-pane + .edm-ws-pane { border-left: 3px double var(--border); }
-.edm-ws-field { display: flex; align-items: center; justify-content: space-between; letter-spacing: .06em; text-transform: uppercase; font-size: .56rem; }
-.edm-ws-box { height: 1.6rem; border: 1px solid var(--border); border-radius: calc(5px * var(--radius-mult)); background: var(--surface); }
-.edm-ws-box.tall { height: 3.4rem; display: flex; align-items: center; justify-content: center; color: var(--accent); letter-spacing: .25em; }
-
-/* previous / next page */
-.edm-pager { display: flex; gap: .8rem; margin-top: 2rem; padding-top: 1.1rem; border-top: 1px solid var(--border); }
-.edm-pager-btn {
-  flex: 0 1 48%; display: flex; flex-direction: column; gap: .15rem; cursor: pointer;
-  background: none; border: 1px solid var(--border); border-radius: calc(8px * var(--radius-mult));
-  padding: .55rem .8rem; color: var(--text); font-family: var(--sans); text-align: left;
-  transition: border-color .15s;
-}
-.edm-pager-btn.next { margin-left: auto; text-align: right; }
-.edm-pager-btn small { font-family: var(--mono); font-size: .64rem; color: var(--muted); }
-.edm-pager-btn span { font-size: .85rem; font-weight: 600; }
-.edm-pager-btn:hover { border-color: var(--accent); }
-
 @media (max-width: 760px) {
-  .edm-ws-body { grid-template-columns: 5.5rem minmax(0, 1fr); }
-  .edm-ws-split { grid-template-columns: minmax(0, 1fr); }
-  .edm-ws-pane + .edm-ws-pane { border-left: 0; border-top: 3px double var(--border); }
   .manual-content-body table { display: block; overflow-x: auto; }
 }
 

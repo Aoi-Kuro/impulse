@@ -4,17 +4,13 @@
 // other functions: "publishable", "Verify JWT with legacy secret" OFF.
 //
 // Lets the front end ask "am I currently banned?" for its own device_id, so
-// the ban banner (js/forum.js) can show up right when the forum screen opens
+// the ban banner (js/forum/forum-compose.js) can show up right when the forum screen opens
 // or during the periodic live-poll tick — not only reactively, after an
 // attempted post gets rejected by post-message.ts. Read-only, no side effects.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "jsr:@supabase/server@^1";
-
-function isUuid(v: unknown): v is string {
-  return typeof v === "string" &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-}
+import { isUuid } from "./_shared/basics.ts";
 
 export default {
   fetch: withSupabase({ auth: "publishable" }, async (req, ctx) => {

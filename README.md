@@ -1,5 +1,8 @@
 # Impulse & Lumen — Physics Practice Quiz Platform
 
+> **New to this code? Read [START-HERE.md](START-HERE.md) first.** This file is
+> the reference: every part of the site, in detail.
+
 This repository holds **two sites** built from the same code: **Impulse**
 (PHYS 161) and **Lumen** (PHYS 162). Everything outside `courses/` is shared;
 each course keeps its problems, figures, icons and texts in its own folder
@@ -26,10 +29,11 @@ course is described in [Deploying a new course](#deploying-a-new-course).
 - [How it is built](#how-it-is-built)
 - [Project structure](#project-structure)
 - [The multi-course architecture](#the-multi-course-architecture)
-  - [`course/` — swapped wholesale](#course--swapped-wholesale)
-  - [`js/course-config.js` — the live switch](#jscourse-configjs--the-live-switch)
+  - [`courses/<id>/`: one folder per course](#coursesid-one-folder-per-course)
+  - [Courses in the shared files](#courses-in-the-shared-files)
+  - [`js/core/course-config.js` — the live switch](#jscorecourse-configjs--the-live-switch)
   - [Per-course changelog filtering](#per-course-changelog-filtering)
-  - [What stays framework (shared)](#what-stays-framework-shared)
+  - [The two courses](#the-two-courses)
 - [Problem banks](#problem-banks)
   - [Problem object format](#problem-object-format)
   - [The quiz registry](#the-quiz-registry)
@@ -94,7 +98,9 @@ course is described in [Deploying a new course](#deploying-a-new-course).
 
 - **No framework, no build step for development.** Plain HTML/CSS/JS is loaded
   as a stack of `<script>` tags in `index.html`, in a deliberate dependency
-  order (documented in comments inside `index.html` itself). Files share
+  order (documented in comments inside `index.html` itself). `index.html` is
+  put together from the pieces in `html/` (see
+  [The page in pieces](#the-page-in-pieces)). Files share
   globals; inline `onclick="…"` handlers call top-level functions by name.
 - **Supabase** backs the forum, stats sync, Solve-All sync, push
   notifications and worked solutions: Postgres + Row Level Security + Realtime
@@ -131,16 +137,42 @@ requirement is Python 3: it runs the preview server (`serve.py`, see
 [Running locally](#running-locally)), the deploy build (`minify.py`), the figure generator
 (`tools/figures/`) and the answer-engine build (`vendor-src/pt-answer/`).
 
+### The page in pieces
+
+The site is one page, but `index.html` holds only its skeleton. A line such as
+
+```html
+<!-- include: html/screens/forum.html -->
+```
+
+is replaced by that file, word for word. A piece can include other pieces
+(`home.html` includes the setup pages). `serve.py` and `minify.py` both do the
+joining through `tools/courses.py`, so the browser always gets one whole page
+and nothing is loaded later; opening `index.html` straight from the disk shows
+only the skeleton. To add a screen or a window, write its file in `html/` and
+add its line to `index.html`. The static tests fail if a piece is left out or
+included twice, or if two elements share an id.
+
 ---
 
 ## Project structure
 
 ```
 impulse/
-├── index.html              Main app shell: landing screen, quiz/Solve-All UI,
-│                            Stats/Forum/Manual/Settings/Solution screens,
-│                            every modal, and the full <script> load order
+├── START-HERE.md            First page for someone new to the code (not deployed)
+├── index.html              The site's page: the <head>, the list of pieces
+│                            from html/, and the full <script> load order
 │                            (its comments are the first thing to read)
+├── html/                    The pieces of index.html (joined by serve.py and
+│   │                        minify.py, never served on their own)
+│   ├── page/                What every screen has: before-paint, mathjax,
+│   │                        top-bar, banners, forum-button, loading
+│   ├── screens/             One file per screen: home, setup-*, exam,
+│   │                        entire-set, stats, forum, settings, manual …
+│   ├── windows/             The windows that open over a screen
+│   └── shared/              What several pages use: theme colours, the theme and
+│                            font lists (also in the editor, 404, offline,
+│                            Download and Privacy)
 ├── offline.html             Fallback page shown by sw.js when a navigation
 │                            fails with no connection (standalone page)
 ├── sw.js                    Service worker: offline fallback, 24h full
@@ -151,7 +183,7 @@ impulse/
 │                            optional remote settings (see below)
 ├── _headers                 Cache-Control: vendor/, images/, favicon/ reusable
 │                            for a day (cuts revalidations)
-├── _redirects               /check, the PDF check link
+├── _redirects               /check, the PDF check link, and old addresses
 ├── 404.html                 Any missing address (without it Pages answers
 │                            every missing file with index.html)
 ├── serve.py                 Previews a course on this computer
@@ -176,7 +208,8 @@ impulse/
 ├── tools/                   Not deployed
 │   ├── checks/              Linter, static tests, browser tests (see Checks)
 │   ├── seb/make_config.py   Writes seb/*.seb
-│   ├── themes/build_themes.py  Writes css/themes.css
+│   ├── themes/build_themes.py  The design themes' colours; writes css/themes.css
+│   │                        and the other places that need them
 │   ├── courses.py           Puts a course and the shared files together
 │   │                        (used by serve.py, minify.py and the tools)
 │   ├── math/prebuild.mjs    Writes courses/<id>/math/ (the saved Entire Set maths)
@@ -194,9 +227,9 @@ impulse/
 │       │   ├── quiz1.js .. quiz4.js   Problem banks: Quiz_N_Problems and
 │       │   │                  Quiz_N_Retired arrays (+ optional Quiz_N_Gaps)
 │       │   ├── quiz1-mistakes.js .. quiz4-mistakes.js   Common wrong answers
-│       │   │                  and short notes, shown by js/common-mistakes.js
+│       │   │                  and short notes, shown by js/problems/common-mistakes.js
 │       │   ├── handouts.js  Exam handouts per quiz (QUIZ_HANDOUTS), shown by
-│       │   │                  js/handout.js
+│       │   │                  js/problems/handout.js
 │       │   └── quizzes.js   QUIZZES registry + id/number helpers
 │       ├── images/quiz_1..4/  Figure images referenced from problem text
 │       ├── figures/         Redrawn SVG for those images, by file name
@@ -206,13 +239,13 @@ impulse/
 │       │                    function per image, inertia.py; PHYS 162 also has
 │       │                    hand-drawn SVGs in handmade/. Not deployed
 │       ├── animations/      Animations of some redrawn figures (hand-written;
-│       │                    js/figure-anim.js plays them)
+│       │                    js/maths/figure-anim.js plays them)
 │       ├── math/            Saved Entire Set maths (git-ignored)
 │       ├── adaptive-model.js  Adaptive ML model (written by the training
 │       │                    scripts, never by hand; see Adaptive ML)
 │       ├── splashes.json    Main-menu splash text pool
 │       ├── offline-laws.json  "Law of the moment" pool for offline.html
-│       ├── preview.png      Open Graph / Twitter card image
+│       ├── preview.png      Open Graph / Twitter card image, 2560×1440 (tools/preview/render.mjs)
 │       ├── favicon/         The course's icons
 │       ├── downloads/       The course's Windows installer
 │       └── course.json      Texts filled into shared files, and the course's
@@ -223,68 +256,130 @@ impulse/
 │                            demo figures and animations
 │
 ├── js/                      ★ Framework code, identical across courses
-│   ├── course-config.js     Loads first. Both courses' keys/settings → globals
-│   ├── site-config.js       Settings read from site-version.json: poll
-│   │                        intervals, kill switches, sync pause
-│   ├── db-status.js         Notices the database is off; the offline box
-│   ├── logo-offline.js      Red cube and "Limited (DB lost)" meanwhile
-│   ├── banner-manager.js    One-at-a-time queue for the bottom banners
-│   ├── theme-colors.js      Reads live CSS variables for JS-drawn UI
-│   ├── themes.js            Design themes, day/night
-│   ├── rd-motion.js         Shared motion: gliding pills, cards that resize
-│   ├── screen-turns.js      One screen change at a time
-│   ├── splash.js            Splash line on the landing screen
-│   ├── site-footer.js       Footer at the end of the long screens
-│   ├── easter.js            Pi Day / Pi Hour easter egg
-│   ├── data/changelog.js    Changelog entries (platform history)
-│   ├── data/tips.js         Rotating top-bar tip strings
-│   ├── answer-check.js      Answer field: grading rules, preview box
-│   ├── card-layout.js       Problem card layouts: Inline, Tabs
-│   ├── lockdown.js          Lockdown mode: the choice, collecting attempts
-│   ├── lockdown-session.js  Loaded only in Safe Exam Browser: saving, exit
-│   ├── calculator.js        Loaded only in Safe Exam Browser: calculator
-│   ├── stats.js             Attempt log, chart, table, problems overview,
-│   │                        attempt review, Forum & Site panel
-│   ├── stats-export.js      Export to PDF / Excel / CSV / TXT
-│   ├── attempts-sync.js     Attempt sync + shared "live dot" state machine
-│   ├── solve-all-sync.js    Solve-All progress sync (union merge)
-│   ├── adaptive.js          Adaptive ML: fits the student's own terms from
-│   │                        Stats attempts, picks a Random N draw per goal
-│   │                        and the Solve-All order, chips and reasons per
-│   │                        checked card, forecast, Stats chance map
-│   ├── math-cache.js        IndexedDB cache of typeset MathJax output
-│   ├── math-render.js       renderMathIn(el) wrapper around MathJax
-│   ├── math-speech.js       Screen-reader label of each formula
-│   ├── figure.js            Solution-figure SVG normalize/sanitize/crop
-│   │                        (shared with the editor)
-│   ├── solution-render.js   Solution text → blocks + MathJax (shared with
-│   │                        the editor)
-│   ├── solutions.js         "Solution" buttons and the Solution screen
-│   ├── problem-flags.js     Flag button on problem cards (C1 / C2)
-│   ├── handout.js           Exam handout button after the problem number
-│   │                        + the window that shows the handout
-│   ├── editor-access.js     Hidden long-press entry to /editor on the logo
-│   ├── quiz-engine.js       Quiz engine: Random N, cumulative, filters,
-│   │                        Solve-All, live timer,
-│   │                        full-screen hint, update checker
-│   ├── logo-tumble.js       Logo cube tumble when the main menu appears
-│   ├── fig-attribution.js   Tap-to-toggle (i) attribution badges on figures
-│   ├── figure-anim.js       Play button + speed chip for animated figures
-│   ├── figure-style.js      Swaps problem images for their redrawn SVGs
-│   │                        (Settings › Study › Redrawn figures)
-│   ├── top-bar-scroll.js    Top-bar backdrop state on scroll
-│   ├── top-bar-tips.js      Rotating one-line tips in the top bar
-│   ├── top-bar-quiz-status.js  Clock + battery in the top bar (full screen)
-│   ├── changelog.js         Changelog panel + "field lines" cursor effect
-│   ├── manual.js            User manual screen (reads course/manual.json)
-│   ├── license.js           Copyright screen (statements + LICENSE text)
-│   ├── settings.js          Settings schema, storage, panel, backup
-│   ├── settings-search.js   Settings > Search tab: matching + keyword lists
-│   ├── offline-mode.js      "Go offline" download + Cache & storage tools
-│   ├── site-visits.js       Records one visit per page load
-│   ├── forum.js             The class forum
-│   ├── push-notifications.js  Web Push subscribe/unsubscribe UI
-│   └── settings-sync.js     Settings + theme sync across devices
+│   ├── core/            What every page needs: course, updates, themes, screens
+│   │   ├── course-config.js         Loads first. Both courses' keys/settings → globals
+│   │   ├── site-config.js           Settings read from site-version.json: poll
+│   │   │                            intervals, kill switches, sync pause
+│   │   ├── db-status.js             Notices the database is off; the offline box
+│   │   ├── update-check.js          CURRENT_VERSION, update banner, forced reload
+│   │   ├── app-update.js            The desktop app's own updates
+│   │   ├── offline-mode.js          "Go offline" download + Cache & storage tools
+│   │   ├── site-visits.js           Records one visit per page load
+│   │   ├── banner-manager.js        One-at-a-time queue for the bottom banners
+│   │   ├── screens.js               Fades, scroll, going Home, "Leave this attempt?"
+│   │   ├── screen-turns.js          One screen change at a time
+│   │   ├── address.js               Keeps the address in step with the screen (#entire/3, #stats …)
+│   │   ├── rd-motion.js             Shared motion: gliding pills, cards that resize
+│   │   ├── scrollbars.js            Scrollbars that show only while scrolling
+│   │   ├── site-footer.js           Footer at the end of the long screens
+│   │   ├── themes.js                Design themes, day/night
+│   │   ├── theme-colors.js          Reads live CSS variables for JS-drawn UI
+│   │   ├── light-dark.js            Light or dark at start, and the switch
+│   │   └── icons.js                 Icon style: emoji or drawn
+│   ├── home/            The Home screen
+│   │   ├── home.js                  Home: greeting, clock, the cards
+│   │   ├── home-offers.js           The offer cards' shared rules: one at a time, hours apart
+│   │   ├── home-rest.js             Home quiets down when nobody is around
+│   │   ├── theme-offer.js           Offer card: a theme
+│   │   ├── app-offer.js             Offer card: the desktop app
+│   │   ├── ml-offer.js              Offer card: Adaptive ML
+│   │   ├── scenario-offer.js        Offer card: a scenario
+│   │   ├── scenarios.js             Saved ways to start, Home's four slots
+│   │   ├── splash.js                Splash line on the landing screen
+│   │   ├── demon-scene.js           Maxwell's Demon at work beside the clock
+│   │   ├── set-picker.js            Set buttons, Start, the first choice on load
+│   │   ├── easter.js                Pi Day / Pi Hour easter egg
+│   │   └── holiday-art.js           Holiday drawings beside the clock
+│   ├── exam/            Practice exam and lockdown
+│   │   ├── quiz-state.js            The chosen set and mode, the draw on screen
+│   │   ├── exam.js                  Practice exam: draw, cards, Check answers
+│   │   ├── exam-filter.js           Its filter (topic, number, type)
+│   │   ├── exam-timer.js            Its clocks and the stop at 50 minutes
+│   │   ├── exam-results.js          Its Results and Review tabs
+│   │   ├── exam-fullscreen.js       Full-screen button and reminder
+│   │   ├── exam-setup.js            Its setup page
+│   │   ├── adaptive.js              Adaptive ML: fits the student's own terms from
+│   │   │                            Stats attempts, picks a Random N draw per goal
+│   │   │                            and the Solve-All order, chips and reasons per
+│   │   │                            checked card, forecast, Stats chance map
+│   │   ├── lockdown.js              Lockdown mode: the choice, collecting attempts
+│   │   ├── lockdown-session.js      Loaded only in Safe Exam Browser: saving, exit
+│   │   └── calculator.js            Loaded only in Safe Exam Browser: calculator
+│   ├── entire-set/      Entire set and its PDF
+│   │   ├── entire-set.js            Entire set: open, leave, reset, saved progress
+│   │   ├── entire-set-cards.js      Its cards: build, check, see answer
+│   │   ├── entire-set-overview.js   All problems card, jump, progress box
+│   │   ├── entire-setup.js          Its setup page
+│   │   ├── solve-all-celebrate.js   The "all solved" animation
+│   │   ├── pdf-export.js            Export PDF window, and the PDF check
+│   │   └── pdf-build.js             Loaded on demand: builds that PDF
+│   ├── problems/        What a problem card has in both modes
+│   │   ├── answer-check.js          Answer field: grading rules, preview box
+│   │   ├── card-layout.js           Problem card layouts: Inline, Tabs
+│   │   ├── common-mistakes.js       Why a listed wrong answer is wrong
+│   │   ├── problem-flags.js         Flag button on problem cards (C1 / C2)
+│   │   └── handout.js               Exam handout button after the problem number
+│   │                                + the window that shows the handout
+│   ├── maths/           Formulas, figures and solution text
+│   │   ├── math-cache.js            IndexedDB cache of typeset MathJax output
+│   │   ├── math-render.js           renderMathIn(el) wrapper around MathJax
+│   │   ├── math-speech.js           Screen-reader label of each formula
+│   │   ├── figure.js                Solution-figure SVG normalize/sanitize/crop
+│   │   │                            (shared with the editor)
+│   │   ├── figure-style.js          Swaps problem images for their redrawn SVGs
+│   │   │                            (Settings › Study › Redrawn figures)
+│   │   ├── figure-anim.js           Play button + speed chip for animated figures
+│   │   ├── fig-attribution.js       Tap-to-toggle (i) attribution badges on figures
+│   │   └── solution-render.js       Solution text → blocks + MathJax (shared with
+│   │                                the editor)
+│   ├── screens/         Stats, Settings, Solution, manual and the rest
+│   │   ├── stats.js                 Attempt log, chart, table, problems overview,
+│   │   │                            attempt review, Forum & Site panel
+│   │   ├── stats-export.js          Export to PDF / Excel / CSV / TXT
+│   │   ├── stats-pdf.js             Loaded on demand: the Stats PDF
+│   │   ├── settings.js              Settings schema, storage, panel, backup
+│   │   ├── settings-search.js       Settings > Search tab: matching + keyword lists
+│   │   ├── manual.js                User manual screen (reads course/manual.json)
+│   │   ├── license.js               Copyright screen (statements + LICENSE text)
+│   │   ├── changelog.js             Changelog panel + "field lines" cursor effect
+│   │   ├── solutions.js             "Solution" buttons and the Solution screen
+│   │   └── editor-access.js         Hidden long-press entry to /editor on the logo
+│   ├── forum/           The class forum
+│   │   ├── forum-core.js            Shared by all: settings, what is chosen, database link
+│   │   ├── forum-live.js            Live connection, unread badge, new messages
+│   │   ├── forum-avatars.js         Name colours and pictures
+│   │   ├── forum-account.js         Nickname, PIN, sign-in and their windows (whole site)
+│   │   ├── forum-messages.js        One message: text, maths, buttons, flagging
+│   │   ├── forum-motion.js          How rows unfold, fold and change
+│   │   ├── forum-gemini.js          The "thinking" row and the answer as it is written
+│   │   ├── forum-equations.js       Equation window, preview of typed maths
+│   │   ├── forum-mentions.js        @name suggestions and the profile window
+│   │   ├── forum-feed.js            Loading, filters, search, pinned message, day lines
+│   │   ├── forum-compose.js         The message box, its topic, posting bans
+│   │   ├── forum-send.js            Replying, sending, editing
+│   │   ├── forum-problem-buttons.js The forum button on each Entire set problem
+│   │   ├── forum-screen.js          Opening, closing, the floating button. Loads last
+│   │   └── push-notifications.js    Web Push subscribe/unsubscribe UI
+│   ├── account/         Accounts and their sync between devices
+│   │   ├── account-delete.js        Deleting an account
+│   │   ├── nickname-rules.js        Which nicknames are allowed
+│   │   ├── offline-account.js       Accounts made while the database is off
+│   │   ├── attempts-sync.js         Attempt sync + shared "live dot" state machine
+│   │   ├── solve-all-sync.js        Solve-All progress sync (union merge)
+│   │   ├── settings-sync.js         Settings + theme sync across devices
+│   │   └── cabinet-link.js          The personal cabinet button
+│   ├── top-bar/         The top bar and the logo
+│   │   ├── top-nav.js               Links and the account button
+│   │   ├── top-bar-quiz-status.js   Clock + battery in the top bar (full screen)
+│   │   ├── top-bar-scroll.js        Top-bar backdrop state on scroll
+│   │   ├── top-bar-tips.js          Rotating one-line tips in the top bar
+│   │   ├── logo-offline.js          Red cube and "Limited (DB lost)" meanwhile
+│   │   ├── logo-tumble.js           Logo cube tumble when the main menu appears
+│   │   ├── logo-wordmark.js         The logo's word during a practice exam
+│   │   └── garland.js               New Year garland
+│   └── data/            Texts
+│       ├── changelog.js             Changelog entries (platform history)
+│       └── tips.js                  Rotating top-bar tip strings
 │
 ├── editor/                  Solutions editor, served at /editor/
 │   ├── index.html           Editor page (key gate + app)
@@ -300,8 +395,16 @@ impulse/
 │   └── share-card.html      Test view of that picture (?key=q3_P148i)
 │
 ├── css/
-│   ├── style.css            Core UI, landing screen
-│   ├── redesign.css         The current look; the Impulse theme
+│   ├── style.css            What the site and the editor share: base, figures,
+│   │                        logo, scrollbars (the old values; base.css wins)
+│   ├── base.css             The look every screen shares: colours, fonts, buttons,
+│   │                        top bar; the Impulse theme. Not loaded by the editor
+│   ├── home.css             Home
+│   ├── setup.css            Practice exam and Entire set setup, scenario editor
+│   ├── exam.css             Problem cards (Entire set's too), filter, results
+│   ├── entire-set.css       Entire set, opened
+│   ├── changelog.css        Changelog page
+│   ├── windows.css          Pop-ups, update banners, database-offline box
 │   ├── themes.css           The other design themes (generated by
 │   │                        tools/themes/build_themes.py)
 │   ├── answer-check.css     Answer field + preview (own file: style.css is
@@ -339,7 +442,7 @@ impulse/
 │
 └── superbase/               [sic] Supabase backend for ONE project
     ├── migrations/          000–012, run in order on a fresh project
-    ├── edge-functions/      Deno/TypeScript Edge Functions
+    ├── edge-functions/      Deno/TypeScript Edge Functions (_shared/: code several of them import)
     ├── database.sql         Old context-only schema dump (reference only)
     └── schema-phys162.png   Reference screenshot of the phys162 schema
 ```
@@ -374,17 +477,17 @@ course's folder. `drawings/` and `course.json` are never served or deployed.
 
 A shared file that needs the course's name or address has a placeholder, such
 as `{{site.appName}}` or `{{site.siteUrl}}`. The preview and the build fill it
-in; an unknown one stops them. The values come from `js/course-config.js`
+in; an unknown one stops them. The values come from `js/core/course-config.js`
 (`course`, `appName`, `siteUrl`, `siteHost`, `githubRepo`, `ogDescription`) and
 from `"text"` in `courses/<id>/course.json` (the manual's and privacy page's
 wording). A one-course sentence doesn't need new code: add a name to `"text"`
 in both `course.json` files and use it as a placeholder.
 
 Don't write `if (course is PHYS 162)` in shared code. Add a setting to
-`js/course-config.js` for both courses and read that, so the difference stays
+`js/core/course-config.js` for both courses and read that, so the difference stays
 in one place.
 
-### `js/course-config.js` — the live switch
+### `js/core/course-config.js` — the live switch
 
 The only script that knows about more than one course, and the only place where
 per-course keys live:
@@ -440,7 +543,7 @@ Every entry in `js/data/changelog.js` has the shape
 `{ version: "X.Y.Z", note: "...", scope: N }`, newest first. `scope: 0` is
 shown for every course; any other value must equal a course's
 `changelogScope` (currently `phys162: 2`, `phys161: 1`). `renderChangelog()` in
-`js/changelog.js` filters at render time; the array itself is never modified.
+`js/screens/changelog.js` filters at render time; the array itself is never modified.
 
 - When consecutive entries are hidden between two visible ones, a dashed
   "⋯ N updates for another course ⋯" pill (`.changelog-gap`) is shown in their
@@ -582,9 +685,9 @@ Up to four quiz slots exist. Enabling a prepared slot requires: the bank in
 Quiz numbers 1–4 are assumed in several places, all of which need extending
 for a fifth quiz: the `<script>` tags in `index.html` (the bank in tier 1,
 `course/figures/quizN.js` in the tier-2 loader list), the forum filter chips
-(`data-filter="q1".."q4"` in `index.html`), the stored-attempt validator in
-`js/stats.js` (`[1,2,3,4]`), the `--q1..--q4` series colors in `css/stats.css`,
-`OFFLINE_CORE_FILES` in `js/offline-mode.js` (bank and figures),
+(`data-filter="q1".."q4"` in `html/screens/forum.html`), the stored-attempt validator in
+`js/screens/stats.js` (`[1,2,3,4]`), the `--q1..--q4` series colors in `css/stats.css`,
+`OFFLINE_CORE_FILES` in `js/core/offline-mode.js` (bank and figures),
 `loadAllProblems()` in `editor/editor.js` (`[1, 2, 3, 4]`), and `QUIZZES` in
 `tools/figures/export.py` (with a new `courses/<id>/drawings/quizN.py`). Animations
 are optional: a quiz gets a `course/animations/quizN.js` (in the tier-2 list
@@ -599,10 +702,10 @@ Students type the whole answer in **one field**, number then unit
 the answer as read (TeX through MathJax, the unit as a fraction) or what is
 wrong with it. The student-facing rules are the "Entering answers & scoring"
 manual page (`quizzes-scoring` in `course/manual.json`), which the ⓘ inside
-every answer field opens (`answerInputHtml` in `js/answer-check.js`).
+every answer field opens (`answerInputHtml` in `js/problems/answer-check.js`).
 
 In use since October 17, 2026 (version 12.4.0); before that the site had
-two boxes, value and unit, checked by its own parser in `quiz-engine.js`.
+two boxes, value and unit, checked by its own parser.
 
 **Two layers.**
 
@@ -613,7 +716,7 @@ two boxes, value and unit, checked by its own parser in `quiz-engine.js`.
   ours and its unit table replaced by the course's. Source, build script and
   tests are in `vendor-src/pt-answer/` (see its README); rebuild with
   `python vendor-src/pt-answer/build.py`.
-- `js/answer-check.js`: the course's rules on top of it, used by every quiz
+- `js/problems/answer-check.js`: the course's rules on top of it, used by every quiz
   view and the review screen: `gradeAnswer(text, p)`, `splitAnswer` /
   `joinAnswer`, `answerFeedbackHtml`, `answerInputHtml` and
   `attachAnswerPreview(input)` (one preview box on `<body>`, since the cards
@@ -730,8 +833,12 @@ attempts.
    `attempts-sync.js`, `solve-all-sync.js` → `math-cache.js`,
    `math-render.js` → DOMPurify, `figure.js`, `solution-render.js`,
    `solutions.js`, `problem-flags.js`, `handout.js`, `editor-access.js` →
-   `quiz-engine.js` → `logo-tumble.js`. The engine boots
-   inline (not on `DOMContentLoaded`), since everything it needs is already
+   `quiz-state.js`, `exam-filter.js`, `exam-timer.js`, `exam.js`,
+   `exam-results.js`, `entire-set.js`, `entire-set-cards.js`,
+   `entire-set-overview.js`, `light-dark.js`, `screens.js`, `set-picker.js`,
+   `update-check.js`, `exam-fullscreen.js` → `logo-tumble.js`.
+   `set-picker.js` shows the first set as it loads (not on
+   `DOMContentLoaded`), since everything it needs is already
    parsed by then.
 4. **Tier 2** is loaded by a small sequential loader that only starts after
    tier 1 has finished, so its bytes never compete with the landing screen:
@@ -741,7 +848,7 @@ attempts.
    `top-bar-scroll.js`, `top-bar-tips.js`, `top-bar-quiz-status.js`,
    `changelog.js`, `manual.js`, `license.js`,
    `settings.js`, `settings-search.js`, `offline-mode.js`, the Supabase JS client (jsDelivr CDN),
-   `site-visits.js`, `forum.js`, `push-notifications.js`. When the last one
+   `site-visits.js`, the `forum-*.js` files, `push-notifications.js`. When the last one
    has loaded, the loader sets `window.tier2Loaded` and fires `tier2-loaded`
    (`logo-tumble.js` waits for it). Problems are first
    shown with their original images; `figure-style.js` swaps in the redrawn
@@ -750,7 +857,7 @@ attempts.
 
 Because `settings.js` arrives late, code that needs a setting earlier reads
 the raw `flux_settings` value itself (`_readStudySettingRaw` in
-`quiz-engine.js`, `redrawnFiguresOn` in `figure-style.js`, the inline
+`quiz-state.js`, `redrawnFiguresOn` in `figure-style.js`, the inline
 anti-flicker script). Calls into tier-2 code are guarded with
 `typeof fn === 'function'`. `site-config.js` is the opposite case: it loads
 right after `course-config.js` so that every polling script in tier 1 can
@@ -758,7 +865,10 @@ read its intervals.
 
 ### Quiz engine
 
-`js/quiz-engine.js` drives every quiz screen.
+Every quiz screen is driven by the files from `js/exam/quiz-state.js` to
+`js/exam/exam-fullscreen.js` (one `js/quiz-engine.js` until December 2026). They
+share their variables, as all scripts of the page do; `quiz-state.js` has the
+common ones.
 
 **Landing screen.** Quiz buttons are rendered from `QUIZZES`
 (`renderQuizButtons`) and labelled "Set #N". A mode switch selects
@@ -832,7 +942,7 @@ Settings › Sync & Storage › *Reset prerendered LaTeX equations*.
 
 ### Adaptive ML
 
-`js/adaptive.js` and `course/adaptive-model.js`. A statistical model (no
+`js/exam/adaptive.js` and `course/adaptive-model.js`. A statistical model (no
 text AI) trained on the course's past Random N attempts predicts each
 student's chance of getting each problem right, and uses it to pick
 problems for a goal.
@@ -879,7 +989,7 @@ version and deploy as usual.
 
 ### Problem flags
 
-`js/problem-flags.js` adds a flag button at the top right of every problem
+`js/problems/problem-flags.js` adds a flag button at the top right of every problem
 card's header (Random N, Entire Set, Stats attempt review), after the topic.
 The first tap sets C2 (`--accent2`, `PROBLEM_FLAG_DEFAULT`) and opens a small
 window offering C1 (`--accent`); ignoring it keeps C2. Tapping a flagged
@@ -902,7 +1012,7 @@ with its drawing, name and formula). PHYS 162 has none.
   `figures` set holding the drawings and the `items` in reading order
   (`fig` name in that set, `name`, LaTeX `formula`). A new handout is a new
   entry here plus its drawings; no code changes.
-- **Button** (`js/handout.js`, `handoutButtonHtml`): *Table*, styled like
+- **Button** (`js/problems/handout.js`, `handoutButtonHtml`): *Table*, styled like
   the Solution button, sits right after the number in the card header of
   every problem of that quiz, in Random N (in a mixed quiz too), Entire Set
   and the Stats attempt review. It is outside `.card-check-row`, so the
@@ -912,7 +1022,7 @@ with its drawing, name and formula). PHYS 162 has none.
   it the header's free space, so the topic and the flag stay on the right.
 - **Window**: one shared dialog, made on first open and rebuilt only when
   Settings › Study › Redrawn figures has changed since. On, it shows a grid
-  of the drawings (`redrawnFigure`, from `js/figure-style.js`) with MathJax
+  of the drawings (`redrawnFigure`, from `js/maths/figure-style.js`) with MathJax
   formulas; off, the original image. It fades like `.modal-backdrop` and
   closes with ✕, Esc or a click outside, giving focus back to the button.
 - **Drawings**: `courses/phys161/drawings/inertia.py`, exported by `export.py` to
@@ -925,7 +1035,7 @@ with its drawing, name and formula). PHYS 162 has none.
 scroll positions.
 
 **Changing screens.** Every screen is a section of one page: opening one fades
-the current screen out (280 ms), then swaps them. `js/screen-turns.js` lets one
+the current screen out (280 ms), then swaps them. `js/core/screen-turns.js` lets one
 change run at a time: a tap during it waits, and only the latest tap is kept.
 A new screen's opener starts with `if (screenTurn('key', again)) return;` and
 its id goes into `SCREENS` there. Stats, and the Forum over the Manual or
@@ -935,14 +1045,14 @@ next screen without a second fade.
 
 ### Stats
 
-`js/stats.js` records **Random N attempts only** (Solve-All is tracked
+`js/screens/stats.js` records **Random N attempts only** (Solve-All is tracked
 separately as progress). Attempts are stored under `STORAGE_PREFIX + '_stats_v2'`,
 keyed by a content hash, each carrying the quiz, mode (`single`/`cumulative`),
 date, duration, score and a per-problem `answers` array. Once a nickname is
 claimed, localStorage is a cache/queue and the server is the source of truth.
 
 A changed Set or Mode filter resizes the cards smoothly (`rdResize`,
-`js/rd-motion.js`).
+`js/core/rd-motion.js`).
 
 The Stats screen contains:
 
@@ -963,7 +1073,7 @@ The Stats screen contains:
   with no grid or axes.
 - **Attempt log table**, with per-attempt delete and a sync dot.
 - **Adaptive ML** (`renderAdaptiveMap`, `adaptiveProblemMapHtml` in
-  `js/adaptive.js`), only when the course's model is ready: per set (switch
+  `js/exam/adaptive.js`), only when the course's model is ready: per set (switch
   remembered as `<prefix>_am_quiz`) a square per problem, a row per topic,
   coloured by the student's chance (Hard / Real stretch / Fair stretch /
   Likely / Very likely), dot = solved, ring = missed and never solved; a hover
@@ -983,13 +1093,13 @@ The Stats screen contains:
   inside 0–100% with few answers) is drawn as an error bar |—| across it. All history, like
   the overview; retired problems count toward their topic.
 - **Topics in this attempt** (Random N result screen, under *Last attempts*;
-  `renderAttemptTopicsMini` in `js/quiz-engine.js`): the same topic rows for
+  `renderAttemptTopicsMini` in `js/exam/exam-results.js`): the same topic rows for
   just the topics that appeared in the attempt, without quiz grouping, built
-  by the shared `topicRowsForAttemptHtml` / `_tpRowHtml` in `js/stats.js`.
+  by the shared `topicRowsForAttemptHtml` / `_tpRowHtml` in `js/screens/stats.js`.
 - **Attempt review screen** (`openAttemptReview`): a read-only replay of one
   attempt, reusing the live quiz card styles. A long answer widens its box
   until the row is full, then wraps; an empty one shows an en dash.
-- **Export** (`js/stats-export.js`): PDF, Excel (.xlsx), CSV or TXT, via an
+- **Export** (`js/screens/stats-export.js`): PDF, Excel (.xlsx), CSV or TXT, via an
   in-app format picker. The vendor libraries are loaded on demand.
 
 After 5 minutes without interaction on the Stats screen, the Attempt log and
@@ -1002,7 +1112,7 @@ All three sync modules identify the device with `device_id` + `device_secret` (s
 [Device ownership](#device-ownership-device_secret-and-tokens)); the server
 resolves the device to its claimed identity.
 
-- **Attempts** (`js/attempts-sync.js` ↔ `sync-quiz-attempts`,
+- **Attempts** (`js/account/attempts-sync.js` ↔ `sync-quiz-attempts`,
   `delete-quiz-attempt`): one round trip pushes unsynced attempts and pulls the
   server list. The request carries `known_fingerprint`, a SHA-256 of the
   `hash:score` pairs the device will hold once the push lands
@@ -1016,7 +1126,7 @@ resolves the device to its claimed identity.
   (`poll.attempts_live`) while its Realtime channel is connected, and on
   return to the tab only when the last sync is older than 45 s. Hashes being deleted are
   excluded from merges until the delete completes.
-- **Solve-All** (`js/solve-all-sync.js` ↔ `sync-solve-all`): progress is a
+- **Solve-All** (`js/account/solve-all-sync.js` ↔ `sync-solve-all`): progress is a
   mutable per-problem map, so merges are a **union** that keeps the "more
   resolved" status per problem (correct > revealed > partial/wrong). It syncs
   when a session opens, on a ping on
@@ -1029,7 +1139,7 @@ resolves the device to its claimed identity.
   (`data: null`) rather than deleting, so the reset sticks on other devices;
   a device that discovers one mid-session returns to the order picker. Tabs of
   the same browser additionally coordinate through a `BroadcastChannel`.
-- **Settings** (`js/settings-sync.js` ↔ `sync-settings`, migration 011): each
+- **Settings** (`js/account/settings-sync.js` ↔ `sync-settings`, migration 011): each
   synced setting keeps `{v, t, d}` (value, change time on the server's clock,
   device), and the server merges per setting: newer `t` wins, a tie goes to
   the higher `d`. Never-stamped values count as `t = 0` at their default and
@@ -1055,7 +1165,7 @@ resolves the device to its claimed identity.
   drops the ping channels and leaves the fallback timers alone.
 - **Idle windows**: after 10 minutes without any input (`poll.idle`) a window
   stops every database poll until it is used again (`siteIdle()` and the
-  `site-awake` event, `js/site-config.js`); the update check and Realtime go
+  `site-awake` event, `js/core/site-config.js`); the update check and Realtime go
   on. A new poll must use `startSitePoll` or ask `siteIdle()`.
 - **Live dots**: `_settleLiveDot` drives the sync dots (green pulse = synced,
   gray pulse = syncing/queued, red = failed, hidden = no identity), letting a
@@ -1066,7 +1176,7 @@ identity-scoped channel names expose nothing new.
 
 ### Forum
 
-`js/forum.js` reads `forum_messages_public` directly with the publishable key
+The files in `js/forum/` read `forum_messages_public` directly with the publishable key
 (RLS allows SELECT only) and never inserts directly: posting, editing,
 flagging and nickname changes go through Edge Functions.
 
@@ -1124,7 +1234,7 @@ flagging and nickname changes go through Edge Functions.
 
 ### Push notifications
 
-`js/push-notifications.js` shows an in-app explanation modal before the
+`js/forum/push-notifications.js` shows an in-app explanation modal before the
 browser's own permission prompt, subscribes with `PUSH_VAPID_PUBLIC_KEY`, and
 saves or removes the subscription through `save-push-subscription`.
 `post-message.ts` sends a push when a message mentions a claimed nickname or
@@ -1134,7 +1244,7 @@ thread on tap.
 
 ### Worked solutions (site side)
 
-`js/solutions.js` shows solutions written in the [editor](#solutions-editor-editor).
+`js/screens/solutions.js` shows solutions written in the [editor](#solutions-editor-editor).
 
 - Reading needs **no Edge Function**: migration 008's RLS policy allows anon
   SELECT on `problem_solutions` rows with `status = 'published'`, so drafts are
@@ -1165,9 +1275,9 @@ thread on tap.
   open to them. The next one, however it is asked for (a card's button, the
   list, Previous/Next, a shared link), sends them to the main page and opens
   Getting started with a note saying why (`#gsSolutionsNote`). It shows at
-  once, even before `js/forum.js` (one of the last scripts) has loaded: a
-  link over the limit is stopped as soon as `js/solutions.js` runs, the screen
-  is shown from its markup until `forum.js` takes it over, and no network check
+  once, even before `js/forum/forum-account.js` (one of the last scripts) has loaded: a
+  link over the limit is stopped as soon as `js/screens/solutions.js` runs, the screen
+  is shown from its markup until that file takes it over, and no network check
   comes first (the offline indicator's state is used). Closing it
   leaves the site as it was, minus new solutions; an account made from that
   screen opens the solution they asked for. It lives in localStorage, so it is
@@ -1180,7 +1290,7 @@ thread on tap.
   card of an attempt review (Stats), retired `DEL` problems included: their
   solutions stay published and open like any other.
 - The **problem page** is the same screen with the problem first
-  (`openProblemPage()` in `js/solutions.js`). A tap on a problem in Stats, in
+  (`openProblemPage()` in `js/screens/solutions.js`). A tap on a problem in Stats, in
   the ML guidance map or under All problems, opens it: the problem and its
   figure, the chance line when it came from the map, and the solution folded
   under a bar that loads it when opened. Previous and Next go through every
@@ -1222,7 +1332,7 @@ thread on tap.
   has the site installed never reaches the function: `sw.js` redirects `/s/`
   itself (which also covers full offline mode). On `localhost` the button
   copies `?solution=` directly, as there is no function.
-- Solution text is rendered by `renderSolutionInto` (`js/solution-render.js`):
+- Solution text is rendered by `renderSolutionInto` (`js/maths/solution-render.js`):
   each line becomes its own block inserted as text (never HTML); multi-line
   `$$…$$`, `\[…\]` and `\begin{env}…\end{env}` blocks are kept together; an
   unclosed block falls back to one block per line.
@@ -1237,7 +1347,7 @@ default) picks which one is shown; off shows the original images.
   `window.REDRAWN_FIGURES['quiz_N']`, a map from an image's file name
   (`unnamed(5).webp`) to its SVG text. Two images with the same drawing share
   one string.
-- **Swap** (`js/figure-style.js`): the quiz data keeps the original `<img>`.
+- **Swap** (`js/maths/figure-style.js`): the quiz data keeps the original `<img>`.
   One `MutationObserver` on `<body>` replaces each `.fig-img-wrap img` that
   has a drawing with its SVG (and back, when the setting is off), wherever
   problem HTML is inserted: quiz cards, Solve-All, attempt review, the
@@ -1380,7 +1490,7 @@ them when play is pressed (`figAnimSetting()`).
   hidden (`opacity="0"`, like the cylinders and state dots) or added into
   an empty tagged group (P31's packets, P99's work area) and removed in
   `end`, so the drawing at rest is byte-for-byte as exported.
-- **Player** (`js/figure-anim.js`): `toRedrawn` in `figure-style.js` calls
+- **Player** (`js/maths/figure-anim.js`): `toRedrawn` in `figure-style.js` calls
   `attachFigureAnimation(svg)`, which wraps the SVG in a `.fig-anim` span
   with the controls; `toOriginal` unwraps it again, so switching Redrawn
   figures off and the Solve-All math cache both drop the controls. A player
@@ -1482,11 +1592,11 @@ Animated now:
 To animate another figure: tag its moving parts in the course's `drawings/quizN.py`
 and run `export.py`, add a spec to `course/animations/quizN.js` (create the
 file for a new quiz and add it to the tier-2 loader list in `index.html`
-and to `OFFLINE_CORE_FILES` in `js/offline-mode.js`).
+and to `OFFLINE_CORE_FILES` in `js/core/offline-mode.js`).
 
 ### Settings
 
-`js/settings.js` stores settings (synced by `js/settings-sync.js`, see
+`js/screens/settings.js` stores settings (synced by `js/account/settings-sync.js`, see
 [Cross-device sync](#cross-device-sync)) as
 `localStorage.flux_settings` with a schema version and a migration that merges
 saved values over `SETTINGS_DEFAULTS`. `getSetting(tab, key)` /
@@ -1499,18 +1609,18 @@ tabs and a search box:
 | **Notifications** | Hide update reminder (sub: Update anyway outside a practice exam) · Go silent: hides every badge and banner and mutes push (sub: Turn off automatically after 24 hours) |
 | **Study** | Redrawn figures (on: theme-coloured SVGs, off: original images) · Starting a practice exam (ask, ordinary or lockdown) · Show live timer · Avoid repeat problems · Warn before leaving a practice exam · Reset filter on page load · Automatically stop after 50 minutes · Full screen for practice exams (sub: Don't show full-screen reminder) · Select last used set by default · Select cumulative by default · Hide topic while active · Lock order (sub: Order) · Show progress window (sticky score) · Reveal wrong answer instantly · Layout under each problem (Inline or Tabs) · When your answer matches a common mistake |
 | **Sync & Storage** | Sync settings on this device (on by default; never synced itself) · Go offline (24 h) · Cache & storage tools · Backup |
-| **Search** | A search box; matching settings appear under it as their real rows, with a link to their own tab (`js/settings-search.js`) |
+| **Search** | A search box; matching settings appear under it as their real rows, with a link to their own tab (`js/screens/settings-search.js`) |
 
 **Search** renders the other tabs off-screen and picks every element with a
 `data-row-key` out of them, so a new setting is searchable by its title and
 description as long as its row has that attribute. To make it easier to find,
 add the ways people would describe it to `SETTINGS_SEARCH_KEYWORDS` in
-`js/settings-search.js` under the same key: other words for it, what they want
+`js/screens/settings-search.js` under the same key: other words for it, what they want
 to do ("hide", "turn off"), and the problem they're solving ("too small").
 
 Display toggles only add classes to `<html>`; the hiding itself is CSS in
 `css/settings.css`. **Icon style** (Classic = drawn line icons, the default; Modern = emoji) is
-`js/icons.js`: in Classic it wraps each interface emoji in `<span class="ic">`
+`js/core/icons.js`: in Classic it wraps each interface emoji in `<span class="ic">`
 (a MutationObserver catches later ones) and paints the icon through an SVG
 mask. The 41 icons, the emoji→icon map and that CSS are all in that file; the
 editor loads it too, so the setting covers both. Sync & Storage's *Reset all settings* restores defaults, the theme
@@ -1540,7 +1650,7 @@ Two independent jobs share `sw.js`:
    `flux-sw-meta`), which caps tabs still running older code that purge on
    every poll. A new `purge_id` in `site-version.json` asks every browser for
    one refill the same way ([Remote settings](#remote-settings-site-versionjson)).
-2. **Full offline mode** (`js/offline-mode.js`, Settings → Sync & Storage →
+2. **Full offline mode** (`js/core/offline-mode.js`, Settings → Sync & Storage →
    "Go offline", tap twice). Pending attempts and Solve-All progress are pushed
    first; then the core files (including `course/figures/` and
    `course/animations/`), the MathJax
@@ -1559,9 +1669,9 @@ Two independent jobs share `sw.js`:
    reconnects live sync. The forum and the PDF/XLSX exporters are deliberately
    not included.
 
-`OFFLINE_CORE_FILES` in `js/offline-mode.js` is maintained **by hand** and must
+`OFFLINE_CORE_FILES` in `js/core/offline-mode.js` is maintained **by hand** and must
 list every same-origin file that `index.html` loads; the cache name and
-IndexedDB names must stay identical in `js/offline-mode.js` and `sw.js`.
+IndexedDB names must stay identical in `js/core/offline-mode.js` and `sw.js`.
 
 **Cache & storage** tools (tap twice to confirm): *Reset all settings*
 (every setting back to its default, reload), *Reset all cache* (local
@@ -1574,20 +1684,30 @@ re-register, reload).
 
 Six design themes, each with a dark and a light version (`body.light`):
 **Impulse** (the default), **Paper, Blueprint, Chalkboard, Phosphor, Twilight**.
-Impulse is `css/redesign.css` itself; the others are `css/themes.css`, written by
+Impulse is `css/base.css` itself; the others are `css/themes.css`, written by
 `tools/themes/build_themes.py`: each palette there gives the core colours and
 fonts, and borders, chips, tinted backgrounds and the rest are derived from them.
-Edit a palette in the script and rerun it, never the CSS.
 
-- `index.html`'s `<head>` sets `data-rd-theme` on `<html>` before the first
-  paint and holds the list (`window.RD_THEMES`, with each theme's web fonts).
-  `js/themes.js` switches themes and day/night; a saved id from the older colour
-  themes means Impulse. The editor uses the same files and storage keys.
-- **Pages with their own copy.** `404.html`, `offline.html` and
-  `downloads/index.html` carry the palettes **and** the background patterns in
-  their own head script. Change them together with the build script, or those
-  pages drift from the site.
-- `js/theme-colors.js` reads the live computed CSS variables, so canvas and
+**To change a colour:** edit the palette in the script (Impulse's are in
+`css/base.css`) and run `python tools/themes/build_themes.py`. It writes every
+place that needs them, so never edit these by hand; `npm run static` fails when
+one is out of step:
+
+| Written by the script | For |
+|---|---|
+| `css/themes.css` | The site and the editor |
+| `html/shared/theme-list.html` | `window.RD_THEMES`: names, fonts, the preview colours in Settings |
+| `html/shared/theme-colours.html` | 404, offline, Download and Privacy, which load none of the site's CSS |
+| The marked block in `editor/share-card.css` and `tools/preview/site-preview.html` | Pictures that keep one theme: solution cards in Paper, the site preview in Chalkboard |
+
+- `html/page/before-paint.html` sets `data-rd-theme` on `<html>` before the first
+  paint. `js/core/themes.js` switches themes and day/night; a saved id from the
+  older colour themes means Impulse. The editor uses the same list and storage keys.
+- The four pages without the site's CSS include `html/shared/page-theme.html`
+  (light or dark, theme, background), and Download and Privacy also
+  `html/shared/page-fonts.html`. A new page of that kind needs only those lines.
+- The fonts of Settings › Font are listed once, in `html/shared/ui-fonts.html`.
+- `js/core/theme-colors.js` reads the live computed CSS variables, so canvas and
   JS-drawn UI (chart series through `quizSeriesColor`, confetti, the π egg)
   follows the theme.
 - Each theme defines `--svg-blue` / `--svg-red`, the two accents of the
@@ -1595,25 +1715,25 @@ Edit a palette in the script and rerun it, never the CSS.
   `--accent` / `--accent2` instead (`css/figure.css`).
 - Never animate styles on `<html>` or `<body>`: with a set open, each step
   restyles the whole page (about 20 ms). The page scrollbar's fade steps through
-  ready-made rules instead (`js/scrollbars.js`).
+  ready-made rules instead (`js/core/scrollbars.js`).
 - Computers and the Windows app don't bounce past the page's edges
   (`--page-end` / `--list-end`, `css/style.css`); phones do. A new scrolling
   list takes `overscroll-behavior: contain var(--list-end, contain)`.
 
 ### Math rendering and the render cache
 
-`renderMathIn(el)` (`js/math-render.js`) awaits `MathJaxReady` and typesets an
+`renderMathIn(el)` (`js/maths/math-render.js`) awaits `MathJaxReady` and typesets an
 element. MathJax's menu and accessibility explorer are disabled, and a stale
 `MathJax-Menu-Settings` key is removed on every load.
 
 **Screen-reader labels.** MathJax's own speech step is off: it took about 97% of
 the typesetting time (a solution takes about 20 ms instead of 600). Instead,
-`js/math-speech.js` (`window.labelMath`) writes a plain label (`role="img"` and
+`js/maths/math-speech.js` (`window.labelMath`) writes a plain label (`role="img"` and
 `aria-label`) from MathJax's tree; its `WORDS` table names the symbols. The
-config that turns the step off is in `index.html`, `offline.html`,
+config that turns the step off is in `html/page/mathjax.html`, `offline.html`,
 `editor/index.html` and `editor/share-card.html`.
 
-**Site-wide LaTeX macros**, defined identically in `index.html`,
+**Site-wide LaTeX macros**, defined identically in `html/page/mathjax.html`,
 `offline.html`, `editor/index.html` and the TikZ preamble in
 `editor/editor.js` (all four must be kept in sync):
 
@@ -1626,7 +1746,7 @@ config that turns the step off is in `index.html`, `offline.html`,
 | `\vu{r}` | bold unit vector with hat |
 | `\abs{x}`, `\norm{v}` | auto-sized \| \| and ‖ ‖ |
 
-**Render cache** (`js/math-cache.js`, IndexedDB `mathRenderCache`): for
+**Render cache** (`js/maths/math-cache.js`, IndexedDB `mathRenderCache`): for
 Solve-All cards, the typeset HTML of each problem text is stored together with
 exactly the CSS rules it needs, keyed by a hash of the source text and scoped
 per quiz (`mathCacheKeyFor`). An edited problem misses the cache automatically.
@@ -1646,12 +1766,12 @@ the page.
 ### Top bar
 
 - `.top-bar-backdrop` turns from `--bg` to `--surface` once the page scrolls
-  past 28 px (`js/top-bar-scroll.js`, `topbar:scrollstate` event).
-- **Running line** (`js/top-bar-tips.js`): random tips from
+  past 28 px (`js/top-bar/top-bar-scroll.js`, `topbar:scrollstate` event).
+- **Running line** (`js/top-bar/top-bar-tips.js`): random tips from
   `js/data/tips.js`, shown only on non-mobile widths, never on Manual or
   Settings, and only while the bar is in its scrolled state. It fills the real
   gap between the logo and the icon row.
-- **Quiz status** (`js/top-bar-quiz-status.js`): HH:MM with a blinking colon
+- **Quiz status** (`js/top-bar/top-bar-quiz-status.js`): HH:MM with a blinking colon
   and, where the Battery Status API exists, battery level/charging — only
   during a Random N attempt in full screen with enough room, and yielding to a
   tip (`topbartip:show` / `topbartip:hide` events).
@@ -1661,7 +1781,7 @@ the page.
 
 ### Banners and the update checker
 
-`window.BannerManager` (`js/banner-manager.js`) shows one bottom banner at a
+`window.BannerManager` (`js/core/banner-manager.js`) shows one bottom banner at a
 time: `update` always preempts (others are paused, not lost); `update-done`
 and the full-screen reminder wait their turn. API: `register`, `request`,
 `release`, `cancel`.
@@ -1696,7 +1816,7 @@ and the full-screen reminder wait their turn. API: `register`, `request`,
 
 Besides `version` and `editor`, `site-version.json` can carry settings that
 reach every open tab within one update check, without a release
-(`js/site-config.js`). Every key is optional; a missing, empty, misspelled or
+(`js/core/site-config.js`). Every key is optional; a missing, empty, misspelled or
 out-of-range value falls back to its default, and builds from before 12.5.1
 ignore all of them. The file keeps each key as a do-nothing placeholder
 (`"min_version": ""`, `"poll": {}`, `"off": []`, `"sync_paused": false`,
@@ -1805,7 +1925,7 @@ Safari and Firefox were not covered.
 
 ### Smaller modules
 
-- **Splash** (`js/splash.js` + `course/splashes.json`): entries are
+- **Splash** (`js/home/splash.js` + `course/splashes.json`): entries are
   `[text, condition, mandatory?]`. Conditions: `""` always, `M`/`D`/`E`/`N`
   (morning/day/evening/night), `P` (near π time or π day), `NEW` (a brand-new
   visitor: no nickname, claimed or pending, and no attempts on the device; read
@@ -1815,7 +1935,7 @@ Safari and Firefox were not covered.
   of the day is one of the `NEW` lines. Tapping the badge rolls a new line. After 60 s with no
   activity the bounce eases to a stop, and any activity eases it back, so an
   idle menu leaves the GPU alone.
-- **Manual** (`js/manual.js` + `course/manual.json`): an array of sections
+- **Manual** (`js/screens/manual.js` + `course/manual.json`): an array of sections
   `{ id, icon, title, subsections: [{ id, title, html }] }` with inline LaTeX,
   shown as a collapsible tree and a content pane. A fallback notice appears
   when the JSON cannot be fetched (e.g. a `file://` page). Pages can embed
@@ -1825,15 +1945,15 @@ Safari and Firefox were not covered.
   placeholders (a problem image's path, or `images/manual/<name>` for a
   drawing of `tools/figures/manual.py`) become redrawn figures with their
   real play buttons.
-- **Changelog** (`js/changelog.js`): the panel under the landing box, the
+- **Changelog** (`js/screens/changelog.js`): the panel under the landing box, the
   charge-canvas button with the version badge, a "⚡ field lines" cursor effect
   (toggleable; can be off by default via Settings) and a GitHub link. Its
   animation loop runs on the main screen only, the charge redraws at 30 fps, and
   the full-screen overlay stays hidden unless lines are drawn. With reduced
   motion the charge holds still and the splash doesn't bounce.
-- **Site footer** (`js/site-footer.js`): the logo and "© 2026 <name>", then
+- **Site footer** (`js/core/site-footer.js`): the logo and "© 2026 <name>", then
   Report a bug (Telegram), Settings, Manual and GitHub (this course's repository,
-  `GITHUB_REPO` from `js/course-config.js`). Placed once at load after the
+  `GITHUB_REPO` from `js/core/course-config.js`). Placed once at load after the
   Stats, Solution, Settings and Manual wraps (without its own link on Settings
   and Manual, and with a rule above it on Settings), at the end of `#appPage`,
   and at the end of the forum once "Load older messages" is gone. It is the
@@ -1842,14 +1962,14 @@ Safari and Firefox were not covered.
   own top padding is the only distance to what is above it; on a
   narrow quiz page it leaves room for the timer or Solve-All's score box.
   Hidden in lockdown.
-- **Easter egg** (`js/easter.js`): Pi Hour (3:14 AM/PM) and Pi Day (14 March).
-- **Figure attribution** (`js/fig-attribution.js`): tap-to-toggle `.fig-attr`
+- **Easter egg** (`js/home/easter.js`): Pi Hour (3:14 AM/PM) and Pi Day (14 March).
+- **Figure attribution** (`js/maths/fig-attribution.js`): tap-to-toggle `.fig-attr`
   (i) badges inside problem text; Escape or an outside tap closes them.
-- **Site visits** (`js/site-visits.js`): one fire-and-forget `record-visit`
+- **Site visits** (`js/core/site-visits.js`): one fire-and-forget `record-visit`
   call per page load, sharing the forum's `device_id`.
-- **Copyright screen** (`js/license.js`, `css/license.css`): opened from the
+- **Copyright screen** (`js/screens/license.js`, `css/license.css`): opened from the
   "Copyright" link under the changelog button; the statements from
-  `#licenseScreen` in `index.html`, then the full `LICENSE` text, fetched on
+  `#licenseScreen` in `html/screens/license.html`, then the full `LICENSE` text, fetched on
   first use (see [License](#license)).
 
 ---
@@ -1862,12 +1982,12 @@ An optional way to take a random quiz. Starting one shows a choice on
 `seb/<hostname>.seb`, which shows the site full screen and blocks other apps and
 sites. *Remember* saves the answer in `study.quizStartMode`, which Settings >
 Study can change back. Devices SEB doesn't run on skip the choice. Inside SEB,
-`js/lockdown.js` sets `html.lockdown` and `css/lockdown-session.css` hides
+`js/exam/lockdown.js` sets `html.lockdown` and `css/lockdown-session.css` hides
 everything except the quiz. The pool filter there offers only *Topic* and
 *Number*: *Type* and *ML guidance* go by past attempts, which SEB can't see.
 After *Check answers* a card offers *New attempt* and *Exit lockdown*.
 
-Only `js/lockdown.js` and `css/lockdown.css` load for everyone. The files in
+Only `js/exam/lockdown.js` and `css/lockdown.css` load for everyone. The files in
 `LOCKDOWN_SESSION_FILES` load only inside SEB, and `minify.py` packs them into
 one bundle of each, so other visitors never download them.
 
@@ -1879,7 +1999,7 @@ one bundle of each, so other visitors never download them.
   a collected attempt) takes the normal browser back to the menu.
 
 - **Configs:** `python tools/seb/make_config.py` rewrites `seb/*.seb`. A new host
-  goes in that script's `HOSTS` and in `LOCKDOWN_HOSTS` in `js/lockdown.js`.
+  goes in that script's `HOSTS` and in `LOCKDOWN_HOSTS` in `js/exam/lockdown.js`.
 - **Trying it locally:** run `python serve.py phys161 --port 8000`, port 8000 exactly,
   open `http://localhost:8000/`, and choose Lockdown browser. Save your work first: SEB
   takes over the screen, full screen with no taskbar. To leave, use the exit
@@ -1900,7 +2020,7 @@ one bundle of each, so other visitors never download them.
   open after *Check answers* as usual; forum polling and the visit counter are off.
   An [exam handout](#exam-handouts) stays available throughout.
 - **Calculator:** the button by the theme controls opens a floating scientific
-  calculator (`js/calculator.js`), which keeps its state while hidden. `CalcEngine`
+  calculator (`js/exam/calculator.js`), which keeps its state while hidden. `CalcEngine`
   has no DOM. Typed keys reach it only while it has focus.
 - **Limits:** tickets are made up by the browser, so anyone can create them. A
   ticket holds 20 attempts, the table 5,000 rows, and rows go after 7 days.
@@ -1925,7 +2045,7 @@ banks live from the same origin, so it always matches the deployed course.
 ### Access
 
 - The editor is **not linked** anywhere. Holding the site logo for 2 seconds
-  (`js/editor-access.js`) opens a small "📘 Editorial" panel with *Open* and
+  (`js/screens/editor-access.js`) opens a small "📘 Editorial" panel with *Open* and
   *Open in new tab*; a normal click still goes to the main menu. Once an editor
   key is stored in the browser, a 📘 quick link appears next to the logo.
 - The page asks for a **32-character access key**, which is verified by the
@@ -2019,11 +2139,11 @@ paste, the SVG window) refuse to write there too.
   `crypto.subtle`), so it also works on a plain `http://` address.
 - **Build stamp**: worked out automatically from the packages, libraries and
   preamble, the SVG clean-up code (`figNormalizeSvg` and its helpers in
-  `js/figure.js`), TikZJax's scripts (`tikzjax.js`, `run-tex.js`, read back as
+  `js/maths/figure.js`), TikZJax's scripts (`tikzjax.js`, `run-tex.js`, read back as
   loaded) and `FIG_BUILD_VERSION` (`editor/editor.js`, bumped by hand only for
   TikZJax's TeX data: `core.dump.gz`, `tex.wasm.gz`, `tex_files`). If the
   scripts can't be read the stamp is unknown: nothing is stamped or flagged
-  and the persistent cache is skipped. `js/figure.js` is minified for
+  and the persistent cache is skipped. `js/maths/figure.js` is minified for
   deployment, so a local editor and the deployed one have different stamps.
   Each saved TikZ figure stores it as `figure.build`, only when its SVGs were
   compiled under the current setup. The state panel's *Figure setup* row
@@ -2433,7 +2553,7 @@ The database gets paused between semesters, and there is nothing to set: the
 site works it out. A paused Supabase project has no DNS record, so a browser
 sees "Failed to fetch", the same as a dead network, and the 540 status in
 Supabase's docs never arrives (measured 2026-11-07). So after a request to
-Supabase fails, `js/db-status.js` asks `/db-status`, a Pages Function that
+Supabase fails, `js/core/db-status.js` asks `/db-status`, a Pages Function that
 probes the database and, if the host doesn't answer (or Cloudflare answers 530
 for it), looks the name up in DNS. It says `paused` only on proof (a 540, or
 NXDOMAIN; a deleted project looks the same), and `down` for anything else that
@@ -2445,7 +2565,7 @@ every `.db-offline-box` and lets the CSS hide what can't work. `/db-status`
 failing, or answering `up`, means the trouble is on the viewer's side: nothing
 changes and the usual "check your connection" text stays.
 
-The logo shows it too (`js/logo-offline.js`): the cube's picture is swapped for
+The logo shows it too (`js/top-bar/logo-offline.js`): the cube's picture is swapped for
 a red one in three shades, during a tumble so the swap can't be seen, and
 "Limited (DB lost)" flies out of it to sit under the course name, L under L.
 Every logo animation runs on the same elements, so they all go on in red.
@@ -2468,7 +2588,7 @@ a local copy) the check reads as "up" and the site behaves as before.
 
 ### Signing up while it is off
 
-`js/offline-account.js`. A new device checks the nickname it wants against
+`js/account/offline-account.js`. A new device checks the nickname it wants against
 `nickname-hashes.json`, which `minify.py` fetches at every build from this
 course's own database (`nickname_hashes()`, migration 019): the first 20 bits of
 `sha256(salt:nickname_lower)` per name, with a random salt per database, so the
@@ -2486,7 +2606,7 @@ rename window in front of Quizzes and Solve them all (with "it's mine: log in");
 a pending account older than a week (the site server's clock, from the `Date` header)
 gets a window with a ready message for the admin instead.
 
-The name rules live in `js/nickname-rules.js`; the same block is copied into
+The name rules live in `js/account/nickname-rules.js`; the same block is copied into
 `claim-nickname.ts` and the build stops if the two differ. Names are compared
 after NFC and trimming.
 
@@ -2494,7 +2614,7 @@ The build stops if the database doesn't answer and there is no earlier list for
 the same course and project (kept in `%LOCALAPPDATA%/impulse-minify/`).
 `--no-nickname-hashes` builds without one, which turns offline sign-up off.
 `--deploy` sends the build to the course's own Pages project (`pagesProject` in
-`js/course-config.js`), and stops if the course has none.
+`js/core/course-config.js`), and stops if the course has none.
 
 ### Solutions while it is off
 
@@ -2502,7 +2622,7 @@ the same course and project (kept in `%LOCALAPPDATA%/impulse-minify/`).
 of the last deploy. The copy is part of that function, so it is never a file of
 the site that could be downloaded past a check. `minify.py --deploy` reads the
 rows from the course's database with the columns Go offline downloads
-(`SOLUTIONS_ROW_COLUMNS` in `js/solutions.js`), drops each figure's TikZ source
+(`SOLUTIONS_ROW_COLUMNS` in `js/screens/solutions.js`), drops each figure's TikZ source
 (the page draws only the compiled steps), compresses them with brotli quality 5
 (through Node, which wrangler needs anyway) and writes
 `cloudflare/shared/solutions-copy.bin` (empty in the repository). For PHYS 161
@@ -2518,7 +2638,7 @@ can't be read then. While it is off it sends the copy still compressed, with
 `encodeBody: "manual"`), and nothing caches it (`no-store`). A
 client that doesn't accept brotli gets 406.
 
-The page (`js/solutions.js`) asks for it only when `dbOffline()` is already
+The page (`js/screens/solutions.js`) asks for it only when `dbOffline()` is already
 true, and only once a solution is wanted (one opened, the Solution list, or the
 Copyright screen's authors): asking never starts a status check of its own. It
 reads it once per page, keeps it in memory only, and drops it when the database
@@ -2532,13 +2652,24 @@ secret" OFF**. Client code never writes to Postgres directly — these functions
 stand between the public key and the database. Request bodies carry
 `device_id` + `device_secret` (plus the optional tokens below).
 
+Code that several functions need is in `superbase/edge-functions/_shared/`:
+`device-auth.ts` (the proof that a request comes from the device it names, and
+both tokens) and `basics.ts` (`isUuid`, `sha256Hex`, `randomHex`). Import it as
+`./_shared/<file>.ts`; a static check fails if a function defines one of these
+names itself. `stage_functions.py` puts a copy of the folder beside each
+function, so **after a change in `_shared/`, deploy every function**: one that
+isn't deployed again keeps the old code. The PIN check is not shared:
+`claim-nickname` and `account-delete` each have their own, and they reset the
+wrong-PIN count in different places.
+
 | Function | Purpose |
 |---|---|
 | `post-message.ts` | Post a message: ban check, LaTeX-shorthand conversion, OpenAI moderation, insert; `@gemini` replies; mention/reply push notifications. |
 | `edit-message.ts` | Edit an own message (body, scope), re-moderated. |
 | `flag-message.ts` | Flag a message: 5 flags per device per hour; Gemini judges only the flagged message (with surrounding context) and any failure keeps it; 3 deletions within 24 h ban the author's device or identity for 24 h, then 48 h, then 72 h. |
-| `claim-nickname.ts` | New claim, link another device (PIN), rename (PIN), or no-op; PIN lockout; nickname moderation. |
+| `claim-nickname.ts` | New claim, link another device (PIN), rename (PIN; `rename: true`, so a taken name is never tried as a login), or no-op; PIN lockout; nickname moderation. |
 | `drop-nickname.ts` | Exit this device (the nickname stays claimed); tells the client to drop its identity token. |
+| `account-delete.ts` | Deleting an account: status, data export, request (30-day wait), cancel, sign out. |
 | `check-ban.ts` | Whether the calling device/identity is banned. |
 | `record-visit.ts` | Log a page visit. |
 | `sync-quiz-attempts.ts` | Push/pull attempts. With a matching `known_fingerprint` it answers `unchanged` (confirmed hashes only) instead of the full list; a client without one always gets the full list. |
@@ -2555,16 +2686,17 @@ stand between the public key and the database. Request bodies carry
 |---|---|---|
 | `OPENAI_API_KEY` | post-message, edit-message, claim-nickname | OpenAI moderation. |
 | `GEMINI_API_KEY` | post-message, flag-message | `@gemini`, LaTeX assist, flag review. |
-| `PIN_PEPPER` | claim-nickname | Mixed into PIN hashes. `openssl rand -hex 32`. |
-| `DEVICE_SECRET_PEPPER` | all ten device-authenticated functions | Mixed into `device_secret` hashes. `openssl rand -hex 32`. |
-| `DEVICE_TOKEN_SECRET` | same ten | HMAC key for device/identity tokens. When unset, the functions run in DB-only mode. |
+| `PIN_PEPPER` | claim-nickname, account-delete | Mixed into PIN hashes. `openssl rand -hex 32`. |
+| `DEVICE_SECRET_PEPPER` | all eleven device-authenticated functions | Mixed into `device_secret` hashes. `openssl rand -hex 32`. |
+| `DEVICE_TOKEN_SECRET` | same eleven | HMAC key for device/identity tokens. When unset, the functions run in DB-only mode. |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | post-message | Web Push signing (`npx web-push generate-vapid-keys`). |
 | `SOLUTIONS_KEY_PEPPER` | solutions-admin | Mixed into editor key hashes. `openssl rand -hex 32`. |
 | `SOLUTIONS_ADMIN_KEY` | solutions-admin | The owner-only key for editor management. `openssl rand -hex 32`. |
 
-The ten device-authenticated functions are post-message, edit-message,
+The eleven device-authenticated functions are post-message, edit-message,
 flag-message, claim-nickname, drop-nickname, sync-quiz-attempts,
-delete-quiz-attempt, sync-solve-all, sync-settings and save-push-subscription. `check-ban`
+delete-quiz-attempt, sync-solve-all, sync-settings, save-push-subscription and
+account-delete. `check-ban`
 and `record-visit` deliberately need no secret; `solutions-admin` uses editor
 keys instead.
 
@@ -2578,11 +2710,11 @@ device: edit or delete their messages, read or wipe their quiz history, post
 under their nickname, or log them out.
 
 **`device_secret`.** A second, 32-byte random value is generated once on the
-client next to `device_id` (`getForumDeviceSecret()` in `forum.js`) and sent
+client next to `device_id` (`getForumDeviceSecret()` in `forum-account.js`) and sent
 with every write. The server stores only a salted + `DEVICE_SECRET_PEPPER`-
 peppered hash in `device_secrets`. Verification is **trust-on-first-use**: the
 first request for a `device_id` registers its secret; later requests must
-match (`verifyOrRegisterDevice()`, duplicated in each function). `device_id`
+match (`verifyOrRegisterDevice()` in `_shared/device-auth.ts`). `device_id`
 stays public — it is simply no longer sufficient.
 
 Rolling this out to a project that already has users is a race: if an
@@ -2607,7 +2739,7 @@ possible.
   attempt).
 
 Both are cached in localStorage and refreshed from every write response by
-`applyDeviceToken(json)` in `forum.js`.
+`applyDeviceToken(json)` in `forum-account.js`.
 
 ---
 
@@ -2639,7 +2771,7 @@ Both are cached in localStorage and refreshed from every write response by
 the fallback.
 
 `SITE_ORIGIN` and `GEMINI_SYSTEM_INSTRUCTIONS` near the top of
-`post-message.ts` are course-specific (see [Manual-swap items](#manual-swap-items)).
+`post-message.ts` are course-specific (see [What is filled in per course](#what-is-filled-in-per-course)).
 
 ---
 
@@ -2650,7 +2782,7 @@ Course-scoped keys start with `STORAGE_PREFIX` (shown as `<p>`).
 | Storage | Key | Contents |
 |---|---|---|
 | localStorage | `flux_settings` | All settings (not course-prefixed). |
-| localStorage | `<p>-theme`, `<p>-color-theme`, `<p>-custom-theme` | Day/night, design theme, a custom theme from before the redesign (no longer used). |
+| localStorage | `<p>-theme`, `<p>-color-theme` | Day/night, design theme. Some browsers also hold `<p>-custom-theme`, a custom theme from before the redesign: nothing reads it. |
 | localStorage | `<p>_stats_v2`, `<p>_po_mode`, `<p>_tp_quiz`, `<p>_po_quiz`, `<p>_am_quiz` | Attempt log; Last/Best overview mode; set shown in Topics, Problems and Adaptive ML. |
 | localStorage | `<p>_adaptivegoal_q…`, `<p>_filter_open` | Adaptive ML goal per set; filter bar open or closed. |
 | localStorage | `<p>_sa_q…` | Solve-All progress per quiz and mode. |
@@ -2676,7 +2808,7 @@ Course-scoped keys start with `STORAGE_PREFIX` (shown as `<p>`).
 | IndexedDB | `flux-notif-mute` | "Go silent" flag for `sw.js`. |
 | IndexedDB | `flux-offline-mode` | Offline-mode expiry for `sw.js`. |
 | IndexedDB | `flux-sw-meta` | Time of `sw.js`'s last precache refill (purge limit). |
-| Cache Storage | `CACHE_NAME` (e.g. `phys161-offline-v15`) | offline.html and its assets. |
+| Cache Storage | `CACHE_NAME` (e.g. `phys161-offline-v16`) | offline.html and its assets. |
 | Cache Storage | `flux-offline-mode-v1` | Full offline-mode download. |
 | BroadcastChannel | `<p>-solve-all-sync` | Same-browser Solve-All coordination. |
 
@@ -2713,22 +2845,21 @@ it doesn't know about `courses/`.
 ```bash
 cd tools/checks
 npm ci            # once, and after package-lock.json changes
-npm run check     # everything, both courses, about two minutes
+npm run check     # everything, both courses, about three minutes
 ```
 
 | Command | What it finds |
 |---|---|
 | `npm run lint` | Misspelled or deleted names, repeated keys, unreachable code (ESLint; likely bugs only, no style rules). Unused code is a warning |
-| `npm run static` | A missing script file, one name defined in two files, an `onclick` calling a function that is gone, repeated problem ids |
+| `npm run static` | A missing script file, one name defined in two files, an `onclick` calling a function that is gone, repeated problem ids, theme colours out of step |
 | `npm run answers` | Wrong marks: the answer checker against the real Moodle plugin, and every problem against its own answer |
-| `npm run browser` | Broken behaviour, in a real browser: accounts, practice exams, both syncs, Entire set, the forum, the main screens, the editor's first page |
+| `npm run browser` | Broken behaviour, in a real browser: accounts, practice exams, both syncs, Entire set, the forum, Stats and its exports, solutions, Settings and their sync, themes, the PDF export, offline mode, the editor's first page |
 
 - GitHub runs all four on every push (`.github/workflows/checks.yml`).
 - The browser tests never reach the database. `browser/backend.mjs` answers in
   its place and every other address is blocked. Its replies copy
   `superbase/edge-functions/`, so when a function's reply changes, change it
-  there too. The functions themselves, Safe Exam Browser and offline mode are
-  not tested.
+  there too. The functions themselves and Safe Exam Browser are not tested.
 - One test: `npx playwright test -g "part of its name"`. Add
   `--project=phys162` for one course, `--headed` to watch it. A failed one leaves a screenshot and a recording in `test-results/`.
 - The scripts share one global scope, so the linter reads which files a page
@@ -2761,7 +2892,7 @@ hand deploys the static files only. It needs, once per machine, Node.js and
 wrangler (`npm install -g wrangler`, then `wrangler login`). The build is the
 same as for the zip; `cloudflare/functions/` and `cloudflare/shared/` are then
 copied next to it, with this course's Supabase URL, publishable key and names
-filled in from `js/course-config.js` and this course's published solutions written beside them
+filled in from `js/core/course-config.js` and this course's published solutions written beside them
 (see [Solutions while it is off](#solutions-while-it-is-off)), and
 `wrangler pages deploy` runs from that folder, to the course's `pagesProject`
 and its production branch, `main`.
@@ -2782,7 +2913,7 @@ filled-in functions.
 
 The script never writes into the project folder. It copies the shared files and
 the course's own to a temporary folder, with the placeholders filled in, leaving out `.git`, `superbase/`, `cloudflare/`, `vendor-src/`, `tools/`,
-`README.md`, `*.zip`, `*.py` and editor/IDE folders, then:
+`README.md`, `START-HERE.md`, `*.zip`, `*.py` and editor/IDE folders, then:
 
 - minifies own `.js` and `.css` with **esbuild** (whitespace, syntax and
   **local** names only — top-level names are never renamed, because files
@@ -2811,7 +2942,7 @@ downloaded once from the npm registry into a per-user cache folder.
 
 It also checks `site-version.json` ([Remote settings](#remote-settings-site-versionjson)):
 only known keys, values of the right type within their limits (read from
-`js/site-config.js`), `version` equal to `CURRENT_VERSION` and to the newest
+`js/core/site-config.js`), `version` equal to `CURRENT_VERSION` and to the newest
 changelog entry, and `min_version` not above `version`; any failure stops the
 build. At the end it lists what the file will make open tabs do, compared with
 the last commit: a new version, forced reloads below `min_version`, changed
@@ -2832,7 +2963,7 @@ forum, paused sync, a cache refill for a new `purge_id`.
 2. **A new Supabase project is created**, Realtime is enabled, and every file
    in `superbase/migrations/` is run **in order**, or `ALL.sql` alone.
    `forum_messages` is added to the `supabase_realtime` publication.
-3. **An entry in `js/course-config.js`** is filled in: `storagePrefix`,
+3. **An entry in `js/core/course-config.js`** is filled in: `storagePrefix`,
    `supabase.url`, `supabase.publishableKey`, `pushVapidPublicKey` (public half
    from step 4), `quizSettings`, `pinnedMessageId` (once a welcome post exists
    in the new forum), a unique `changelogScope`, and `display`.
@@ -2845,7 +2976,7 @@ forum, paused sync, a cache refill for a new `purge_id`.
    `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` triple.
 5. **A Cloudflare Pages project is created** (`wrangler pages project create`,
    production branch `main`) and named in the course's `pagesProject`. Its
-   address goes in `siteUrl`, in `LOCKDOWN_HOSTS` in `js/lockdown.js` and in
+   address goes in `siteUrl`, in `LOCKDOWN_HOSTS` in `js/exam/lockdown.js` and in
    the hosts of `tools/seb/make_config.py`.
 6. **The site is deployed** with `python minify.py --deploy <id>`.
 7. **Editor keys are created** with `create-editor` (see
@@ -2857,12 +2988,12 @@ forum, paused sync, a cache refill for a new `purge_id`.
 ## What is filled in per course
 
 Nothing is edited by hand when switching courses. Where JavaScript can't read
-`js/course-config.js`, the file has `{{site.…}}` placeholders, filled in by the
+`js/core/course-config.js`, the file has `{{site.…}}` placeholders, filled in by the
 preview, the build and `stage_functions.py`:
 
 | Item | File | Why a placeholder |
 |---|---|---|
-| `data-course` | `index.html`, `offline.html`, `editor/index.html` | It is what `course-config.js` reads to know the course. |
+| `data-course` | `index.html`, `offline.html`, `editor/index.html`, `downloads/index.html`, `privacy.html` | It is what `course-config.js` reads to know the course. |
 | Title, description, address, search and link-preview tags | `index.html` `<head>` | Crawlers (Telegram, Discord, WhatsApp, Google) read raw HTML and never run JavaScript. |
 | `CACHE_NAME` | `sw.js` | A service worker has no page to read the course from. |
 | Names and wording | `downloads/index.html`, `privacy.html`, `favicon/site.webmanifest`, `course/manual.json` | Plain text, no script involved. |
@@ -2885,7 +3016,7 @@ the version is bumped in **three places**:
 1. `js/data/changelog.js` — a new entry at the top
    (`{ version, note, scope }`; indentation is derived from the version).
 2. `version` in `site-version.json`.
-3. `CURRENT_VERSION` in `js/quiz-engine.js`.
+3. `CURRENT_VERSION` in `js/core/update-check.js`.
 
 `minify.py` refuses to build when the three differ. A version bump is also
 what moves open tabs onto new code (banner, then a forced reload after 48 h
@@ -2899,7 +3030,7 @@ asked to reload.
 **Deploy message.** `DEPLOY_MESSAGE` at the top of `js/data/changelog.js` is
 a one-time note for a deploy: when it isn't `''`, it replaces the main-menu
 splash once, the first time the main screen shows after a browser gets the
-deploy, and never again (`takeDeployMessage` in `js/splash.js`). Only
+deploy, and never again (`takeDeployMessage` in `js/home/splash.js`). Only
 browsers that used the site before see it: a first visit marks it as handled
 without showing it. "Before" means the browser already holds the device id
 every visit stores (`<prefix>_forum_device_id`), so cleared site data, a
@@ -2917,7 +3048,7 @@ left open across a deploy can't publish with old code. This relies on one of
 the two numbers being bumped with every release that changes the editor. When `PRECACHE_URLS` in
 `sw.js` changes, `CACHE_NAME` is bumped as well, and a change to Solve-All card
 markup or the render pipeline requires bumping `MATH_CACHE_SCHEMA` in
-`js/math-cache.js`. Changes to the TikZ packages, libraries or preamble, to
+`js/maths/math-cache.js`. Changes to the TikZ packages, libraries or preamble, to
 `figNormalizeSvg` and its helpers, or to TikZJax's scripts change the editor's
 figure build stamp on their own; only a change to TikZJax's TeX data
 (`core.dump.gz`, `tex.wasm.gz`, `tex_files`) needs `FIG_BUILD_VERSION` bumped
@@ -2939,13 +3070,13 @@ modified version over a network (such as a hosted copy of this site) is offered
 its source code. Copyright and attribution notices must be kept.
 
 **Names and logos** (the names "Impulse", "Lumen", "Flux", "Impulsus" and "Lumenus", the site logos drawn by
-`js/logo-wordmark.js` and `js/logo-tumble.js`, and the app icons in `favicon/`)
+`js/top-bar/logo-wordmark.js` and `js/top-bar/logo-tumble.js`, and the app icons in `favicon/`)
 — © 2026 Ansar Seitkali. **Not licensed**: they are not covered by the AGPL or
 any other license here, as section 7(e) of the AGPL allows. Copies and modified
 versions of the code must use a different name and logo, and must not present
 themselves as this site or as connected to it.
 
-**Fan avatars** (the four pixel drawings in `GUEST_FAN_AVATARS`, `js/stats.js`,
+**Fan avatars** (the four pixel drawings in `GUEST_FAN_AVATARS`, `js/screens/stats.js`,
 shown in Stats to visitors without a nickname: Sans and Papyrus from Undertale,
 © Toby Fox, and the Knight in a blue and a red cloak from Hollow Knight, © Team
 Cherry). **Not licensed**: they are not covered by the AGPL or any other license
@@ -2983,6 +3114,6 @@ Rights holders who believe material here is used without permission can
 contact [@Aoi_Kuro](https://t.me/Aoi_Kuro) on Telegram.
 
 On the site, the **Copyright** link next to the changelog button opens the Copyright
-screen (`js/license.js`, `css/license.css`): these statements, then the full
+screen (`js/screens/license.js`, `css/license.css`): these statements, then the full
 text of the AGPL, read from `LICENSE` (the unmodified official text). Keep the
-statements in `index.html`'s `#licenseScreen` in sync with this section.
+statements in `html/screens/license.html` in sync with this section.

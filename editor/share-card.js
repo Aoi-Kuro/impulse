@@ -30,8 +30,8 @@
    ShareCard.toJpeg(card) turns the result into the stored image, and
    ShareCard.linkText() gives the link's title and description.
 
-   Requires MathJax (configured as on the site), js/figure.js,
-   js/solution-render.js, DOMPurify and vendor/html-to-image.
+   Requires MathJax (configured as on the site), js/maths/figure.js,
+   js/maths/solution-render.js, DOMPurify and vendor/html-to-image.
    ─────────────────────────────────────────────────────────────────── */
 
 const ShareCard = (function () {

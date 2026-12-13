@@ -195,7 +195,7 @@
 // <foreignObject>, and the practice site shares an origin with the forum —
 // including the forum's device_secret in localStorage. The reader's browser
 // therefore runs every stored SVG through DOMPurify before inserting it
-// (js/figure.js), and that is the real defence. The scan here is a second,
+// (js/maths/figure.js), and that is the real defence. The scan here is a second,
 // cheaper filter so obviously hostile markup never even lands in the table:
 // if an editor key ever leaked, a bad row would otherwise sit there waiting
 // for a browser with an out-of-date sanitizer. Pending edits in
@@ -204,6 +204,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "jsr:@supabase/server@^1";
+import { randomHex, sha256Hex } from "./_shared/basics.ts";
 
 // Mixed into every editor key hash, so a dump of solution_editors alone is
 // not enough to brute-force keys offline. Generate once with
@@ -254,18 +255,6 @@ type Editor = { id: number; name: string; link: string | null; level: number };
 // editor's name by id (revoked ones too, so old rows still show an owner).
 type Ctx = { db: any; editor: Editor; names: Map<number, string> };
 
-async function sha256Hex(input: string): Promise<string> {
-  const bytes = new TextEncoder().encode(input);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function randomHex(byteLen: number): string {
-  const arr = new Uint8Array(byteLen);
-  crypto.getRandomValues(arr);
-  return Array.from(arr).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 // Length-independent comparison, so a wrong admin key can't be narrowed down
 // by timing. (Editor keys are found by hash lookup, which never compares
 // the key itself.)
@@ -308,7 +297,7 @@ async function resolveEditor(db: any, key: unknown): Promise<Ctx | null> {
 }
 
 // Markup that must never reach a reader's browser. Mirrors the FORBID list
-// in js/figure.js's DOMPurify config — kept deliberately coarse: this is a
+// in js/maths/figure.js's DOMPurify config — kept deliberately coarse: this is a
 // filter against obviously hostile content, not a parser, and the browser's
 // own sanitizer is what actually guarantees safety at render time.
 const SVG_FORBIDDEN = [
@@ -350,7 +339,7 @@ function figureProblem(figure: any): string | null {
     return "figure crop box must be four numbers: x y width height";
   }
   // Optional display scale set in the editor's preview (1 = default size).
-  // Same range as FIG_SCALE_MIN/MAX in js/figure.js.
+  // Same range as FIG_SCALE_MIN/MAX in js/maths/figure.js.
   if (figure.scale !== undefined &&
       (typeof figure.scale !== "number" || !(figure.scale >= 0.25 && figure.scale <= 2))) {
     return "figure scale must be a number between 0.25 and 2";

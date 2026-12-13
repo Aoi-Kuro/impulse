@@ -1,0 +1,17 @@
+    <!-- ── Changelog page (js/screens/changelog.js) ── -->
+    <section class="changelog-page" id="changelogPage" aria-labelledby="changelogTitle">
+      <div class="cl-head">
+        <div class="rd-title-row">
+          <button type="button" class="rd-back" onclick="closeHomeSetup()" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1 class="rd-title" id="changelogTitle">Changelog</h1>
+        </div>
+        <div class="cl-actions">
+          <button type="button" class="cl-chip" id="fieldLinesToggle" aria-pressed="false" aria-label="Field lines" onclick="toggleFieldLines()" title="Show field lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"></path></svg><span class="cl-chip-label">Field lines</span></button>
+          <a class="cl-chip" href="https://github.com/{{site.githubRepo}}" data-github-path="" target="_blank" rel="noopener" title="View source on GitHub">GitHub<svg class="cl-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7"></path><path d="M8 7h9v9"></path></svg></a>
+        </div>
+      </div>
+      <p class="rd-lead">You’re on <strong id="changelogCurrent">—</strong><span id="changelogDate" data-built="" hidden></span>. Newest first.</p>
+      <div class="cl-timeline" id="changelogList">
+        <!-- Rendered by renderChangelog() -->
+      </div>
+    </section>

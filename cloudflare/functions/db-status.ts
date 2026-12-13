@@ -1,6 +1,6 @@
 // Pages Function: /db-status — is the course database on?
 //
-// Answers { "state": "up" | "paused" | "down" }. js/db-status.js asks only
+// Answers { "state": "up" | "paused" | "down" }. js/core/db-status.js asks only
 // after a request to Supabase has failed, so a healthy site never calls this.
 // How the state is told apart: ../shared/database.ts.
 //
@@ -22,7 +22,7 @@ const answer = (state: string) =>
   });
 
 export const onRequest = async (context: { request: Request; waitUntil(p: Promise<unknown>): void }) => {
-  // Not filled in: js/db-status.js reads anything else as "nothing to report".
+  // Not filled in: js/core/db-status.js reads anything else as "nothing to report".
   const course = COURSE;
   if (!course) return answer("unknown");
   const url = new URL("/db-status", context.request.url).href;   // whatever query was sent

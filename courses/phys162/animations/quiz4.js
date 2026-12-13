@@ -1,4 +1,4 @@
-// Figure animations for quiz_4, keyed like course/figures/quiz4.js (see js/figure-anim.js).
+// Figure animations for quiz_4, keyed like course/figures/quiz4.js (see js/maths/figure-anim.js).
 // None for PHYS 162 yet.
 (function () {
   const A = {};

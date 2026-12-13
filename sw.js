@@ -5,7 +5,7 @@
 //      with no internet — a lightweight "you're offline" fallback, not a
 //      full offline-first app shell. See PRECACHE_URLS/CACHE_NAME below.
 //
-//   2. (Phase 4, js/offline-mode.js) Settings > Offline & Sync's "Go
+//   2. (Phase 4, js/core/offline-mode.js) Settings > Offline & Sync's "Go
 //      offline" button downloads the FULL app — course data, quiz images,
 //      every JS/CSS file — into its own cache (OFFLINE_MODE_CACHE_NAME,
 //      completely separate from CACHE_NAME below so a version bump on
@@ -29,9 +29,9 @@
 //
 // A service worker has no `document` to read data-course from, so the course
 // is filled in when the site is served or built (tools/courses.py).
-const CACHE_NAME = '{{site.course}}-offline-v15';
+const CACHE_NAME = '{{site.course}}-offline-v16';
 
-// ── Phase 4: full offline mode (js/offline-mode.js) ──
+// ── Phase 4: full offline mode (js/core/offline-mode.js) ──
 // OFFLINE_MODE_CACHE_NAME must match that file's own copy of the same
 // constant exactly — it's the cache startGoOffline() fills and this file
 // reads from. OFFLINE_MODE_DB_NAME/STORE must match its
@@ -95,7 +95,7 @@ async function respondFullOffline(event) {
   //
   // Google Fonts is the one exception: read-only files with no bearing on
   // "block DB + host requests". Go offline stores them (storeOfflineFonts in
-  // js/offline-mode.js); one it couldn't get falls through to the browser's
+  // js/core/offline-mode.js); one it couldn't get falls through to the browser's
   // own HTTP cache instead of being refused.
   if (FONT_HOSTS.includes(url.hostname)) return respondStoredFont(request);
   if (url.origin !== self.location.origin) {
@@ -132,10 +132,10 @@ const PRECACHE_URLS = [
   // see its own comments. These three need to be cached for that to still
   // work with zero connection.
   'css/style.css',
-  'js/course-config.js',
-  'js/banner-manager.js',
-  'js/themes.js',
-  'js/math-speech.js',
+  'js/core/course-config.js',
+  'js/core/banner-manager.js',
+  'js/core/themes.js',
+  'js/maths/math-speech.js',
   'vendor/mathjax/mathjax-stix2.js',
   'vendor/mathjax/fonts/woff/mjx-stx-ac.woff',
   'vendor/mathjax/fonts/woff/mjx-stx-acb.woff',
@@ -251,7 +251,7 @@ function precacheAll() {
 // ── Purge limit ──
 // Each refill (precacheAll) is ~100 requests, even when they're all empty
 // 304s, and each is still a request. Current pages purge at most once per
-// new version (quiz-engine.js's purgeUpdateCacheAndWait), but a tab still
+// new version (update-check.js's purgeUpdateCacheAndWait), but a tab still
 // running older code purges on every 5-minute poll for as long as it stays
 // open. So a purge within PURGE_MIN_INTERVAL of the last refill is answered
 // without wiping anything. An install's own precache counts as a refill: it
@@ -291,7 +291,7 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((names) => Promise.all(
         // Never touch OFFLINE_MODE_CACHE_NAME here — it's versioned and
-        // managed entirely by js/offline-mode.js's own startGoOffline()/
+        // managed entirely by js/core/offline-mode.js's own startGoOffline()/
         // endOfflineMode(), on a completely different lifecycle than this
         // worker's own install/activate. Deleting it on every activate (as
         // a naive "clean up anything not CACHE_NAME" pass would) would
@@ -311,7 +311,7 @@ self.addEventListener('activate', (event) => {
 // see OWN_PRECACHED) never shows up on the SAME reload that fetches it:
 // reload #1 serves the stale cached copy instantly while quietly re-fetching
 // in the background, and only reload #2 actually serves what just landed in
-// the cache. quiz-engine.js's checkForUpdate() already knows the instant a
+// the cache. update-check.js's checkForUpdate() already knows the instant a
 // real content update exists (site-version.json vs CURRENT_VERSION) -- when it
 // does, it messages this listener to wipe CACHE_NAME before the page
 // reloads, so that one reload's fetches all miss cache and go straight to
@@ -385,7 +385,7 @@ async function routeFetch(event) {
 }
 
 // ── Desktop app: the offline copy, always ──
-// Inside the Impulse / Lumen desktop app, js/offline-mode.js
+// Inside the Impulse / Lumen desktop app, js/core/offline-mode.js
 // (refreshAppOfflineCopy) keeps Go offline's cache filled with the current
 // build and sets the 'app' flag (only ever in the app's own profile, never in
 // a browser). Then the site's own files come from that copy whenever the
@@ -439,7 +439,7 @@ async function respondApp(event) {
 
 // ── Tabs stuck on 12.4.4 or older ──
 // Those builds poll /version.json, renamed to site-version.json since (see
-// VERSION_MANIFEST_URL in js/quiz-engine.js). They get a 404, take it as
+// VERSION_MANIFEST_URL in js/core/update-check.js). They get a 404, take it as
 // "server unavailable" and never hear of an update, so a tab left open stays
 // on old code until someone reloads it by hand. No current page asks for
 // that name, so the request itself marks such a tab: reload it (navigations
@@ -559,7 +559,7 @@ function respondDefault(event) {
 
 // The precached files that are ours rather than vendor art/fonts (see
 // respondDefault), and the paths _headers lets browsers keep without asking.
-const OWN_PRECACHED = ['css/style.css', 'js/course-config.js', 'js/banner-manager.js', 'js/themes.js'];
+const OWN_PRECACHED = ['css/style.css', 'js/core/course-config.js', 'js/core/banner-manager.js', 'js/core/themes.js'];
 const LONG_CACHED = /^(vendor|images|favicon|js\/bundle|css\/bundle)\//;
 const NETWORK_FIRST_TIMEOUT = 3000;
 
@@ -585,7 +585,7 @@ function networkFirst(request) {
 
 // offline.html is served at whatever URL failed to load, not at
 // /offline.html — so a reload of e.g. /editor/ with no connection would
-// resolve its relative css/style.css, js/themes.js, images/offline/*.webp,
+// resolve its relative css/style.css, js/core/themes.js, images/offline/*.webp,
 // course/offline-laws.json and MathJax font URLs against /editor/, none of
 // which are cached, and the page came up completely unstyled. Pinning a
 // <base> to this worker's scope (where sw.js, offline.html and everything
@@ -614,12 +614,12 @@ async function withScopeBase(response) {
 // (post-message.ts's sendMentionPushNotifications, via the Web Push
 // protocol + VAPID), this is only the "show something when it arrives" half.
 
-// Settings > Notifications > "Go silent" (js/settings.js) mirrors its
+// Settings > Notifications > "Go silent" (js/screens/settings.js) mirrors its
 // effective state into this same IndexedDB database/store/key — this is
 // the read side. Can't just check localStorage: a service worker has no
 // access to it at all, and this event in particular is the one case where
 // there might not even be a page open to read it from anyway. Name/store/
-// key must stay in sync with js/settings.js's NOTIF_MUTE_DB_NAME/
+// key must stay in sync with js/screens/settings.js's NOTIF_MUTE_DB_NAME/
 // NOTIF_MUTE_STORE. Resolves false (not muted) on any failure — an
 // unreadable flag should never be the reason a real mention silently never
 // shows up.
@@ -672,7 +672,7 @@ self.addEventListener('push', (event) => {
 
 // Tapping the notification. Two cases: a tab is already open (focus it and
 // hand the click details over via postMessage — see the matching listener
-// in js/push-notifications.js, which opens the right thread without a full
+// in js/forum/push-notifications.js, which opens the right thread without a full
 // reload) or nothing is open (openWindow with the same details folded into
 // a query string, read back out on that fresh page's own load).
 self.addEventListener('notificationclick', (event) => {

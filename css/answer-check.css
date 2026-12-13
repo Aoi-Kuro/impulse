@@ -1,10 +1,10 @@
 /* css/answer-check.css · The answer field and its live preview
-   (js/answer-check.js). Its own file, not part of css/style.css: sw.js
+   (js/problems/answer-check.js). Its own file, not part of css/style.css: sw.js
    serves style.css cache-first, so a style.css change reaches a returning
    visitor one load late, while this file is always fetched fresh. Loaded
    after style.css, so its rules win over any older cached copy. */
 
-/* One field for number and unit ("9.81 m/s^2"), see js/answer-check.js */
+/* One field for number and unit ("9.81 m/s^2"), see js/problems/answer-check.js */
 .answer-input {
   background: var(--bg);
   border: 1px solid var(--border);
@@ -56,7 +56,7 @@
 
 /* Live preview under the focused answer field: the answer as read, or
    what's wrong with it. One box on <body> (cards clip their overflow),
-   placed by js/answer-check.js. */
+   placed by js/problems/answer-check.js. */
 .answer-preview {
   position: fixed;
   z-index: 900;
@@ -84,7 +84,7 @@
 .answer-preview[hidden] { display: none; }
 
 /* The warning added to a checked answer's feedback when it has Cyrillic
-   letters (js/answer-check.js, _withCyrillicWarning). */
+   letters (js/problems/answer-check.js, _withCyrillicWarning). */
 .answer-cyrillic {
   display: block;
   margin-top: 0.2rem;

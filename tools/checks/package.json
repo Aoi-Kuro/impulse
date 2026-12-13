@@ -4,11 +4,11 @@
   "description": "Checks for the site: linter, static tests, answer checker tests and browser tests. Not deployed (minify.py skips tools/).",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "lint": "cd ../.. && node tools/checks/node_modules/eslint/bin/eslint.js -c tools/checks/eslint.config.mjs js editor course courses sw.js",
-    "static": "node --test static/static.test.mjs",
+    "static": "node --test static/static.test.mjs static/edge-functions.test.mjs static/claim-nickname.test.mjs",
     "answers": "node --test ../../vendor-src/pt-answer/test/site.test.mjs",
     "browser": "playwright test",
     "check": "npm run lint && npm run static && npm run answers && npm run browser"

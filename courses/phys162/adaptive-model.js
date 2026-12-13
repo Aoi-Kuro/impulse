@@ -1,5 +1,5 @@
 // Adaptive ML model for this course: written by the smart-practice study
-// (export_empty.py), never edited by hand. Read by js/adaptive.js.
+// (export_empty.py), never edited by hand. Read by js/exam/adaptive.js.
 //
 // Starting model: this course has too few answers to train its own. The
 // learning weights and penalties come from another course's model; problem

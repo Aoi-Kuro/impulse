@@ -1,4 +1,7 @@
-/* ─── Stats Screen ─────────────────────────────────────────────────────────── */
+/* ═══ Stats (js/screens/stats.js) ═══
+   ‹ Stats, the account card with its numbers, the practice-exams note, then
+   the cards: Scores over time, Attempt log, ML guidance, All problems,
+   Topics. The file follows that order; a past attempt is at the end. */
 
 /* Quiz series colors as CSS custom props (reused in JS too) */
 :root {
@@ -23,274 +26,187 @@
   animation: fadeOutPage 0.28s ease forwards;
   pointer-events: none;
 }
+
 /* Idle pause — after 5 minutes with no interaction while this screen is
    open, the Attempt log and Forum & Site panels stop actively refreshing
-   (js/stats.js _statsActivityPing/_armStatsIdleTimer) and their buttons dim
+   (js/screens/stats.js _statsActivityPing/_armStatsIdleTimer) and their buttons dim
    to signal the view has gone stale. Buttons stay fully clickable — using
    one is itself an interaction, so it wakes things back up rather than
-   needing a separate step first. Relies on each button's own existing
-   `transition: all …` (see .sf-chip/.stats-io-btn/.review-btn/.del-btn) to
-   animate the fade both ways. Forum chat polling is untouched by this. */
-#statsScreen.stats-idle .sf-chip,
-#statsScreen.stats-idle .stats-io-btn,
-#statsScreen.stats-idle .review-btn,
-#statsScreen.stats-idle .del-btn {
+   needing a separate step first. Relies on .sf-chip's own
+   `transition: all …` to animate the fade both ways. Forum chat polling is untouched by this. */
+#statsScreen.stats-idle .sf-chip {
   filter: grayscale(1);
   opacity: 0.45;
 }
 
-.stats-wrap {
-  max-width: 860px;
+body { --rd-pop: #2c2c2f; --rd-none: #26262a; --rd-on-mark: #0b0b0c; }
+body.light { --rd-pop: #ffffff; --rd-none: #ececf0; --rd-on-mark: #ffffff; }
+
+#statsScreen .stats-wrap {
   margin: 0 auto;
-  padding: 2rem 1.4rem 4rem;
+  max-width: 860px;
+  padding: 18px 0 calc(48px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-/* ── Header ── */
-.stats-header {
+/* A section with nothing to show (no ML map on a course without a model)
+   leaves its wrapper empty: hidden, so it doesn't add a second gap. */
+#statsScreen .stats-wrap > div:empty { display: none; }
+#statsScreen .stats-title-row { gap: 14px; }
+#statsScreen .stats-title-row .rd-back { width: 34px; height: 34px; }
+#statsScreen .stats-title-row .rd-back svg { width: 18px; height: 18px; }
+@media (min-width: 1000px) {
+  #statsScreen .stats-title-row .rd-back { position: absolute; right: calc(100% + 14px); }
+}
+#statsScreen .stats-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--text);
+}
+#statsScreen .db-offline-box { margin: 0; }
+
+/* Cards */
+#statsScreen .stats-forum-panel,
+#statsScreen .stats-chart-card,
+#statsScreen .stats-table-section {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 24px;
+  border: none;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: none;
+}
+#statsScreen .stats-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1.8rem;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin: 0;
+  padding: 0;
+  border: none;
 }
-.stats-header-left {
+#statsScreen .stats-card-title {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
   display: flex;
   align-items: center;
-  gap: 0.9rem;
+  gap: 8px;
 }
-.stats-title {
-  font-family: var(--mono);
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--text);
-  letter-spacing: 0.02em;
+#statsScreen .stats-card-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+/* Segments: Mode, Last attempt | Best ever, and the sliding set switch. */
+#statsScreen .stats-seg,
+#statsScreen .tp-switch {
+  display: inline-flex;
+  padding: 3px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-seg);
 }
-.stats-subtitle {
-  font-family: var(--mono);
-  font-size: 0.7rem;
+#statsScreen .tp-switch {
+  position: relative;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  display: inline-grid;
+}
+#statsScreen .stats-seg-btn,
+#statsScreen .tp-switch button {
+  height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 980px;
+  background: transparent;
   color: var(--muted);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.stats-close-btn {
-  background: none;
-  border: 1px solid var(--border);
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  padding: 0.38rem 0.6rem;
-  border-radius: calc(6px * var(--radius-mult));
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
+  white-space: nowrap;
 }
-.stats-close-btn:hover { color: var(--text); border-color: var(--text); }
-
-/* ── Legend ── */
-/* Inside .stats-chart-wrap, above the canvas, lined up with the plot area
-   (the canvas's left padding for the y labels, PAD.left in drawChart). */
-.stats-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.2rem;
-  padding: 0 0.6rem 0.7rem;
+#statsScreen .stats-seg-btn[aria-checked="true"] { background: var(--rd-seg-on); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22); }
+/* The set switch: equal-width options, and a pill behind them that slides
+   to the chosen one (--tp-i of --tp-n). The chosen set is the pill and the
+   brighter label; the weight stays the same, since a bolder label made the
+   switch a hair wider for some sets and moved what sits beside it. */
+#statsScreen .tp-switch button { position: relative; z-index: 1; transition: color 0.2s; }
+#statsScreen .tp-switch button[aria-selected="true"] { color: var(--text); }
+#statsScreen .tp-switch-pill {
+  position: absolute;
+  transform: translateX(calc(100% * var(--tp-i)));
+  /* Same length as the card's height animation (_animateHeightChange,
+     0.32s), so the pill and the card settle together. */
+  transition: transform 0.32s cubic-bezier(.4, 0, .2, 1), background-color 0.32s ease;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--tp-n));
+  border-radius: 980px;
+  background: var(--rd-seg-on);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
 }
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  color: var(--muted);
+@media (prefers-reduced-motion: reduce) {
+  #statsScreen .tp-switch-pill { transition: none; }
 }
-.legend-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-/* ── Forum & site stats box ── */
-/* The note under the Forum & Site panel (index.html): the exam screen's
-   info box (css/style.css .filter-info), one line, centred icon. */
-.stats-mode-note { margin-bottom: 1.4rem; align-items: center; }
-.stats-mode-note .filter-info-icon { margin-top: 0; }
-.stats-forum-panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(10px * var(--radius-mult));
-  padding: 1rem 1.1rem 1.2rem;
-  margin-bottom: 1.4rem;
-}
-.sfp-title {
-  font-family: var(--mono);
-  font-size: 0.85rem;
-  font-weight: 600;
+#statsScreen .stats-seg-btn:focus-visible,
+#statsScreen .tp-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#statsScreen .stats-chip-btn {
+  height: 32px;
+  padding: 0 13px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-chip);
   color: var(--text);
-  margin-bottom: 0.9rem;
-  display: flex;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 7px;
+  white-space: nowrap;
 }
+#statsScreen .stats-chip-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--rd-chip) 85%, var(--text)); }
+#statsScreen .stats-chip-btn:disabled { opacity: 0.4; cursor: default; }
+#statsScreen .stats-chip-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#statsScreen .sfp-live-dot { width: 8px; height: 8px; flex-shrink: 0; }
+
+/* You and the site */
+/* The note under the Forum & Site panel (html/screens/stats.html): the exam screen's
+   info box (css/exam.css .filter-info), one line, centred icon. */
+.stats-mode-note .filter-info-icon { margin-top: 0; }
+
 /* Identity row — my avatar + claimed nickname (or "Not registered yet") +
-   join date, with the "my ___" number cells (.sfp-identity-stats) sharing
-   this same row instead of sitting in their own row below a divider —
-   they're both about the same person, so one row reads more clearly than
-   two. flex-wrap lets the stats drop to their own line on narrow screens
-   instead of squeezing the name/avatar. */
-.sfp-identity-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.7rem 1.4rem;
-  margin-bottom: 0.9rem;
-}
+   join date, on one row. */
 .sfp-identity-avatar .forum-message-avatar {
   width: 38px;
   height: 38px;
   margin-top: 0;
-  border-radius: calc(7px * var(--radius-mult));
 }
 .sfp-identity-avatar .forum-message-avatar img.gemini-mark { width: 22px; height: 22px; }
 .sfp-identity-avatar .forum-message-avatar-initials { font-size: 1rem; }
-/* The character an unregistered visitor gets (guestFanAvatarEl, js/stats.js):
+
+/* The character an unregistered visitor gets (guestFanAvatarEl, js/screens/stats.js):
    a deeper box than an identicon's, so the white skulls and masks still show
    on the light theme. */
 .sfp-identity-avatar .guest-fan-avatar { background: color-mix(in srgb, var(--text) 16%, var(--surface)); }
-.sfp-identity-info {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-}
-.sfp-identity-name-row {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.sfp-identity-name {
-  font-family: var(--mono);
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Gear button next to the nickname, opening a small dropdown with the
-   three identity actions as full-text items: Change nickname
-   (openSfpNicknameEditor — also doubles as the initial claim flow if
-   nothing's claimed yet), Your PIN (openForumPinModal), and Exit
-   (openForumExitDeviceModal). Toggled/closed via toggleSfpSettingsMenu /
-   closeSfpSettingsMenu in js/stats.js, same outside-click-to-close pattern
-   as the color theme panel (js/themes.js). PIN and Exit items only mean
-   anything once a nickname is actually claimed, so renderSfpIdentity()
-   hides them (display:none) until then. */
-.sfp-settings-wrap {
-  position: relative;
-  flex: 0 0 auto;
-}
-.sfp-settings-btn {
-  background: none;
-  border: none;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 0.85rem;
-  line-height: 1;
-  padding: 0.2rem 0.3rem;
-  border-radius: calc(4px * var(--radius-mult));
-  transition: all 0.15s;
-}
-.sfp-settings-btn:hover { color: var(--accent); background: rgba(var(--accent-rgb),0.1); }
-.sfp-settings-menu {
-  display: flex;
-  position: absolute;
-  top: calc(100% + 0.3rem);
-  left: 0;
-  z-index: 20;
-  flex-direction: column;
-  min-width: 140px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(7px * var(--radius-mult));
-  box-shadow: 0 4px 24px color-mix(in srgb, var(--shadow) 45%, transparent);
-  padding: 0.3rem;
-  transform-origin: top left;
-  transition: opacity .18s ease, transform .18s cubic-bezier(.2,.7,.3,1), visibility .18s;
-}
-/* Drops from the gear, as the site's other small cards; closes a little faster. */
-.sfp-settings-menu:not(.open) { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-4px) scale(.98); transition-duration: .12s; }
-.sfp-settings-item {
-  text-align: left;
-  background: none;
-  border: none;
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  padding: 0.4rem 0.55rem;
-  border-radius: calc(5px * var(--radius-mult));
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s;
-}
-.sfp-settings-item:hover { color: var(--accent); background: rgba(var(--accent-rgb),0.1); }
-/* Delete account (js/account-delete.js): set apart from the everyday items. */
-.sfp-settings-item-danger { color: var(--wrong); border-top: 1px solid var(--border); border-radius: 0; margin-top: 0.2rem; padding-top: 0.5rem; }
-.sfp-settings-item-danger:hover { color: var(--wrong); background: color-mix(in srgb, var(--wrong) 10%, transparent); }
-.sfp-identity-joined {
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  color: var(--muted);
-}
-/* The two "my ___" lines — pushed to the right edge of the identity row via
-   margin-left:auto (wraps onto its own line first, before it'd ever crowd
-   the avatar/name, thanks to .sfp-identity-row's flex-wrap above). A grid,
-   not independent flex rows per cell — that's what makes both labels start
-   at the same left edge regardless of length, and both values' right edges
-   align regardless of digit count: grid columns share one width across
-   every row, unlike each .sfp-cell sizing itself independently. .sfp-cell
-   itself becomes display:contents so its label/value children act as
-   direct grid items instead of being isolated inside their own box. */
-.sfp-identity-stats {
-  display: grid;
-  grid-template-columns: max-content max-content;
-  row-gap: 0.3rem;
-  column-gap: 0.5rem;
-  margin-left: auto;
-}
-.sfp-identity-stats .sfp-cell {
-  display: contents;
-}
-.sfp-identity-stats .sfp-label {
-  margin-bottom: 0;
-  text-align: left;
-}
-.sfp-identity-stats .sfp-label::after {
-  content: ':';
-}
-.sfp-identity-stats .sfp-value {
-  font-size: 0.95rem;
-  text-align: right;
-}
-.sfp-label {
-  font-family: var(--mono);
-  font-size: 0.65rem;
-  letter-spacing: 0.03em;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-bottom: 0.2rem;
-}
-.sfp-value {
-  font-family: var(--mono);
-  font-size: 1.15rem;
-  font-weight: 600;
-  color: var(--text);
-}
+
 /* Small "live" indicator — reused for both the Attempt log sync dot
    (#attemptsSyncDot) and the Forum & Site panel dot (#sfpLiveDot, now next
    to the panel title): a quiet pulse confirming the panel's data is still
    refreshing, not an alarm. State transitions are driven by
-   _settleLiveDot() in js/attempts-sync.js. */
+   _settleLiveDot() in js/account/attempts-sync.js. */
 .sfp-live-dot {
   width: 7px;
   height: 7px;
@@ -308,17 +224,19 @@
   0%, 100% { opacity: 0.35; transform: scale(0.85); }
   50%      { opacity: 1;    transform: scale(1); }
 }
+
 /* Mid-sync (or queued-but-not-yet-confirmed) — the exact same pulse, just
    gray instead of green. Only background-color is overridden here, so the
    pulse animation is never interrupted going into this state — it just
    morphs color mid-beat. The "stop pulsing entirely" treatment below is
    reserved for states that are genuinely at rest (error/hidden), which is
    also why this class alone is never enough to trigger the animationiteration
-   hand-off in _settleLiveDot (js/attempts-sync.js) — going TO this state
+   hand-off in _settleLiveDot (js/account/attempts-sync.js) — going TO this state
    never needs to wait for anything. */
 .sfp-live-dot.sfp-live-dot-syncing {
   background: var(--muted);
 }
+
 /* Sync failed — solid red, no pulse (a resting "problem" state, not a "still
    working" one; the background poll keeps retrying regardless). Reached only
    via _settleLiveDot()'s "wait for the current pulse cycle to finish, then
@@ -334,6 +252,7 @@
   opacity: 1;
   transform: none;
 }
+
 /* No claimed identity yet — nothing to sync to, so there's nothing to show.
    Also only ever reached via the graceful settle hand-off. */
 .sfp-live-dot.sfp-live-dot-hidden {
@@ -341,182 +260,191 @@
   transform: scale(0.4);
   animation: none;
 }
-
-/* The tally-counter graphic, reused three times in a row (forum
-   participants / visits / quizzes taken — all platform-wide, "everybody"
-   numbers, as opposed to the "my ___" grid above). One shared top divider
-   on the row rather than one per dial. */
-.sfp-dial-row {
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
+#statsScreen .stats-forum-panel { display: flex; flex-direction: column; gap: 20px; }
+#statsScreen .sfp-identity-row {
   flex-wrap: wrap;
-  gap: 1.2rem;
-  border-top: 1px solid var(--border);
-  padding-top: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: none;
 }
-.sfp-dial-wrap {
+#statsScreen .sfp-identity-avatar {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 14px;   /* a rounded square, like the avatars themselves */
+  background: var(--rd-chip);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#statsScreen .sfp-identity-avatar > * { max-width: 62%; max-height: 62%; }
+#statsScreen .sfp-identity-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#statsScreen .sfp-identity-name-row { display: flex; align-items: center; gap: 8px; }
+#statsScreen .sfp-identity-name { font-family: var(--sans); font-size: 19px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#statsScreen .sfp-identity-joined { font-family: var(--sans); font-size: 13px; color: var(--muted); }
+#statsScreen .sfp-settings-wrap {
+  flex: 0 0 auto;
+  position: relative;
+  flex-shrink: 0;
+}
+#statsScreen .sfp-settings-btn {
+  font-size: 0.85rem;
+  line-height: 1;
+  transition: all 0.15s;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--rd-chip);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#statsScreen .sfp-settings-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#statsScreen .sfp-settings-btn:hover { background: color-mix(in srgb, var(--rd-chip) 85%, var(--text)); }
+/* The gear's dropdown with the
+   three identity actions as full-text items: Change nickname
+   (openSfpNicknameEditor — also doubles as the initial claim flow if
+   nothing's claimed yet), Your PIN (openForumPinModal), and Exit
+   (openForumExitDeviceModal). Toggled/closed via toggleSfpSettingsMenu /
+   closeSfpSettingsMenu in js/screens/stats.js; a click outside
+   closes it too. PIN and Exit items only mean
+   anything once a nickname is actually claimed, so renderSfpIdentity()
+   hides them (display:none) until then. */
+#statsScreen .sfp-settings-menu {
+  position: absolute;
+  z-index: 20;
   display: flex;
   flex-direction: column;
+  min-width: 140px;
+  transition: opacity .18s ease, transform .18s cubic-bezier(.2,.7,.3,1), visibility .18s;
+  top: 48px;
+  right: 0;
+  left: auto;
+  width: 200px;
+  padding: 6px;
+  border: none;
+  border-radius: 14px;
+  background: var(--rd-pop);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  transform-origin: top right;
+}
+/* Drops from the gear, as the site's other small cards; closes a little faster. */
+#statsScreen .sfp-settings-menu:not(.open) { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-4px) scale(.98); transition-duration: .12s; }
+#statsScreen .sfp-settings-item {
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+  height: 40px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  text-align: left;
+}
+#statsScreen .sfp-settings-item:hover { background: var(--rd-chip); }
+#statsScreen .sfp-settings-item-danger { margin: 0; padding-top: 0; border-top: none; border-radius: 10px; color: var(--rd-bad); }
+#statsScreen .sfp-settings-item-danger:hover { color: var(--rd-bad); background: var(--rd-bad-bg); }
+#statsScreen .po-count[hidden] { display: none; }
+#statsScreen .sfp-nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+#statsScreen .sfp-cell {
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: none;
+  border-radius: 14px;
+  background: var(--rd-fig);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Delete account (js/account/account-delete.js): set apart from the everyday items. */
+#statsScreen .sfp-label {
+  display: flex;
   align-items: center;
-  flex: 0 1 auto;
+  gap: 0.35rem;
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.35;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--muted);
 }
-.sfp-dial-wrap .sfp-label { justify-content: center; text-align: center; }
-.sfp-dial {
-  width: 132px;
-  height: 141px;
-}
-@media (max-width: 560px) {
-  .sfp-dial-row { gap: 0.5rem; }
-  .sfp-dial-wrap .sfp-label { font-size: 0.58rem; }
-  .sfp-dial { width: 98px; height: 105px; }
-  .sfp-identity-stats { margin-left: 0; }
-}
-
-/* Body/case */
-.sfp-tally-body {
-  fill: var(--surface);
-  stroke: var(--border);
-  stroke-width: 1.5;
-}
-.sfp-tally-shine {
-  fill: var(--text);
-  opacity: 0.06;
-}
-.sfp-tally-grip {
-  stroke: var(--border);
-  stroke-width: 1;
-  opacity: 0.6;
+#statsScreen .sfp-value {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
 }
 
-/* Thumb lever + ring on top */
-.sfp-tally-bracket {
-  stroke: var(--border);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-.sfp-tally-ring {
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 3;
-}
-.sfp-tally-lever {
-  fill: var(--surface);
-  stroke: var(--border);
-  stroke-width: 1.5;
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-}
-/* This is what makes each poll that actually changes the count read as a
-   physical *click* of the thumb lever rather than a silent value swap —
-   only triggered when the displayed digits change (see
-   renderTallyDial in js/stats.js). */
-.sfp-tally-lever-press {
-  animation: sfpTallyPress 0.32s ease;
-}
-@keyframes sfpTallyPress {
-  0%   { transform: translateY(0); }
-  40%  { transform: translateY(3px); }
-  100% { transform: translateY(0); }
-}
+#statsScreen .stats-mode-note { margin: 0; display: flex; align-items: center; gap: 8px; font-family: var(--sans); font-size: 13px; color: var(--muted); }
+#statsScreen .stats-mode-note svg { width: 15px; height: 15px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 
-/* Digit window */
-.sfp-tally-window {
-  fill: var(--bg);
-  stroke: var(--border);
-  stroke-width: 1.5;
-}
-.sfp-tally-divider {
-  stroke: var(--border);
-  stroke-width: 1;
-  opacity: 0.5;
-}
-.sfp-tally-wheel {
-  fill: var(--surface);
-  stroke: var(--border);
-  stroke-width: 1.5;
-}
-.sfp-tally-count {
-  font-family: var(--mono);
-  font-size: 1.05rem;
-  font-weight: 700;
-  fill: var(--text);
-}
-.sfp-tally-count-pulse {
-  animation: sfpCountPulse 0.5s ease;
-}
-@keyframes sfpCountPulse {
-  0%   { fill: var(--accent); }
-  100% { fill: var(--text); }
-}
+/* Scores over time */
 
-/* ── Chart ── */
-.stats-chart-wrap {
-  position: relative;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(10px * var(--radius-mult));
-  padding: 1rem 0.5rem 0.5rem;
-  margin-bottom: 1.4rem;
-  overflow: hidden;
+#statsScreen .stats-set-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#statsScreen .stats-set-chip {
+  height: 32px;
+  padding: 0 12px;
+  border: 1.5px solid var(--chip-color);
+  border-radius: 980px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
-/* One card for the chart and its filters (index.html): the two keep their
-   own padding, lose their own frames, and a line divides them. */
-.stats-chart-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(10px * var(--radius-mult));
-  margin-bottom: 1.4rem;
-}
-.stats-chart-card > .stats-chart-wrap,
-.stats-chart-card > .stats-filters {
-  background: none;
-  border: 0;
-  border-radius: 0;
-  margin-bottom: 0;
-}
-.stats-chart-card > .stats-filters { border-top: 1px solid var(--border); }
-#statsChart {
-  display: block;
-  width: 100%;
-  height: 240px;
-  cursor: crosshair;
-}
+#statsScreen .stats-set-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--chip-color); }
+#statsScreen .stats-set-chip[aria-pressed="false"] { border-color: var(--rd-line); color: var(--muted); }
+#statsScreen .stats-set-chip[aria-pressed="false"] .stats-set-dot { opacity: 0.3; }
+#statsScreen .stats-chart-wrap { position: relative; overflow: hidden; height: 250px; margin: 14px 0 0; padding: 0; border: none; background: none; }
+#statsScreen .stats-chart-wrap canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
 /* Nothing to plot: the card shows only the empty message (.stats-empty, as
    the Attempt log's), no grid or axes. */
 .stats-chart-empty[hidden] { display: none; }
-.stats-chart-wrap.is-empty .stats-legend,
-.stats-chart-wrap.is-empty #statsChart,
-.stats-chart-wrap.is-empty .chart-tooltip { display: none; }
-.chart-tooltip {
+#statsScreen .stats-chart-wrap.is-empty { height: auto; }
+#statsScreen .stats-chart-wrap.is-empty canvas,
+#statsScreen .stats-chart-wrap.is-empty .chart-tooltip { display: none; }
+#statsScreen .chart-tooltip {
   position: absolute;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: calc(6px * var(--radius-mult));
   padding: 0.4rem 0.65rem;
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  color: var(--text);
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.12s;
   white-space: nowrap;
   z-index: 10;
+  border: none;
+  border-radius: 10px;
+  background: var(--rd-pop);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
 }
-.chart-tooltip.visible { opacity: 1; }
+#statsScreen .chart-tooltip.visible { opacity: 1; }
+#statsScreen .stats-empty { padding: 22px 0 8px; font-family: var(--sans); font-size: 13px; color: var(--muted); text-align: center; }
 
-/* ── Filters ── */
-.stats-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem 1.4rem;
-  align-items: center;
-  margin-bottom: 1.4rem;
-  padding: 0.9rem 1rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(8px * var(--radius-mult));
-}
+/* The filter chips */
 .sf-group {
   display: flex;
   align-items: center;
@@ -548,54 +476,630 @@
   border-color: var(--chip-color, var(--accent));
   color: var(--chip-color, var(--accent));
 }
-.sf-chip.mode-active {
-  background: rgba(var(--accent-rgb),0.12);
-  border-color: var(--accent);
-  color: var(--accent);
+
+/* Attempt log */
+#statsScreen .stats-table-section {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
-.sf-divider {
-  width: 1px;
-  height: 1.2rem;
-  background: var(--border);
-  margin: 0 0.2rem;
+#statsScreen .stats-table-section > .stats-card-head { margin-bottom: 4px; }
+#statsScreen .attempt-log-scroll { position: relative; overflow: hidden; transition: max-height 0.35s ease; }
+#statsScreen .al-row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rd-line);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+#statsScreen .al-row:last-child { border-bottom: none; }
+#statsScreen .al-score {
+  width: 64px;
+  text-align: right;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+#statsScreen .al-score.is-good { color: var(--rd-good); }
+#statsScreen .al-score.is-low { color: var(--rd-bad); }
+#statsScreen .al-max { font-size: 12px; color: var(--muted); }
+#statsScreen .al-what { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#statsScreen .al-set { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--text); }
+#statsScreen .al-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; }
+#statsScreen .al-when { font-size: 12px; color: var(--muted); }
+#statsScreen .al-when .attempt-not-synced { display: inline; margin: 0; color: var(--rd-part); font-size: 12px; }
+#statsScreen .al-dur { width: 52px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#statsScreen .al-actions { display: flex; align-items: center; gap: 4px; }
+#statsScreen .al-del {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#statsScreen .al-del:hover { color: var(--rd-bad); background: var(--rd-bad-bg); }
+#statsScreen .al-del svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Mode badge */
+#statsScreen .mode-lock {
+  color: var(--muted);
+  margin-left: 2px;
+  font-size: 12px;
+}
+#statsScreen .attempt-log-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 84px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--surface));
 }
 
-/* ── IO button ──
-   Lives inline in the attempt-log table header now (stats-table-header-right,
-   below) rather than its own row above the table — see renderTable() in
-   js/stats.js. Sized down from the old standalone version to sit comfortably
-   next to the row count. */
-.stats-io-btn {
-  background: var(--surface);
-  border: 1px solid var(--border);
+/* Attempt log preview collapse — only set to a fixed max-height (inline,
+   js/screens/stats.js) when there are more than ATTEMPT_LOG_PREVIEW_COUNT rows and
+   the log hasn't been expanded yet; otherwise this is just a plain
+   passthrough wrapper. */
+#statsScreen .attempt-log-showall-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  cursor: pointer;
+  transition: all 0.18s;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 980px;
+  background: var(--rd-chip);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+
+/* "not synced" — sits under the date/time cell (renderTable, js/screens/stats.js)
+   for any attempt that hasn't made it to the server yet (no connection at
+   the time it was recorded, or sync hasn't run since). Small and quiet —
+   this is informational, not an error the person needs to act on, since
+   the Sync button/next panel-open already covers retrying it. */
+.attempt-not-synced {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* ML guidance */
+
+/* Adaptive ML card under Problems (js/screens/stats.js renderAdaptiveMap): one
+   set's chance map at a time (js/exam/adaptive.js adaptiveProblemMapHtml):
+   legend with each group's share, one split bar, then a row of squares per
+   topic. Five groups from the theme's own colours: wrong for hard, a
+   neutral middle, accent for very likely. These are for the chance line on
+   the Solution screen; Stats and the hover box have their own set below. */
+.am-b0 { background: var(--wrong); }
+.am-b1 { background: color-mix(in oklab, var(--wrong) 45%, var(--am-n)); }
+.am-b2 { background: var(--am-n); }
+.am-b3 { background: color-mix(in oklab, var(--accent) 45%, var(--am-n)); }
+.am-b4 { background: var(--accent); }
+.am-key { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 3px; position: relative; flex-shrink: 0; }
+
+/* The key (js/exam/adaptive.js adaptiveProblemMapHtml) comes twice and the card's
+   width picks one: wide, a column beside the map (groups top to bottom with
+   a vertical share bar, Solved / Missed at its foot); narrow, five tiles
+   above the map with Solved / Missed under it. */
+.am-vbar span { min-height: 3px; }
+.am-side-item b { margin-left: auto; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.am-side-marks span, .am-foot-marks span { display: inline-flex; align-items: center; gap: 0.45rem; }
+.am-tiles, .am-foot-marks { display: none; }
+.am-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--rd-line); }
+.am-tile { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem;
+  background: var(--bg); border: 1px solid var(--border); border-radius: calc(8px * var(--radius-mult)); padding: 0.55rem 0.55rem 0.6rem; }
+
+/* The colour as a short strip on top, then the share, then the name. */
+.am-tile .am-key { width: 1.3rem; height: 0.3rem; border-radius: 99px; margin-bottom: 0.25rem; }
+.am-tile b { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.am-tile span { font-size: 0.68rem; line-height: 1.25; color: var(--muted); }
+.am-foot-marks { justify-content: flex-end; gap: 1rem; font-size: 0.72rem; color: var(--muted); padding-top: 0.8rem; border-top: 1px solid var(--rd-line); }
+
+/* The figures under the map, below a line: a ring each, value and name
+   beside it (js/exam/adaptive.js adaptiveProblemMapHtml). */
+.am-stat > div { display: flex; flex-direction: column; gap: 0.1rem; }
+.am-ring-fg { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
+.am-solved::after, .am-mark-solved::after {
+  content: ""; position: absolute; border-radius: 50%;
+}
+.am-missed::after, .am-mark-missed::after {
+  content: ""; position: absolute; border-radius: 50%; border: 2px solid var(--text);
+}
+
+#statsScreen .am-section { margin: 0; }
+#statsScreen .am-body { padding: 18px 0 0; }
+#statsScreen .am-title-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--rd-chip);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#statsScreen .am-title-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#statsScreen .am-title-icon svg circle { fill: currentColor; stroke: none; }
+#statsScreen .am {
+  --am-n: color-mix(in oklab, var(--text) 10%, var(--surface));
+  display: flex;
+  flex-direction: column;
+  container: am / inline-size;
+  gap: 18px;
+  font-family: var(--sans);
+}
+:is(#statsScreen, .am-tip) .am-b4 { background: #5aa9ff; }
+:is(#statsScreen, .am-tip) .am-b3 { background: rgba(41, 151, 255, 0.55); }
+:is(#statsScreen, .am-tip) .am-b2 { background: #2a2a2e; }
+:is(#statsScreen, .am-tip) .am-b1 { background: rgba(255, 105, 97, 0.5); }
+:is(#statsScreen, .am-tip) .am-b0 { background: #ff6961; }
+body.light :is(#statsScreen, .am-tip) .am-b4 { background: #0071e3; }
+body.light :is(#statsScreen, .am-tip) .am-b3 { background: rgba(0, 113, 227, 0.45); }
+body.light :is(#statsScreen, .am-tip) .am-b2 { background: #e3e3e8; }
+body.light :is(#statsScreen, .am-tip) .am-b1 { background: rgba(215, 0, 21, 0.4); }
+body.light :is(#statsScreen, .am-tip) .am-b0 { background: #d70015; }
+
+#statsScreen .am-main { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 24px; }
+#statsScreen .am-rows { display: flex; flex-direction: column; gap: 4px; }
+#statsScreen .am-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; align-items: start; padding: 4px 0; }
+#statsScreen .am-name { font-size: 13px; line-height: 18px; color: var(--text); }
+#statsScreen .am-cells { display: flex; flex-wrap: wrap; gap: 4px; }
+#statsScreen .am-cell { position: relative; cursor: pointer; width: 18px; height: 18px; border-radius: 5px; }
+#statsScreen .am-solved::after { inset: 6px; background: #ffffff; opacity: 1; }
+#statsScreen .am-missed::after { inset: 4.5px; border: 2px solid #ffffff; opacity: 1; }
+#statsScreen .am-side { display: flex; gap: 14px; border: none; padding: 0; }
+#statsScreen .am-vbar {
+  display: flex;
+  flex-direction: column-reverse;
+  overflow: hidden;
+  width: 8px;
+  gap: 0;
+  border-radius: 980px;
+}
+#statsScreen .am-side-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   color: var(--muted);
+  gap: 9px;
+  font-size: 13px;
+}
+#statsScreen .am-side-item { display: flex; align-items: center; gap: 9px; }
+#statsScreen .am-side-item .am-key { width: 13px; height: 13px; border-radius: 4px; }
+#statsScreen .am-side-marks {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rd-line);
+}
+#statsScreen .am-mark-solved, #statsScreen .am-mark-missed { width: 13px; height: 13px; border-radius: 4px; background: var(--rd-chip); }
+#statsScreen .am-mark-solved::after { inset: 4px; background: var(--text); opacity: 1; }
+#statsScreen .am-mark-missed::after { inset: 2.5px; border-width: 1.5px; border-color: var(--text); opacity: 1; }
+#statsScreen .am-stats { display: flex; flex-wrap: wrap; gap: 16px 40px; padding-top: 18px; border-top: 1px solid var(--rd-line); }
+#statsScreen .am-stat { display: flex; align-items: center; gap: 12px; }
+#statsScreen .am-ring { flex-shrink: 0; width: 44px; height: 44px; }
+#statsScreen .am-ring-bg { fill: none; stroke-width: 5; stroke: color-mix(in srgb, var(--text) 10%, transparent); }
+#statsScreen .am-stat + .am-stat .am-ring-fg { stroke: var(--muted); }
+#statsScreen .am-stat b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1;
+}
+#statsScreen .am-stat small { color: var(--muted); margin-left: 0.05rem; font-size: 14px; font-weight: 400; }
+#statsScreen .am-stat span { color: var(--muted); font-size: 12px; }
+
+/* Light theme: the pale "Fair stretch" squares get dark marks. */
+body.light #statsScreen .am-b2.am-solved::after { background: var(--text); }
+body.light #statsScreen .am-b2.am-missed::after { border-color: var(--text); }
+
+/* When the card is narrow the tiles replace the legend and the rows take
+   the whole width; the legend's 190px column would otherwise stay as empty
+   space. */
+@container am (max-width: 640px) {
+  #statsScreen .am-main { grid-template-columns: minmax(0, 1fr); }
+  #statsScreen .am-side { display: none; }
+  .am-tiles { display: grid; }
+  .am-foot-marks { display: flex; }
+  #statsScreen .am-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .am-stat { min-width: 0; }
+  .am-stat span { line-height: 1.25; }
+}
+
+/* Hover box of a square (js/exam/adaptive.js _adaptiveMapTipShow): the
+   site's floating card, as the figure credits (.fig-attr-tip), fixed to the
+   pointer. */
+.am-tip {
+  /* The box sits outside .am (on body), so it needs the neutral too. */
+  --am-n: color-mix(in oklab, var(--text) 10%, var(--surface));
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  color: var(--text);
+  opacity: 0;
+  min-width: 200px;
+  padding: 12px 14px;
+  border: 1px solid var(--rd-line);
+  border-radius: 14px;
+  background: var(--rd-float);
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.35);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.45;
+  transform: translateY(-3px) scale(.98);
+  transition: opacity .16s ease, transform .16s cubic-bezier(.2,.7,.3,1);
+}
+.am-tip.visible {
+  opacity: 1;
+  transform: none;
+}
+body.light .am-tip { box-shadow: 0 14px 44px rgba(0, 0, 0, 0.12); }
+.am-tip-head { white-space: nowrap; font-size: 14px; color: var(--text); }
+.am-tip-head b { font-weight: 600; }
+.am-tip-group { display: flex; align-items: center; gap: 7px; margin: 4px 0 8px; font-size: 12px; color: var(--muted); }
+.am-tip .am-key { width: 10px; height: 10px; border-radius: 3px; }
+.am-tip-row { display: flex; justify-content: space-between; gap: 1.2rem; padding: 3px 0; font-size: 12px; }
+.am-tip-row span { color: var(--muted); }
+.am-tip-row b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.am-tip-status { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rd-line); font-size: 12px; color: var(--muted); }
+
+/* All problems */
+/* The legend and its swatches are also in the Entire set's overview
+   (css/entire-set.css); Stats sets its own sizes below. Gray, neutral "no data yet" pill — sits alongside .score-box-correct/
+   -partial/-wrong (css/exam.css) as the fourth state this view needs that
+   nothing else does. */
+.score-box-unattempted {
+  background: var(--border);
+  color: var(--muted);
+}
+.problems-overview-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+  margin-bottom: 1rem;
   font-family: var(--mono);
   font-size: 0.72rem;
-  padding: 0.32rem 0.7rem;
-  border-radius: calc(6px * var(--radius-mult));
+  color: var(--muted);
+}
+.po-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.po-legend-swatch {
+  width: 1.1rem !important;
+  height: 1.1rem !important;
+  min-width: 0;
+  padding: 0 !important;
+}
+
+/* Boxes here fill their grid cell instead of the fixed ch-based width
+   .score-box normally uses (css/exam.css) — the grid itself, not the
+   content, is what keeps every box the same size in this view. */
+.problems-overview-grid .score-box:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+#statsScreen .problems-overview-section {
+  container: po-card / inline-size;
+  margin: 0;
+}
+#statsScreen .problems-overview-body { padding: 14px 0 0; display: flex; flex-direction: column; gap: 12px; }
+#statsScreen .problems-overview-legend { margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-family: var(--sans); font-size: 12px; color: var(--muted); }
+#statsScreen .po-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+#statsScreen .po-legend-swatch { width: 10px; height: 10px; border: none; border-radius: 3px; }
+
+/* Column count is set inline per-grid via --po-cols (js/screens/stats.js), snapped
+   to a "round" multiple of 5 (5/10/15/20/25/30…) rather than however many
+   happen to exactly tile the container at the box's natural width — a grid
+   (not flex-wrap) so every row has exactly
+   that many equal-width columns, ragged only on the final row. */
+#statsScreen .problems-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--po-cols, 10), minmax(0, 1fr));
+  gap: 4px;
+}
+#statsScreen .problems-overview-grid .score-box {
+  width: 100%;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.3s ease, color 0.3s ease, transform 0.12s, filter 0.12s;
+  aspect-ratio: 1;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#statsScreen .score-box-correct { background: var(--rd-good); color: var(--rd-on-mark); }
+#statsScreen .score-box-partial { background: var(--rd-part); color: var(--rd-on-mark); }
+#statsScreen .score-box-wrong { background: var(--rd-bad); color: var(--rd-on-mark); }
+#statsScreen .score-box-unattempted { background: var(--rd-none); color: var(--muted); border: none; }
+
+/* Every set's count stacked in one cell, only the chosen one shown: the
+   cell is as wide as the widest, so the toggle beside it never moves. */
+.po-count { display: inline-grid; justify-items: end; }
+.po-count > span { grid-area: 1 / 1; visibility: hidden; }
+.po-count > span.on { visibility: visible; }
+
+/* A phone: the same two lines, with the count shortened to "34/150" so it
+   still fits beside Last/Best. */
+@container po-card (max-width: 330px) {
+  .po-count-word { display: none; }
+}
+
+/* Topics (renderTopicPerformance in js/screens/stats.js): one row per topic. The
+   .tp-*-rd and .tp-rd-* rules are the card here; the two-bar rows (top
+   average, bottom best) are "Topics in this attempt" on the Random N result
+   screen, under the "Last attempts" panel (whose look they share). */
+.attempt-topics-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 0.9rem;
+  margin-bottom: 0.4rem;
+}
+.tp-group[hidden] { display: none; }
+
+/* The newly chosen quiz's rows fade in while the card's height animates. */
+.tp-group.tp-enter { animation: tpEnter 0.32s ease both; }
+@keyframes tpEnter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .tp-group.tp-enter { animation: none; }
+}
+.tp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 15.5rem) minmax(0, 1fr) 2.8rem;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.5rem 0 0.3rem;          /* room above for the mean marker */
+}
+.tp-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+.tp-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "N = …" beside each line, while hovering the row (mouse only, below):
+   top = answers behind the average and its interval, bottom = problems
+   tried behind the best. Each sits level with its own bar. */
+.tp-ns { display: none; }
+.tp-ns span {
+  display: block;
+  height: 10.5px;
+  line-height: 10.5px;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tp-ns i { font-family: 'STIX Two Text', Georgia, serif; font-size: 0.74rem; color: var(--text); }
+.tp-bars { display: flex; flex-direction: column; gap: 3px; }
+.tp-track {
+  position: relative;
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--border) 75%, transparent);
+  /* Visible, so the interval's end caps can reach past the bar; the fill
+     keeps its own rounded ends (border-radius: inherit). */
+  overflow: visible;
+}
+.tp-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.5s ease;
+}
+
+/* The two theme accents: average (accent 1) and best (accent 2). */
+.tp-avg { background: var(--accent); }
+.tp-best { background: var(--accent2); }
+
+/* 95% interval of the average, as an error bar |———|: a 1px line from the
+   lower to the upper bound through the middle of the bar, and 2px caps at
+   both ends reaching 4px past the bar. Drawn as an SVG over the track
+   (js/screens/stats.js, ciSvg) so strokes snap to whole pixels: every cap is the
+   same width, wherever it lands. Solid white at night and solid black by
+   day, for full contrast; opaque, so where a cap meets the line nothing
+   doubles up. */
+.tp-section, .attempt-topics-panel { --tp-ci-color: #fff; }
+body.light .tp-section, body.light .attempt-topics-panel { --tp-ci-color: #000; }
+.tp-ci {
+  position: absolute;
+  left: 0;
+  top: -4px;
+  width: 100%;
+  height: calc(100% + 8px);
+  overflow: visible;                 /* a cap at 0% or 100% isn't cut in half */
+  pointer-events: none;
+}
+.tp-ci path { fill: none; stroke: var(--tp-ci-color); }
+.tp-ci .tp-ci-line { stroke-width: 1px; }
+.tp-ci .tp-ci-cap { stroke-width: 2px; }
+
+/* ▼ above the average bar, its tip on the bar's top edge at the mean. */
+.tp-mean {
+  position: absolute;
+  bottom: 100%;
+  width: 0;
+  height: 0;
+  margin-bottom: 1px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--tp-ci-color);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Legend: the same |—| in miniature. */
+.tp-key-ci {
+  height: 8px;
+  border-left: 2px solid var(--tp-ci-color);
+  border-right: 2px solid var(--tp-ci-color);
+  background: linear-gradient(var(--tp-ci-color), var(--tp-ci-color)) center / 100% 1px no-repeat;
+  box-sizing: border-box;
+}
+.tp-vals {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  line-height: 1.2;
+  color: var(--muted);
+  text-align: right;
+}
+.tp-legend {
   display: flex;
   align-items: center;
   gap: 0.35rem;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--muted);
 }
-.stats-io-btn:hover { color: var(--text); border-color: var(--accent); }
-.stats-io-btn.danger:hover { color: var(--wrong); border-color: var(--wrong); }
-.stats-io-btn:disabled { cursor: default; opacity: 0.5; }
-.stats-io-btn:disabled:hover { color: var(--muted); border-color: var(--border); }
+.tp-key {
+  display: inline-block;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  margin-left: 0.45rem;
+}
 
-/* Import merge modal */
+/* Hover (mouse only — phones and tablets keep the plain layout): the row
+   under the pointer gets thicker bars, a bold name and bigger, brighter
+   percentages, and the other rows of that quiz fade back. The bar area has
+   a fixed height that already fits the thicker bars, so they grow in place
+   and the rows never move under the pointer. */
+@media (hover: hover) and (pointer: fine) {
+  /* One more column, between the bars and the percentages, for the two
+     "N = …" — its space is always reserved, only its text appears on hover. */
+  .tp-row { grid-template-columns: minmax(0, 15.5rem) minmax(0, 1fr) 4.2rem 2.8rem; transition: opacity 0.18s ease; }
+  /* Bar area: fixed 25px — room for two 9px bars 7px apart on hover — so
+     the hovered row grows in place and nothing moves under the pointer.
+     The N labels and the percentages use the same 25px box, 9px lines and
+     gap, so each stays level with its own bar. */
+  .tp-ns {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    height: 25px;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.18s ease, visibility 0s linear 0.18s, gap 0.18s ease;
+  }
+  .tp-ns span { height: 9px; line-height: 9px; }
+  .tp-row:hover .tp-ns { visibility: visible; opacity: 1; gap: 7px; transition: opacity 0.18s ease, visibility 0s, gap 0.18s ease; }
+  .tp-bars { height: 25px; justify-content: center; transition: gap 0.18s ease; }
+  .tp-track { transition: height 0.18s ease; }
+  .tp-vals { justify-content: center; height: 25px; gap: 3px; transition: color 0.18s ease, font-size 0.18s ease, gap 0.18s ease; }
+  .tp-vals span { height: 9px; line-height: 9px; }
+  .tp-name { transition: color 0.18s ease; }
+  .tp-group:has(.tp-row:hover) .tp-row:not(:hover) { opacity: 0.4; }
+  .tp-row:hover .tp-bars { gap: 7px; }            /* the two focused lines move apart */
+  .tp-row:hover .tp-track { height: 9px; }
+  .tp-row:hover .tp-name-text { font-weight: 600; }
+  .tp-row:hover .tp-vals { font-size: 0.7rem; color: var(--text); gap: 7px; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  .tp-row, .tp-track, .tp-name, .tp-vals, .tp-bars, .tp-ns { transition: none; }
+}
+
+@media (max-width: 600px) {
+  .tp-ns { display: none; }          /* no room for the N column on narrow screens */
+  .tp-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.6rem; gap: 0.6rem; }
+}
+#statsScreen .tp-section {
+  container: tp-card / inline-size;
+  margin: 0;
+}
+#statsScreen .tp-body { padding: 6px 0 0; }
+.tp-legend-rd { display: inline-flex; gap: 14px; font-family: var(--sans); font-size: 12px; color: var(--muted); }
+.tp-legend-rd > span { display: inline-flex; align-items: center; gap: 6px; }
+.tp-key-bar { width: 14px; height: 4px; border-radius: 2px; background: var(--accent); }
+.tp-key-tick { width: 2px; height: 12px; background: var(--text); }
+.tp-row-rd {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rd-line);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+.tp-group > .tp-row-rd:last-child { border-bottom: none; }
+.tp-rd-name { flex: 1 1 200px; min-width: 0; font-family: var(--sans); font-size: 14px; color: var(--text); }
+.tp-rd-track { position: relative; flex: 2 1 200px; height: 6px; border-radius: 980px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.tp-rd-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 980px; background: var(--accent); }
+.tp-rd-best { position: absolute; top: -4px; width: 2px; height: 14px; margin-left: -1px; background: var(--text); }
+
+.tp-rd-vals { flex: 0 0 96px; text-align: right; font-family: var(--sans); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tp-rd-vals > span { color: var(--text); }
+
+/* Narrow screens */
+@media (max-width: 859px) {
+  #statsScreen .sfp-nums { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 599px) {
+  #statsScreen .stats-wrap { padding-top: 8px; gap: 14px; }
+  #statsScreen .stats-title { font-size: 24px; }
+  #statsScreen .stats-forum-panel,
+  #statsScreen .stats-chart-card,
+  #statsScreen .stats-table-section { padding: 18px; border-radius: 16px; }
+  #statsScreen .sfp-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #statsScreen .sfp-value { font-size: 24px; }
+  #statsScreen .al-score { width: 52px; font-size: 18px; }
+  #statsScreen .am-main { grid-template-columns: minmax(0, 1fr); }
+  #statsScreen .am-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .tp-rd-vals { flex-basis: auto; }
+}
+
+/* Import window (js/screens/stats.js) */
 .stats-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: color-mix(in srgb, var(--backdrop, var(--shadow)) calc(0.6 * 100%), transparent);
+  background: color-mix(in srgb, var(--shadow) calc(0.6 * 100%), transparent);
   z-index: 3000;
   display: flex;
   align-items: center;
   justify-content: center;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.18s;
 }
 .stats-modal-backdrop.visible { opacity: 1; pointer-events: all; }
 .stats-modal-box {
@@ -645,783 +1149,12 @@
 }
 .stats-modal-btn.primary:hover { opacity: 0.85; }
 
-/* ── All-problems overview (score-box grid) ──────────────────────────────── */
-/* Gray, neutral "no data yet" pill — sits alongside .score-box-correct/
-   -partial/-wrong (css/style.css) as the fourth state this view needs that
-   nothing else does. */
-.score-box-unattempted {
-  background: var(--border);
-  color: var(--muted);
-}
-
-.problems-overview-section {
-  margin-top: 1.4rem;
-}
-
-/* ── Topic performance (renderTopicPerformance in js/stats.js) ──
-   One row per topic: name | two thin bars (top average, bottom best) |
-   their percentages. Quizzes are separated by a gap and a dashed rule. */
-.tp-section { margin-top: 1.4rem; }
-/* "Topics in this attempt" on the Random N result screen: the same rows,
-   under the "Last attempts" panel (whose look it shares). */
-.attempt-topics-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.4rem 0.9rem;
-  margin-bottom: 0.4rem;
-}
-.attempt-topics-head .recent-attempts-header { margin-bottom: 0; }
-.tp-body { padding: 0.9rem 1.2rem 1.1rem; }
-.tp-group[hidden] { display: none; }
-/* The newly chosen quiz's rows fade in while the card's height animates. */
-.tp-group.tp-enter { animation: tpEnter 0.32s ease both; }
-@keyframes tpEnter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-/* Header: title · quiz switch · legend; wraps on narrow screens. */
-.tp-header { flex-wrap: wrap; gap: 0.6rem 0.9rem; }
-/* The Topics card's own header: the title on the left, the legend and then
-   the set switch at the far right (as in the Problems and Adaptive ML
-   cards). Narrower cards: title and switch, then the legend on a line of
-   its own, decided by the card's width (container query), not its text. */
-.tp-section { container: tp-card / inline-size; }
-.tp-section > .stats-table-header.tp-header:not(.po-header) {
-  display: grid;
-  grid-template-columns: auto 1fr auto auto;
-  grid-template-areas: "title . legend switch";
-  align-items: center;
-  justify-content: normal;
-}
-.tp-section > .tp-header:not(.po-header) > .stats-table-title { grid-area: title; }
-.tp-section > .tp-header:not(.po-header) > .tp-legend { grid-area: legend; }
-.tp-section > .tp-header:not(.po-header) > .tp-switch { grid-area: switch; justify-self: end; }
-@container tp-card (max-width: 620px) {
-  .tp-section > .stats-table-header.tp-header:not(.po-header) {
-    grid-template-columns: 1fr auto;
-    grid-template-areas: "title switch" "legend legend";
-  }
-}
-/* Sliding quiz switch: equal-width options, and a pill behind them that
-   slides to the chosen one (--tp-i of --tp-n) in that quiz's colour. */
-.tp-switch {
-  position: relative;
-  display: inline-grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: calc(14px * var(--radius-mult));
-  background: var(--bg);
-}
-.tp-switch-pill {
-  position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  width: calc((100% - 4px) / var(--tp-n));
-  transform: translateX(calc(100% * var(--tp-i)));
-  border-radius: calc(12px * var(--radius-mult));
-  background: color-mix(in srgb, var(--tp-color) 24%, transparent);
-  /* Same length as the card's height animation (_animateHeightChange,
-     0.32s), so the pill and the card settle together. */
-  transition: transform 0.32s cubic-bezier(.4, 0, .2, 1), background-color 0.32s ease;
-}
-.tp-switch button {
-  position: relative;
-  z-index: 1;
-  background: none;
-  border: 0;
-  cursor: pointer;
-  padding: 0.28rem 0.75rem;
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  color: var(--muted);
-  white-space: nowrap;
-  transition: color 0.2s;
-}
-.tp-switch button:hover { color: var(--text); }
-/* The chosen set is the pill and the brighter label; the weight stays the
-   same, since a bolder label made the switch a hair wider for some sets and
-   moved what sits beside it. */
-.tp-switch button[aria-selected="true"] { color: var(--text); }
-@media (prefers-reduced-motion: reduce) {
-  .tp-switch-pill { transition: none; }
-  .tp-group.tp-enter { animation: none; }
-}
-.tp-group-head { margin-bottom: 0.45rem; }
-.tp-row {
-  display: grid;
-  grid-template-columns: minmax(0, 15.5rem) minmax(0, 1fr) 2.8rem;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.5rem 0 0.3rem;          /* room above for the mean marker */
-}
-.tp-name {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5em;
-  min-width: 0;
-  font-size: 0.82rem;
-  color: var(--text);
-}
-.tp-name-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* "N = …" beside each line, while hovering the row (mouse only, below):
-   top = answers behind the average and its interval, bottom = problems
-   tried behind the best. Each sits level with its own bar. */
-.tp-ns { display: none; }
-.tp-ns span {
-  display: block;
-  height: 10.5px;
-  line-height: 10.5px;
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.tp-ns i { font-family: 'STIX Two Text', Georgia, serif; font-size: 0.74rem; color: var(--text); }
-.tp-bars { display: flex; flex-direction: column; gap: 3px; }
-.tp-track {
-  position: relative;
-  display: block;
-  height: 5px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--border) 75%, transparent);
-  /* Visible, so the interval's end caps can reach past the bar; the fill
-     keeps its own rounded ends (border-radius: inherit). */
-  overflow: visible;
-}
-.tp-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  transition: width 0.5s ease;
-}
-/* The two theme accents: average (accent 1) and best (accent 2). */
-.tp-avg { background: var(--accent); }
-.tp-best { background: var(--accent2); }
-/* 95% interval of the average, as an error bar |———|: a 1px line from the
-   lower to the upper bound through the middle of the bar, and 2px caps at
-   both ends reaching 4px past the bar. Drawn as an SVG over the track
-   (js/stats.js, ciSvg) so strokes snap to whole pixels: every cap is the
-   same width, wherever it lands. Solid white at night and solid black by
-   day, for full contrast; opaque, so where a cap meets the line nothing
-   doubles up. */
-.tp-section, .attempt-topics-panel { --tp-ci-color: #fff; }
-body.light .tp-section, body.light .attempt-topics-panel { --tp-ci-color: #000; }
-.tp-ci {
-  position: absolute;
-  left: 0;
-  top: -4px;
-  width: 100%;
-  height: calc(100% + 8px);
-  overflow: visible;                 /* a cap at 0% or 100% isn't cut in half */
-  pointer-events: none;
-}
-.tp-ci path { fill: none; stroke: var(--tp-ci-color); }
-.tp-ci .tp-ci-line { stroke-width: 1px; }
-.tp-ci .tp-ci-cap { stroke-width: 2px; }
-/* ▼ above the average bar, its tip on the bar's top edge at the mean. */
-.tp-mean {
-  position: absolute;
-  bottom: 100%;
-  width: 0;
-  height: 0;
-  margin-bottom: 1px;
-  border-left: 4px solid transparent;
-  border-right: 4px solid transparent;
-  border-top: 5px solid var(--tp-ci-color);
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-/* Legend: the same |—| in miniature. */
-.tp-key-ci {
-  height: 8px;
-  border-left: 2px solid var(--tp-ci-color);
-  border-right: 2px solid var(--tp-ci-color);
-  background: linear-gradient(var(--tp-ci-color), var(--tp-ci-color)) center / 100% 1px no-repeat;
-  box-sizing: border-box;
-}
-.tp-vals {
-  display: flex;
-  flex-direction: column;
-  font-family: var(--mono);
-  font-size: 0.6rem;
-  line-height: 1.2;
-  color: var(--muted);
-  text-align: right;
-}
-.tp-legend {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  color: var(--muted);
-}
-.tp-key {
-  display: inline-block;
-  width: 14px;
-  height: 4px;
-  border-radius: 2px;
-  margin-left: 0.45rem;
-}
-/* Hover (mouse only — phones and tablets keep the plain layout): the row
-   under the pointer gets thicker bars, a bold name and bigger, brighter
-   percentages, and the other rows of that quiz fade back. The bar area has
-   a fixed height that already fits the thicker bars, so they grow in place
-   and the rows never move under the pointer. */
-@media (hover: hover) and (pointer: fine) {
-  /* One more column, between the bars and the percentages, for the two
-     "N = …" — its space is always reserved, only its text appears on hover. */
-  .tp-row { grid-template-columns: minmax(0, 15.5rem) minmax(0, 1fr) 4.2rem 2.8rem; transition: opacity 0.18s ease; }
-  /* Bar area: fixed 25px — room for two 9px bars 7px apart on hover — so
-     the hovered row grows in place and nothing moves under the pointer.
-     The N labels and the percentages use the same 25px box, 9px lines and
-     gap, so each stays level with its own bar. */
-  .tp-ns {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 3px;
-    height: 25px;
-    visibility: hidden;
-    opacity: 0;
-    transition: opacity 0.18s ease, visibility 0s linear 0.18s, gap 0.18s ease;
-  }
-  .tp-ns span { height: 9px; line-height: 9px; }
-  .tp-row:hover .tp-ns { visibility: visible; opacity: 1; gap: 7px; transition: opacity 0.18s ease, visibility 0s, gap 0.18s ease; }
-  .tp-bars { height: 25px; justify-content: center; transition: gap 0.18s ease; }
-  .tp-track { transition: height 0.18s ease; }
-  .tp-vals { justify-content: center; height: 25px; gap: 3px; transition: color 0.18s ease, font-size 0.18s ease, gap 0.18s ease; }
-  .tp-vals span { height: 9px; line-height: 9px; }
-  .tp-name { transition: color 0.18s ease; }
-  .tp-group:has(.tp-row:hover) .tp-row:not(:hover) { opacity: 0.4; }
-  .tp-row:hover .tp-bars { gap: 7px; }            /* the two focused lines move apart */
-  .tp-row:hover .tp-track { height: 9px; }
-  .tp-row:hover .tp-name-text { font-weight: 600; }
-  .tp-row:hover .tp-vals { font-size: 0.7rem; color: var(--text); gap: 7px; }
-}
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
-  .tp-row, .tp-track, .tp-name, .tp-vals, .tp-bars, .tp-ns { transition: none; }
-}
-
-@media (max-width: 600px) {
-  .tp-body { padding: 0.8rem 0.9rem 1rem; }
-  .tp-ns { display: none; }          /* no room for the N column on narrow screens */
-  .tp-switch button { padding: 0.28rem 0.5rem; }
-  .tp-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.6rem; gap: 0.6rem; }
-}
-/* Last/Best switch — reuses .filter-mode-option/.mode-toggle-track(.small)
-   from css/style.css (the same Topic/Number and Include/Exclude toggles use)
-   for a consistent look. Sits inline in each quiz card's own header row
-   (badge · switch · attempted count) rather than a separate line — still a
-   single shared setting though: flipping any instance recolors every card
-   via _recolorProblemsOverview() (js/stats.js), which also syncs every
-   other instance's own active/knob state to match. */
-.po-mode-switch-row {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-}
-/* Only the Problems-overview per-quiz header needs to fit a third item
-   (the switch) alongside the badge and attempted-count — wraps gracefully
-   on narrow widths instead of squeezing three items onto one line. The
-   plain .stats-table-header (Attempt log, locked-quiz cards) is untouched. */
-.po-section-header {
-  flex-wrap: wrap;
-  row-gap: 0.5rem;
-}
-/* The Problems card's header (js/stats.js renderProblemsOverview): a fixed
-   grid, not a wrapping row, so switching sets never moves anything (a
-   wrapping row moved the toggle or the count between lines as the count's
-   text changed width). One line on a wide card; on a narrower one always
-   two: title and set switch, then Last/Best and the count. Decided by the
-   card's own width (container query), never by its text. */
-.problems-overview-section { container: po-card / inline-size; }
-/* .stats-table-header.po-header: the plain card header (display: flex) comes
-   later in this file, so it needs the extra class to lose to the grid. */
-.stats-table-header.po-header {
-  display: grid;
-  grid-template-columns: auto 1fr auto auto auto;
-  grid-template-areas: "title . mode count switch";
-  align-items: center;
-  justify-content: normal; /* not the plain header's space-between */
-  gap: 0.6rem 0.9rem;
-}
-/* Every set's count stacked in one cell, only the chosen one shown: the
-   cell is as wide as the widest, so the toggle beside it never moves. */
-.po-count { display: inline-grid; justify-items: end; }
-.po-count > span { grid-area: 1 / 1; visibility: hidden; }
-.po-count > span.on { visibility: visible; }
-.po-header > .stats-table-title { grid-area: title; }
-.po-header > .tp-switch { grid-area: switch; justify-self: end; }
-.po-header > .po-mode-switch-row { grid-area: mode; justify-self: end; white-space: nowrap; }
-.po-header > .stats-table-count { grid-area: count; justify-self: end; white-space: nowrap; }
-/* Narrower: always two lines, each sized by its own contents: title and
-   switch, a forced break (::after), then Last/Best and the count. */
-@container po-card (max-width: 700px) {
-  .stats-table-header.po-header { display: flex; flex-wrap: wrap; }
-  .stats-table-header.po-header::after { content: ""; flex-basis: 100%; height: 0; order: 2; }
-  .po-header > .stats-table-title, .po-header > .tp-switch { order: 1; }
-  .po-header > .tp-switch { margin-left: auto; }
-  .po-header > .po-mode-switch-row, .po-header > .stats-table-count { order: 3; }
-  .po-header > .stats-table-count { margin-left: auto; }
-}
-/* A phone: the same two lines, with the count shortened to "34/150" so it
-   still fits beside Last/Best. */
-@container po-card (max-width: 330px) {
-  .po-count-word { display: none; }
-}
-.problems-overview-body {
-  padding: 1rem 1.2rem 1.2rem;
-}
-
-/* Adaptive ML card under Problems (js/stats.js renderAdaptiveMap): one
-   set's chance map at a time (js/adaptive.js adaptiveProblemMapHtml): legend with each group's share, one split bar,
-   then a row of squares per topic. Five groups from the theme's own
-   colours: wrong for hard, a neutral middle, accent for very likely. */
-.am-section { margin-top: 1.4rem; }
-.am-body { padding: 1rem 1.2rem 1.2rem; }
-.am {
-  --am-n: color-mix(in oklab, var(--text) 10%, var(--surface));
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-}
-.am-b0 { background: var(--wrong); }
-.am-b1 { background: color-mix(in oklab, var(--wrong) 45%, var(--am-n)); }
-.am-b2 { background: var(--am-n); }
-.am-b3 { background: color-mix(in oklab, var(--accent) 45%, var(--am-n)); }
-.am-b4 { background: var(--accent); }
-.am-key { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 3px; position: relative; flex-shrink: 0; }
-/* The key (js/adaptive.js adaptiveProblemMapHtml) comes twice and the card's
-   width picks one: wide, a column beside the map (groups top to bottom with
-   a vertical share bar, Solved / Missed at its foot); narrow, five tiles
-   above the map with Solved / Missed under it. */
-.am { container: am / inline-size; }
-.am-main { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; gap: 1.4rem; }
-.am-side { display: flex; gap: 0.7rem; border-left: 1px solid var(--border); padding-left: 1.2rem; }
-.am-vbar { display: flex; flex-direction: column-reverse; gap: 2px; width: 0.55rem; border-radius: 99px; overflow: hidden; }
-.am-vbar span { min-height: 3px; }
-.am-side-list { flex: 1; display: flex; flex-direction: column; gap: 0.55rem; font-size: 0.76rem; color: var(--muted); }
-.am-side-item { display: flex; align-items: center; gap: 0.45rem; }
-.am-side-item b { margin-left: auto; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.am-side-marks { margin-top: auto; padding-top: 0.6rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.45rem; }
-.am-side-marks span, .am-foot-marks span { display: inline-flex; align-items: center; gap: 0.45rem; }
-.am-tiles, .am-foot-marks { display: none; }
-.am-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--border); }
-.am-tile { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem;
-  background: var(--bg); border: 1px solid var(--border); border-radius: calc(8px * var(--radius-mult)); padding: 0.55rem 0.55rem 0.6rem; }
-/* The colour as a short strip on top, then the share, then the name. */
-.am-tile .am-key { width: 1.3rem; height: 0.3rem; border-radius: 99px; margin-bottom: 0.25rem; }
-.am-tile b { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.am-tile span { font-size: 0.68rem; line-height: 1.25; color: var(--muted); }
-.am-foot-marks { justify-content: flex-end; gap: 1rem; font-size: 0.72rem; color: var(--muted); padding-top: 0.8rem; border-top: 1px solid var(--border); }
-/* The figures under the map, below a line: a ring each, value and name
-   beside it (js/adaptive.js adaptiveProblemMapHtml). */
-.am-stats { display: flex; flex-wrap: wrap; gap: 0.9rem 2.6rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
-.am-stat { display: flex; align-items: center; gap: 0.7rem; }
-.am-stat > div { display: flex; flex-direction: column; gap: 0.1rem; }
-.am-stat b { font-size: 1.15rem; font-weight: 600; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
-.am-stat small { font-size: 0.8rem; font-weight: 500; color: var(--muted); margin-left: 0.05rem; }
-.am-stat span { font-size: 0.72rem; color: var(--muted); }
-.am-ring { width: 2.3rem; height: 2.3rem; flex-shrink: 0; }
-.am-ring-bg { fill: none; stroke: color-mix(in oklab, var(--text) 10%, var(--surface)); stroke-width: 5; }
-.am-ring-fg { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
-@container am (max-width: 640px) {
-  .am-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
-  .am-stat { min-width: 0; }
-  .am-stat span { line-height: 1.25; }
-  .am-main { grid-template-columns: minmax(0, 1fr); }
-  .am-side { display: none; }
-  .am-tiles { display: grid; }
-  .am-foot-marks { display: flex; }
-}
-.am-rows { display: flex; flex-direction: column; gap: 0.45rem; }
-.am-row { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 0.8rem; align-items: center; }
-.am-name { font-size: 0.8rem; line-height: 1.25; }
-.am-cells { display: flex; flex-wrap: wrap; gap: 3px; }
-.am-cell { width: 16px; height: 16px; border-radius: 4px; position: relative; cursor: pointer; }
-.am-solved::after, .am-mark-solved::after {
-  content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--text); opacity: 0.85;
-}
-.am-missed::after, .am-mark-missed::after {
-  content: ""; position: absolute; inset: 3px; border-radius: 50%; border: 2px solid var(--text); opacity: 0.85;
-}
-.am-mark-solved, .am-mark-missed { background: var(--am-n); }
-.am-mark-solved::after { inset: 4px; }
-.am-mark-missed::after { inset: 2px; }
-@media (max-width: 560px) {
-  .am-row { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
-}
-/* Hover box of a square (js/adaptive.js _adaptiveMapTipShow): the score
-   chart's tooltip look, fixed to the pointer. */
-.am-tip {
-  /* The box sits outside .am (on body), so it needs the neutral too. */
-  --am-n: color-mix(in oklab, var(--text) 10%, var(--surface));
-  position: fixed;
-  z-index: 60;
-  pointer-events: none;
-  min-width: 11rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: calc(6px * var(--radius-mult));
-  padding: 0.5rem 0.7rem;
-  font-size: 0.76rem;
-  line-height: 1.5;
-  color: var(--text);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-.am-tip.visible { opacity: 1; }
-.am-tip-head { white-space: nowrap; }
-.am-tip-head b { font-weight: 700; }
-.am-tip-group { display: flex; align-items: center; gap: 0.4rem; color: var(--muted); margin-bottom: 0.25rem; }
-.am-tip-row { display: flex; justify-content: space-between; gap: 1.2rem; }
-.am-tip-row span { color: var(--muted); }
-.am-tip-row b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.am-tip-status { margin-top: 0.25rem; color: var(--muted); font-size: 0.72rem; }
-/* Locked (not-yet-available) quiz card — same muted, centered treatment as
-   .stats-empty, just sized for a card body rather than the full table. */
-.problems-overview-locked {
-  padding: 1.6rem 1rem;
-  text-align: center;
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.problems-overview-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1.1rem;
-  margin-bottom: 1rem;
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  color: var(--muted);
-}
-.po-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-.po-legend-swatch {
-  width: 1.1rem !important;
-  height: 1.1rem !important;
-  min-width: 0;
-  padding: 0 !important;
-}
-/* Column count is set inline per-grid via --po-cols (js/stats.js), snapped
-   to a "round" multiple of 5 (5/10/15/20/25/30…) rather than however many
-   happen to exactly tile the container at the box's natural width — a grid
-   (not the flex-wrap .recent-attempt-boxes uses) so every row has exactly
-   that many equal-width columns, ragged only on the final row. */
-.problems-overview-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--po-cols, 10), minmax(0, 1fr));
-  gap: 0.35rem;
-}
-/* Boxes here fill their grid cell instead of the fixed ch-based width
-   .score-box normally uses (css/style.css) — the grid itself, not the
-   content, is what keeps every box the same size in this view. */
-.problems-overview-grid .score-box {
-  width: 100%;
-  cursor: pointer;
-  transition: background-color 0.3s ease, color 0.3s ease, transform 0.12s, filter 0.12s;
-}
-.problems-overview-grid .score-box:hover {
-  filter: brightness(1.12);
-  transform: translateY(-1px);
-}
-@media (max-width: 480px) {
-  .problems-overview-body { padding: 0.9rem 0.9rem 1rem; }
-}
-.stats-table-section {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(10px * var(--radius-mult));
-  overflow: hidden;
-}
-.stats-table-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.9rem 1.2rem 0.7rem;
-  border-bottom: 1px solid var(--border);
-}
-.stats-table-title {
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-.stats-table-count {
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  color: var(--muted);
-}
-.stats-table-header-right {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-}
-/* Sync button — same visual weight as .stats-close-btn (an outlined,
-   secondary action), not the filled accent look, since it's something the
-   person taps often (every panel open, potentially) rather than a rare
-   destructive/primary action. */
-.stats-sync-btn {
-  background: none;
-  border: 1px solid var(--border);
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  padding: 0.3rem 0.6rem;
-  border-radius: calc(6px * var(--radius-mult));
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
-}
-.stats-sync-btn:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
-.stats-sync-btn:disabled { opacity: 0.6; cursor: default; }
-.stats-sync-btn.sync-btn-failed { color: var(--wrong); border-color: var(--wrong); }
-
-/* "not synced" — sits under the date/time cell (renderTable, js/stats.js)
-   for any attempt that hasn't made it to the server yet (no connection at
-   the time it was recorded, or sync hasn't run since). Small and quiet —
-   this is informational, not an error the person needs to act on, since
-   the Sync button/next panel-open already covers retrying it. */
-.attempt-not-synced {
-  font-size: 0.62rem;
-  color: var(--partial);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-top: 0.15rem;
-}
-
-/* Review button — text-style like .del-btn's icon button, but wider (has a
-   word in it, not just a glyph) so the two sit naturally side by side in
-   the same narrow Actions column. */
-.review-btn {
-  background: none;
-  border: 1px solid var(--border);
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  padding: 0.28rem 0.5rem;
-  border-radius: calc(5px * var(--radius-mult));
-  cursor: pointer;
-  transition: all 0.15s;
-  margin-right: 0.35rem;
-}
-.review-btn:hover { border-color: var(--accent); color: var(--accent); }
-
-/* Attempt log preview collapse — only set to a fixed max-height (inline,
-   js/stats.js) when there are more than ATTEMPT_LOG_PREVIEW_COUNT rows and
-   the log hasn't been expanded yet; otherwise this is just a plain
-   passthrough wrapper. */
-.attempt-log-scroll {
-  position: relative;
-  overflow: hidden;
-  transition: max-height 0.35s ease;
-}
-.attempt-log-fade {
-  position: absolute;
-  left: 0; right: 0; bottom: 0;
-  height: 84px;
-  background: linear-gradient(to bottom, transparent, var(--surface) 75%);
-  pointer-events: none;
-}
-.attempt-log-showall-btn {
-  position: absolute;
-  left: 50%; bottom: 14px;
-  transform: translateX(-50%);
-  font-family: var(--mono);
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--accent);
-  background: var(--surface);
-  border: 1.5px solid var(--accent);
-  padding: 0.4rem 1rem;
-  border-radius: calc(20px * var(--radius-mult));
-  cursor: pointer;
-  transition: all 0.18s;
-}
-.attempt-log-showall-btn:hover {
-  background: rgba(var(--accent-rgb),0.1);
-}
-
-.stats-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.stats-table th {
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--muted);
-  padding: 0.5rem 1rem;
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-  background: var(--surface);
-}
-.stats-table td {
-  padding: 0.62rem 1rem;
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  color: var(--text);
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
-  vertical-align: middle;
-}
-.stats-table tr:last-child td { border-bottom: none; }
-.stats-table tbody tr {
-  transition: background 0.12s;
-}
-.stats-table tbody tr:hover {
-  background: color-mix(in srgb, var(--accent) 4%, transparent);
-}
-
-/* Quiz badge */
-.quiz-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-family: var(--mono);
-  font-size: 0.73rem;
-  font-weight: 600;
-  padding: 0.18rem 0.55rem;
-  border-radius: calc(4px * var(--radius-mult));
-  white-space: nowrap;
-}
-/* Mode badge */
-.mode-lock {
-  margin-left: 0.35rem;
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-.mode-badge {
-  display: inline-block;
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  padding: 0.15rem 0.5rem;
-  border-radius: calc(4px * var(--radius-mult));
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.mode-badge.single {
-  background: rgba(var(--accent-rgb),0.1);
-  color: var(--accent);
-}
-.mode-badge.cumulative {
-  background: rgba(var(--correct-rgb),0.1);
-  color: var(--correct);
-}
-
-/* Score cell */
-.score-cell {
-  font-weight: 600;
-  font-size: 0.82rem;
-}
-.score-perfect { color: var(--correct); }
-.score-good    { color: var(--accent); }
-.score-ok      { color: var(--partial); }
-.score-low     { color: var(--wrong); }
-
-/* Duration cell */
-.duration-cell { color: var(--muted); }
-
-/* Delete button */
-.del-btn {
-  background: none;
-  border: 1px solid transparent;
-  color: var(--muted);
-  font-size: 0.8rem;
-  width: 28px;
-  height: 28px;
-  border-radius: calc(5px * var(--radius-mult));
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  vertical-align: middle;
-  transition: all 0.15s;
-}
-.del-btn:hover {
-  border-color: var(--wrong);
-  color: var(--wrong);
-  background: rgba(var(--wrong-rgb),0.08);
-}
-
-/* Empty state */
-.stats-empty {
-  padding: 3rem 1rem;
-  text-align: center;
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-.stats-empty-icon {
-  font-size: 2rem;
-  margin-bottom: 0.7rem;
-}
-
-/* ── Stats button on landing ── */
-.stats-launch-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  width: 100%;
-  background: rgba(var(--accent-rgb),0.07);
-  border: 1.5px solid var(--accent);
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  font-weight: 600;
-  padding: 0.55rem 1.2rem;
-  border-radius: calc(8px * var(--radius-mult));
-  cursor: pointer;
-  transition: all 0.18s;
-  margin-top: 0.6rem;
-  box-shadow: 0 0 0 0 rgba(var(--accent-rgb),0.15);
-}
-.stats-launch-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: rgba(var(--accent-rgb),0.14);
-  box-shadow: 0 0 0 3px rgba(var(--accent-rgb),0.12);
-}
-
-/* ── Responsive ── */
-@media (max-width: 600px) {
-  .stats-table th:nth-child(3),
-  .stats-table td:nth-child(3) { display: none; } /* hide date on small screens */
-  #statsChart { height: 180px; }
-  .stats-table th, .stats-table td { padding: 0.5rem 0.5rem; font-size: 0.72rem; }
-  /* "#1" only: the set's name made the Quiz column wider than a phone, and
-     the box clipped Score and Actions off the right. */
-  .quiz-badge-name { display: none; }
-}
-/* Phones: Duration goes too (as Date does above), so Score and the Review
-   and delete buttons stay inside the box. */
-@media (max-width: 440px) {
-  .stats-table th:nth-child(4),
-  .stats-table td:nth-child(4) { display: none; }
-}
-
-/* ─── Attempt review screen ────────────────────────────────────────────────── */
-/* Top-level screen, same show/hide + fade mechanics as #statsScreen above —
-   toggled via .visible, faded via .fading-out if that transition is ever
-   added here too. */
+/* ── A past attempt from Stats (#reviewScreen, renderAttemptReview in
+   js/screens/stats.js): the Review tab's look. The 760px column of the attempt
+   page; title by the page-title rule (unzoomed, as Stats and Solution);
+   the cards take the Review tab's rules (selectors above list
+   #reviewScreen #reviewProblems next to #quizContainer). ── */
+/* Shown, hidden and faded as #statsScreen above. */
 #reviewScreen {
   display: none;
   min-height: 100vh;
@@ -1434,87 +1167,31 @@ body.light .tp-section, body.light .attempt-topics-panel { --tp-ci-color: #000; 
   animation: fadeInPage 0.38s ease forwards;
 }
 
-.review-wrap {
+#reviewScreen .review-wrap {
   max-width: 760px;
   margin: 0 auto;
-  padding: 2rem 1.4rem 4rem;
+  padding: 18px 1rem calc(48px + env(safe-area-inset-bottom, 0px));
 }
-.review-header {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  margin-bottom: 1.8rem;
+#reviewScreen .rd-title-row { gap: 14px; }
+#reviewScreen .rd-title { font-size: 26px; letter-spacing: -0.025em; }
+#reviewScreen .rd-back { width: 34px; height: 34px; }
+#reviewScreen .rd-back svg { width: 18px; height: 18px; }
+@media (min-width: 1000px) {
+  #reviewScreen .rd-title-row .rd-back { position: absolute; right: calc(100% + 14px); }
 }
-/* .stats-close-btn is reused as-is for the ✕ button (index.html) —
-   same secondary-outlined look every other screen's close button has. */
-
-/* Stands in for the topic-filter sidebar a live Random 6 attempt would show
-   here — this attempt's own metadata instead, since none of that filtering
-   UI means anything for a screen with exactly one fixed attempt to show. */
-.review-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.7rem 1.4rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(10px * var(--radius-mult));
-  padding: 0.9rem 1.2rem;
-}
-.review-meta-item {
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-.review-meta-label {
-  font-size: 0.62rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-/* Same .score-box component as the live quiz's result breakdown and the
-   "Last attempts" mini-panel (css/style.css) — here each pill also jumps
-   to its problem's card below, so it doubles as a mini table of contents
-   for the attempt. */
-.review-score-boxes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-.review-score-boxes .score-box {
-  cursor: pointer;
-  transition: transform 0.12s, filter 0.12s;
-}
-.review-score-boxes .score-box:hover {
-  filter: brightness(1.12);
-  transform: translateY(-1px);
-}
-
-/* Same list layout #quizContainer (<main>, css/style.css) uses for a live
-   attempt's cards — kept identical on purpose so a reviewed attempt reads
-   as "the same screen, but finished and read-only" rather than a
-   differently-laid-out report. */
-.review-problems {
-  display: flex;
-  flex-direction: column;
-  gap: 1.4rem;
-}
+#reviewScreen .review-line { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+#reviewScreen #reviewScoreBoxes { margin-top: 16px; }
+#reviewScreen #reviewProblems { margin-top: 14px; display: flex; flex-direction: column; gap: 12px; }
 /* .problem-card and its correct/partial/wrong + .answer-input +
-   .feedback children are reused unstyled here (css/style.css already
-   covers all of it) — the only review-specific override is disabling
-   interaction on the readonly input, since [readonly] alone still shows a
+   .feedback children are reused unstyled here (css/exam.css already
+   covers all of it) — the only review-specific override is the
+   readonly input's cursor, since [readonly] alone still shows a
    text-edit cursor on hover/focus otherwise. */
-.review-problem-card .answer-input {
-  cursor: default;
+#reviewScreen .review-problem-card .answer-input { cursor: default; }
+@media (max-width: 599px) {
+  #reviewScreen .review-wrap { padding-top: 8px; }
+  #reviewScreen .rd-title { font-size: 24px; }
 }
-.review-problem-card .answer-input:focus {
-  outline: none;
-}
-
-@media (max-width: 480px) {
-  .review-meta { gap: 0.6rem 1rem; padding: 0.75rem 0.9rem; }
-  .review-meta-item { font-size: 0.74rem; }
-}
+#reviewScreen.fading-out { animation: fadeOutPage 0.28s ease forwards; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #reviewScreen.visible, #reviewScreen.fading-out { animation: none; } }
+html.settings-reduce-motion #reviewScreen.visible, html.settings-reduce-motion #reviewScreen.fading-out { animation: none; }

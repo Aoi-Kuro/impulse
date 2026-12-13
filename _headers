@@ -10,9 +10,9 @@
 #
 # Our own js/, css/, course/ and HTML stay on the default: their file names
 # don't change between releases, so a cached copy would outlive a deploy and
-# the update reload (quiz-engine.js) would still run old code. For the same
+# the update reload (js/core/update-check.js) would still run old code. For the same
 # reason vendor/pt-answer is left out — it ships together with
-# js/answer-check.js.
+# js/problems/answer-check.js.
 #
 # Changing a file under these folders: browsers that already have it may
 # keep the old copy for up to a day, unless its name or URL changes.

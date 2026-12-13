@@ -1,0 +1,111 @@
+<!-- ── Forum: claim / restore nickname modal ──
+     Modes, set by openForumClaimModal(mode):
+       'create'  — "I'm new": just a name, the server hands back a PIN.
+       'restore' — "I have an account", or "Already claimed a nickname on
+                   another device?" — both fields editable.
+       'verify'  — auto-claim on Send found the typed name already taken;
+                   nickname is prefilled/locked, only the PIN is needed,
+                   and on success the pending message is sent automatically. -->
+<div class="stats-modal-backdrop" id="forumClaimModalBackdrop" onclick="if(event.target===this) closeForumClaimModal()">
+  <div class="stats-modal-box gs-dlg gs-claim" role="dialog" aria-labelledby="forumClaimModalTitle">
+    <div class="stats-modal-title" id="forumClaimModalTitle">Restore your nickname</div>
+    <div class="stats-modal-desc" id="forumClaimModalDesc">
+      Enter the nickname and the 5-digit PIN you saved when you first claimed it.
+    </div>
+    <input type="text" id="forumClaimNicknameInput" class="forum-name-input gs-input" placeholder="Nickname" aria-label="Nickname" maxlength="40" autocomplete="off" spellcheck="false" oninput="this.value = this.value.replace(/\s+/g, '')" onkeydown="if(event.key==='Enter'){event.preventDefault();forumClaimNicknameEnter();}">
+    <div id="forumClaimPinRow">
+      <input type="text" id="forumClaimPinInput" class="forum-name-input forum-pin-input gs-input" placeholder="5-digit PIN" aria-label="5-digit PIN" maxlength="5" inputmode="numeric" pattern="[0-9]*" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitForumClaimModal();}">
+    </div>
+    <div class="forum-claim-hint" id="forumClaimPinHint">Your PIN is on any device you're logged in on: Stats → ⚙︎ next to your name → Your PIN.</div>
+    <div class="forum-composer-status" id="forumClaimModalStatus"></div>
+    <button type="button" class="forum-identity-link-btn" id="forumClaimModalRestoreLink" style="display:none;" onclick="openForumClaimModal('restore', document.getElementById('forumClaimNicknameInput').value.trim(), forumClaimModalOnSuccess)">Already claimed a name on another device?</button>
+    <div class="gs-actions">
+      <button type="button" class="gs-back-btn" id="forumClaimModalCancel" onclick="cancelForumClaimModal()">Cancel</button>
+      <button type="button" class="gs-go-btn" id="forumClaimModalSubmit" onclick="submitForumClaimModal()">Claim</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Forum: show-PIN modal ── -->
+<div class="stats-modal-backdrop" id="forumPinModalBackdrop" onclick="if(event.target===this) closeForumPinModal()">
+  <div class="stats-modal-box acct-dlg" role="dialog" aria-labelledby="forumPinTitle">
+  <span class="acct-grip" aria-hidden="true"></span>
+  <div class="acct-head">
+    <span class="acct-tile acct-tile-blue" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7a4 4 0 1 1-3.9 4.9L4 19v2h3l1-1v-2h2l1.5-1.5"></path><path d="M16 7h.01"></path></svg></span>
+    <div class="acct-head-text">
+      <h2 class="stats-modal-title" id="forumPinTitle">Your PIN</h2>
+      <p class="acct-lead">Keep it secret: with it, anyone can take your nickname.</p>
+    </div>
+  </div>
+    <!-- One box per digit (openForumPinModal, js/forum/forum-account.js). -->
+    <div class="acct-pin" id="forumPinModalDisplay">—</div>
+    <div class="acct-note" id="forumPinModalPendingNote" style="display:none;">Your account registers once the database is back. Until then it lives only in this browser, so don't clear this site's data.</div>
+    <div class="acct-btns">
+      <button type="button" class="acct-btn" id="forumPinCopyBtn" onclick="copyForumPin()">Copy</button>
+      <button type="button" class="acct-btn primary" onclick="closeForumPinModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Account made offline: new name needed (js/account/offline-account.js) ──
+     After a failed sync it stands in front of Quizzes and Solve them all:
+     no backdrop close, and Back only goes back to where you were. Also the
+     rename for an account that hasn't synced yet (Stats → Change nickname). -->
+<div class="stats-modal-backdrop" id="offlineRenameModalBackdrop">
+  <div class="stats-modal-box acct-dlg acct-modal" role="dialog" aria-labelledby="offlineRenameTitle">
+    <span class="acct-grip" aria-hidden="true"></span>
+    <div class="stats-modal-title" id="offlineRenameTitle">Choose a new nickname</div>
+    <p class="acct-text" id="offlineRenameDesc"></p>
+    <div class="acct-fields" id="offlineRenameField">
+      <input type="text" id="offlineRenameInput" class="acct-input" placeholder="New nickname" aria-label="New nickname" maxlength="40" autocomplete="off" spellcheck="false" oninput="this.value = this.value.replace(/\s+/g, '')" onkeydown="if(event.key==='Enter'){event.preventDefault();submitOfflineRename();}">
+      <div class="forum-composer-status" id="offlineRenameStatus"></div>
+    </div>
+    <div class="acct-btns">
+      <button type="button" class="acct-link" id="offlineRenameMineBtn" style="display:none;" onclick="offlineRenameLogIn()">It's mine: log in</button>
+      <button type="button" class="acct-btn" onclick="closeOfflineRenameModal()">Back</button>
+      <button type="button" class="acct-btn primary" id="offlineRenameSave" onclick="submitOfflineRename()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Account made offline, a week on (js/account/offline-account.js) ── -->
+<div class="stats-modal-backdrop" id="offlineExpiredModalBackdrop">
+  <div class="stats-modal-box acct-dlg acct-modal" role="dialog" aria-label="Your account is still offline">
+    <span class="acct-grip" aria-hidden="true"></span>
+    <div class="stats-modal-title">Your account is still offline</div>
+    <p class="acct-text" id="offlineExpiredDesc"></p>
+    <p class="acct-text acct-text-quiet">Practice exams and Entire Set are paused until it's back. Your attempts are safe on this device.</p>
+    <div class="acct-label">Send this to the admin</div>
+    <div class="offline-message-box" id="offlineExpiredMessage"></div>
+    <div class="forum-composer-status" id="offlineExpiredStatus"></div>
+    <div class="acct-btns">
+      <button type="button" class="acct-btn" onclick="closeOfflineExpiredModal()">Back</button>
+      <button type="button" class="acct-btn" onclick="copyOfflineAdminMessage()">Copy message</button>
+      <a class="acct-btn primary acct-btn-link" id="offlineExpiredTelegram" href="https://t.me/Aoi_Kuro" target="_blank" rel="noopener">Open Telegram</a>
+    </div>
+  </div>
+</div>
+
+<!-- ── Forum: exit-this-device confirmation modal ── -->
+<div class="stats-modal-backdrop" id="forumExitDeviceModalBackdrop" onclick="if(event.target===this) closeForumExitDeviceModal()">
+  <div class="stats-modal-box acct-dlg" role="dialog" aria-labelledby="forumExitTitle">
+  <span class="acct-grip" aria-hidden="true"></span>
+  <div class="acct-head">
+    <span class="acct-tile acct-tile-amber" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"></path><path d="M10 12H3"></path><path d="m6 9-3 3 3 3"></path></svg></span>
+    <div class="acct-head-text">
+      <h2 class="stats-modal-title" id="forumExitTitle">Exit this device?</h2>
+      <p class="acct-lead">This only signs <strong id="forumExitDeviceName">this nickname</strong> out on this device.</p>
+    </div>
+  </div>
+    <ul class="acct-checks">
+      <li><span class="acct-mark ok" aria-hidden="true">✓</span>The nickname stays claimed and your PIN keeps working.</li>
+      <li><span class="acct-mark ok" aria-hidden="true">✓</span>Your other devices stay signed in.</li>
+      <li><span class="acct-mark warn" aria-hidden="true">!</span>To come back here you'll need the nickname and its PIN, so save the PIN first.</li>
+    </ul>
+    <div class="forum-composer-status" id="forumExitDeviceStatus"></div>
+    <div class="acct-btns">
+      <button type="button" class="acct-btn" onclick="closeForumExitDeviceModal()">Cancel</button>
+      <button type="button" class="acct-btn primary" onclick="submitForumExitDevice()">Yes, exit</button>
+    </div>
+  </div>
+</div>
