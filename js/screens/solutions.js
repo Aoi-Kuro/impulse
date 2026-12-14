@@ -754,7 +754,7 @@ function openSolutionBrowser(quizNum) {
   screen.classList.remove('sol-problem-pending', 'sol-body-pending');
   resetSolutionFigTools();
   document.getElementById('solutionTitle').textContent = 'Solutions';
-  document.getElementById('solutionShareBtn').hidden = true;     // nothing to share
+  showSolutionActions(false);     // nothing to share
   ['solutionProblem', 'solutionTabs', 'solutionLoading', 'solutionStale', 'solutionFigureWrap', 'solutionMain', 'solutionPager', 'solutionList']
     .forEach((id) => { document.getElementById(id).hidden = true; });
   showSolutionScreen(screen);
@@ -922,7 +922,7 @@ function startSolutionPage(quizNum, problemId, { preview = false, asProblem = fa
   setName.className = 'sol-title-set';
   setName.textContent = ` Set #${quizNum}`;
   title.replaceChildren(`${asProblem ? 'Problem' : preview ? 'Solution preview' : 'Solution'} | ${label}`, setName);
-  document.getElementById('solutionShareBtn').hidden = preview || asProblem;
+  showSolutionActions(!preview && !asProblem);
   const probBox = document.getElementById('solutionProblem');
   const fontReady = solutionFontReady(document.getElementById('solutionProblemText'));
   let probReady = Promise.resolve();  // its math typeset and pictures loaded
@@ -1585,6 +1585,112 @@ function closeSolutionList() {
   if (btn) btn.focus({ preventScroll: true });
 }
 
+// The Poster and Share buttons: only on a solution readers can open too.
+function showSolutionActions(on) {
+  ['solutionPosterBtn', 'solutionShareBtn'].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.hidden = !on;
+  });
+  ['solutionPosterNote', 'solutionShareNote'].forEach((id) => {
+    const note = document.getElementById(id);
+    if (note) note.classList.remove('on');
+  });
+}
+
+// A few words under a button for a moment ("Link copied"). Under it, not
+// in it: on phones the buttons are only icons, and a label that changes
+// would push the buttons beside it.
+const solutionNoteTimers = {};
+function solutionNote(id, text) {
+  const note = document.getElementById(id);
+  if (!note) return;
+  note.textContent = text;
+  note.classList.remove('on');
+  void note.offsetWidth;          // tapped again while showing: pops in again
+  note.classList.add('on');
+  clearTimeout(solutionNoteTimers[id]);
+  solutionNoteTimers[id] = setTimeout(() => note.classList.remove('on'), 2400);
+}
+
+/* ── Poster ───────────────────────────────────────────────────────────
+   Downloads the solution's 4K poster: the picture shared links preview
+   with, large, drawn by the editor when the solution was published
+   (editor/share-card.js). Its name is read from the row when asked for, so
+   the solutions themselves stay as small as they were. A card from before
+   posters has only the small picture, which is downloaded instead.
+   An iPhone or iPad gets its share sheet, where "Save Image" puts the
+   picture in Photos; a download there ends up somewhere in Files. */
+const SOLUTION_POSTER_BUSY_MS = 600;   // the arrow finishes at least one drop
+let solutionPosterBusy = false;
+
+const onIPhoneOrIPad = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
+  || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+// The picture of the solution on screen as a File, or null when it has none.
+async function fetchSolutionPoster({ quizNum, problemId, solutionId }) {
+  const which = solutionId ? `&id=eq.${solutionId}` : '&order=is_default.desc';
+  const res = await fetch(`${SOLUTIONS_REST}?select=share&problem_key=eq.${encodeURIComponent(solutionKeyFor(quizNum, problemId))}`
+    + `${which}&status=eq.published&limit=1`, { headers: solutionsRestHeaders() });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const [row] = await res.json();
+  const share = row && row.share;
+  // The poster, or the small picture when there is no poster or its file is
+  // gone (storage answers 400 or 404 for a missing file).
+  for (const stored of [share && share.poster, share && share.image]) {
+    if (!stored) continue;
+    const picture = await fetch(`${SUPABASE_URL}/storage/v1/object/public/share-cards/${encodeURIComponent(stored)}`);
+    if (picture.status === 400 || picture.status === 404) continue;
+    if (!picture.ok) throw new Error('HTTP ' + picture.status);
+    const large = stored === share.poster;
+    const problem = problemNumber(quizNum, problemId) || problemId;
+    const name = `${APP_NAME} Set ${quizNum} Problem ${problem}${share.by ? ' by ' + share.by : ''}${large ? '.webp' : '.jpg'}`.replace(/[\\/:*?"<>|]+/g, '_');
+    return new File([await picture.blob()], name, { type: large ? 'image/webp' : 'image/jpeg' });
+  }
+  return null;
+}
+
+async function downloadSolutionPoster() {
+  const btn = document.getElementById('solutionPosterBtn');
+  if (!solutionCurrent || !solutionCurrent.problemId || solutionPosterBusy) return;
+  const token = solutionOpenToken;
+  const say = (text) => { if (token === solutionOpenToken) solutionNote('solutionPosterNote', text); };
+  solutionPosterBusy = true;
+  btn.dataset.state = 'busy';
+  btn.setAttribute('aria-busy', 'true');
+  let done = false;
+  try {
+    const [file] = await Promise.all([fetchSolutionPoster(solutionCurrent),
+      new Promise((r) => setTimeout(r, SOLUTION_POSTER_BUSY_MS))]);
+    if (!file) { say('No poster yet'); return; }
+    if (onIPhoneOrIPad() && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); done = true; return; } catch (e) {
+        if (e && e.name === 'AbortError') return;   // closed the sheet
+      }                                             // not allowed: download it instead
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    done = true;
+    // Only the desktop app is known to save to Downloads; a browser may ask
+    // where, or use another folder.
+    say(typeof inDesktopApp === 'function' && inDesktopApp() ? 'Saved to Downloads' : 'Download started');
+  } catch (e) {
+    say(navigator.onLine === false ? 'You\u2019re offline' : 'Couldn\u2019t download it');
+  } finally {
+    solutionPosterBusy = false;
+    btn.removeAttribute('aria-busy');
+    if (done) {
+      btn.dataset.state = 'done';
+      setTimeout(() => { if (btn.dataset.state === 'done') delete btn.dataset.state; }, 1900);
+    } else delete btn.dataset.state;
+  }
+}
+
 /* ── Share ────────────────────────────────────────────────────────────
    Copies a link that opens this solution directly: /s/q4_P16, which
    cloudflare/functions/s/[[key]].ts answers with the solution's own link
@@ -1595,7 +1701,6 @@ function closeSolutionList() {
    (~ can't be part of a problem id, so the key stays unambiguous).
    Falls back to the share sheet, then to a prompt the link can be copied
    from by hand. */
-let solutionShareTimer = null;
 async function shareSolutionLink() {
   if (!solutionCurrent) return;
   const key = solutionKeyFor(solutionCurrent.quizNum, solutionCurrent.problemId)
@@ -1604,16 +1709,9 @@ async function shareSolutionLink() {
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
   const url = local ? new URL('?solution=' + encodeURIComponent(key), base) : new URL('s/' + encodeURIComponent(key), base);
   const link = url.href;
-  const label = document.getElementById('solutionShareLabel');
-  const flash = (text) => {
-    if (!label) return;
-    label.textContent = text;
-    clearTimeout(solutionShareTimer);
-    solutionShareTimer = setTimeout(() => { label.textContent = 'Share'; }, 1600);
-  };
   try {
     await navigator.clipboard.writeText(link);
-    flash('Link copied');
+    solutionNote('solutionShareNote', 'Link copied');
     return;
   } catch (e) { /* no clipboard access: try the next way */ }
   if (navigator.share) {
@@ -1642,8 +1740,7 @@ function notifyPreviewParent(type) {
 
 function setSolutionPreviewMode(on) {
   solutionPreviewMode = on;
-  const share = document.getElementById('solutionShareBtn');
-  if (share) share.hidden = on;
+  showSolutionActions(!on);
   syncSolutionBackLabel();
 }
 

@@ -4,7 +4,7 @@ import globals from 'globals';
 import { COURSES, PAGES, pageGlobals, pageScripts } from './pages.mjs';
 
 // Names from vendor/ and the Supabase client.
-const LIBRARIES = ['MathJax', 'DOMPurify', 'PTAnswer', 'supabase', 'qrcode', 'jspdf', 'htmlToImage', 'XLSX'];
+const LIBRARIES = ['MathJax', 'DOMPurify', 'PTAnswer', 'supabase', 'qrcode', 'jspdf', 'XLSX'];
 
 const pages = PAGES.flatMap((page) => COURSES.map((course) => ({
   scripts: new Set(pageScripts(page, course)), names: pageGlobals(page, course),

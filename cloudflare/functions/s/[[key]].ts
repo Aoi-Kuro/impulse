@@ -68,7 +68,7 @@ async function page(url: URL, key: string, id: string | null): Promise<Response>
     ? `${COURSE.supabaseUrl}/storage/v1/object/public/share-cards/${encodeURIComponent(share.image)}`
     : new URL("/course/preview.png", url).href;
   const size = share?.image
-    ? `<meta property="og:image:width" content="1280"><meta property="og:image:height" content="720">` + // IMAGE_W in editor/share-card.js
+    ? `<meta property="og:image:width" content="1280"><meta property="og:image:height" content="720">` + // PICTURES in editor/share-card.js
       `<meta property="og:image:type" content="image/jpeg">`
     : "";
 
@@ -84,7 +84,7 @@ async function page(url: URL, key: string, id: string | null): Promise<Response>
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:image" content="${esc(image)}">
-<script>location.replace(${JSON.stringify(target).replace(/</g, "\\u003c")})</script>
+<script>location.replace(${JSON.stringify(target).replace(/</g, "\\u003c")}+(/[?&]moved=/.test(location.search)?"&moved=1":""))</script>
 </head><body><p><a href="${esc(target)}">Open the solution</a></p></body></html>`;
 
   return new Response(html, {

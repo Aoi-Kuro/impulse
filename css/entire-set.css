@@ -654,6 +654,8 @@ html.settings-reduce-motion #saGridModal .modal-box { transform: none; transitio
 @media (max-width: 799px) {
   html:not(.lockdown) #solveAllLoadingScreen { top: calc(var(--top-bar-h) + 45px + env(safe-area-inset-top, 0px)); }
 }
+/* The row scrolls with the page, so the page stays at the top meanwhile. */
+html:has(#solveAllLoadingScreen.active:not(.leaving)) { overflow: hidden; }
 .rd-load { margin-top: -8vh; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .rd-load-bar {
   position: relative;

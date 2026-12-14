@@ -1,135 +1,97 @@
 /* The link-preview card for a shared solution (editor/share-card.js).
-   Fixed 1920×1080 px, always in the Paper dark theme (css/themes.css): its
-   colours are set on the card itself, so the page's own theme never leaks
-   in. css/figure.css maps the figure's colours from the same variables. */
+   Fixed 1920×1080 px, always in the Chalkboard theme's colours, like the
+   site preview (tools/preview/site-preview.html): they are set on the card
+   itself, so the page's own theme never leaks in. css/figure.css maps the
+   figure's colours from the same variables. */
 
 .sc-card {
-  /* theme colours: paper dark, written by tools/themes/build_themes.py */
-  --bg: #1b1712;
-  --surface: #25201a;
-  --text: #ece3d3;
-  --muted: #9a8c78;
-  --accent: #e3a76f;
-  --accent-rgb: 227, 167, 111;
-  --accent2: #8fb8de;
-  --accent2-rgb: 143, 184, 222;
+  /* theme colours: chalk dark, written by tools/themes/build_themes.py */
+  --bg: #1f2b26;
+  --surface: #27362f;
+  --text: #f1f0e8;
+  --text2: #d9d8cc;
+  --muted: #93a199;
+  --accent: #f6d860;
+  --accent2: #f2a0b8;
   /* end of theme colours */
-  --border:#3a3127;
-  --sans:'Literata', Georgia, serif;   /* .sol-text (css/figure.css) falls back to it */
+  --sans: 'Inter', sans-serif;
   position: relative;
   width: 1920px; height: 1080px;
   overflow: hidden;
-  background: var(--bg);
+  background:
+    radial-gradient(ellipse 75% 90% at 78% 38%, rgba(241, 240, 232, .07), transparent 70%),
+    radial-gradient(ellipse 90% 90% at 0% 110%, rgba(0, 0, 0, .22), transparent 70%),
+    var(--bg);
   color: var(--text);
   font-family: var(--sans);
 }
 
+/* Drawn the moment it is laid out, so nothing may still be on its way to its
+   place: with reduced motion the page gives every element a (tiny) transition. */
+.sc-card, .sc-card *, .sc-card *::before, .sc-card *::after { transition: none !important; animation: none !important; }
+
 /* A picture can't scroll. The editor's MathJax makes wide display maths
    scrollable (displayOverflow: 'scroll'), which drew a scrollbar beside
-   the equation; on the card it is clipped instead (and the solution
-   column scales wide equations down first). */
+   the equation; on the card it is clipped instead. */
 .sc-card mjx-container[display="true"] { overflow: hidden !important; scrollbar-width: none; }
 .sc-card ::-webkit-scrollbar { display: none; }
 
-/* The blurred glow behind everything: the theme's orange behind the brand,
-   its blue low on the left, faint echoes in the right-hand corners. Kept
-   off the middle of the figure's side: a figure's filled areas are the
-   flat page colour and would show as boxes over a glow. */
-.sc-bubbles { position: absolute; inset: 0; filter: blur(110px); }
-.sc-bubble { position: absolute; border-radius: 50%; }
-.sc-bubble-c1 { background: rgba(var(--accent-rgb), .34); }
-.sc-bubble-c2 { background: rgba(var(--accent2-rgb), .24); }
-.sc-bubble-c3 { background: rgba(var(--accent-rgb), .16); }
-.sc-bubble-c4 { background: rgba(var(--accent2-rgb), .13); }
-
-/* ── Left: header and condition ── */
-/* Roughly 40 / 60 between the text and the figure. */
-.sc-left {
-  position: absolute; left: 96px; top: 88px; bottom: 88px; width: 680px;
-  display: flex; flex-direction: column;
+/* ── Behind the words: the figure, or the solution's formulas ──
+   Screened on, so black adds nothing: a figure's background-coloured parts
+   still cover its own lines behind a label, without showing as patches.
+   --sc-title is the title's top edge (share-card.js): everything fades out
+   just above it. */
+.sc-back {
+  position: absolute; inset: 0;
+  mix-blend-mode: screen; --bg: #000; --surface: #000;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--sc-title) - 90px), rgba(0, 0, 0, .04) calc(var(--sc-title) + 24px));
+          mask-image: linear-gradient(to bottom, #000 calc(var(--sc-title) - 90px), rgba(0, 0, 0, .04) calc(var(--sc-title) + 24px));
 }
-.sc-solo .sc-left { width: auto; right: 96px; }   /* nothing on the right */
-
-.sc-head { display: flex; align-items: center; gap: 22px; white-space: nowrap; flex: none; }
-.sc-brand {
-  font-family: 'Kanit', sans-serif; font-weight: 900; font-style: italic;
-  font-size: 58px; line-height: 1; letter-spacing: .03em;
-  color: var(--text);
-}
-.sc-sep { width: 4px; height: 42px; border-radius: 2px; background: rgba(var(--accent-rgb), .4); }
-.sc-course, .sc-label {
-  font-family: 'Fraunces', Georgia, serif; font-weight: 600;
-  font-size: 38px; line-height: 1; letter-spacing: .01em;
-}
-.sc-course { color: var(--muted); }
-.sc-label  { color: var(--accent); }
-
-/* "Solution by @name" under the brand, on versions other than the
-   problem's default (share-card.js). */
-.sc-by {
-  flex: none; margin-top: 20px;
-  font-family: 'Literata', Georgia, serif; font-weight: 400;
-  font-size: 32px; line-height: 1;
-  color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.sc-by b { color: var(--text); font-weight: 600; }
-
-/* The condition sits in the middle of the space under the header.
-   .sc-text-inner is what share-card.js measures against this box. */
-.sc-text {
-  flex: 1; min-height: 0; overflow: hidden;
-  margin-top: 48px;
-  display: flex; flex-direction: column; justify-content: center;
-  font-family: 'STIX Two Text', serif;
-  font-size: 44px; line-height: 1.42;
-  color: var(--text);
-  overflow-wrap: break-word;
-}
-/* Justified: every line but the last ends at the same right edge;
-   hyphenation keeps the narrow column from opening wide gaps. */
-.sc-text-inner { flex: none; text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
-.sc-text mjx-container[display="true"] { margin: .2em 0 !important; }
-
-/* ── Right: the figure's last step, straight on the background ── */
-.sc-panel {
-  position: absolute; right: 96px; top: 88px; bottom: 88px; width: 1000px;
-  /* No panel behind the figure, so its fills (c3/c4, which can cover up
-     earlier steps) are the plain page colour; the bubbles keep to the
-     edges (share-card.js) so those fills don't show as boxes. */
-  --surface: var(--bg);
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-}
-.sc-fig { flex: 1; min-height: 0; width: 100%; display: flex; }
+.sc-fig { position: absolute; opacity: .85; }
 .sc-fig svg { width: 100%; height: 100%; max-height: none; }
-.sc-step {
-  flex: none; margin-top: 24px;
-  font-family: 'Fraunces', Georgia, serif; font-weight: 600;
-  font-size: 34px; letter-spacing: .04em;
-  color: var(--muted);
+.sc-formula { position: absolute; white-space: nowrap; line-height: 1; }
+/* A solution without a single formula: its first lines instead. */
+.sc-prose {
+  position: absolute; left: 96px; right: 96px; top: 214px;
+  font-family: 'STIX Two Text', serif; font-size: 54px; line-height: 1.4; opacity: .42;
 }
 
-/* ── Right, when there is no figure: the start of the solution ──
-   Centred while it fits; when it doesn't, it starts at the top and fades
-   away at the bottom, over whatever line it is cut in. */
-.sc-sol {
-  width: 100%; height: 100%; overflow: hidden;
-  display: flex; flex-direction: column; justify-content: center;
+/* Clears the corner behind the brand where a figure reaches it. */
+.sc-shade {
+  position: absolute; left: -200px; top: -180px; width: 1080px; height: 520px;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, var(--bg) 55%, transparent 100%);
 }
-.sc-sol-cut {
-  justify-content: flex-start;
-  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 98%);
-          mask-image: linear-gradient(to bottom, #000 72%, transparent 98%);
+
+/* ── The words ── */
+.sc-head { position: absolute; left: 96px; top: 84px; display: flex; align-items: center; white-space: nowrap; }
+.sc-cube { width: 66px; height: 76px; }
+.sc-brand {
+  margin-left: 20px;
+  font-family: 'Kanit', sans-serif; font-weight: 900; font-style: italic;
+  font-size: 80px; line-height: 1; letter-spacing: -.005em;
 }
-.sc-sol-inner {
-  flex: none;
-  padding-left: 40px;
-  border-left: 4px solid rgba(var(--accent-rgb), .35);
+.sc-sep { flex: none; width: 2px; height: 52px; margin: 0 22px 0 26px; background: rgba(241, 240, 232, .28); }
+.sc-course { font-weight: 500; font-size: 33px; line-height: 1; letter-spacing: -.01em; color: var(--text2); }
+
+.sc-low { position: absolute; left: 96px; right: 96px; bottom: 84px; }
+.sc-title {
+  display: flex; align-items: baseline; white-space: nowrap;
+  font-family: 'Inter Tight', 'Inter', sans-serif; font-weight: 600;
+  font-size: 132px; line-height: 1; letter-spacing: -.022em;
 }
-.sc-sol-label {
-  margin-bottom: 20px;
-  font-family: 'Fraunces', Georgia, serif; font-weight: 600;
-  font-size: 32px; letter-spacing: .1em; text-transform: uppercase;
-  color: var(--accent);
+.sc-title .sc-sep { align-self: center; width: 3px; height: 96px; margin: 0 46px 0 42px; }
+.sc-problem { color: var(--accent); }
+/* "Solution by @name", on versions other than the problem's default. */
+.sc-by {
+  flex: 1; min-width: 0; margin-left: 48px; text-align: right;
+  font-family: var(--sans); font-weight: 500; font-size: 33px; letter-spacing: -.01em;
+  color: var(--muted); overflow: hidden; text-overflow: ellipsis;
 }
-.sc-sol .sol-text { font-size: 34px; line-height: 1.5; text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
-.sc-sol .sol-text mjx-container[display="true"] { margin: .3em 0 !important; }
+.sc-by b { color: var(--text2); font-weight: 500; }
+
+.sc-text {
+  margin-top: 36px;
+  font-family: 'STIX Two Text', serif; line-height: 1.36;
+  color: var(--text2); overflow-wrap: break-word;
+}
+.sc-text mjx-container[display="true"] { margin: .2em 0 !important; }

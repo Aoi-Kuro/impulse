@@ -839,30 +839,31 @@ function setThemeMode(light) {
   // May draw this solution's card (solutions-admin's share-card rule).
   const canMakeCard = (row) => isOwnRow(row) ? editorLevel >= 2 : editorLevel >= 3;
 
-  // The picture and link text for problem `p` with `content` ({ figure,
-  // solution }, saved or about to be): { image, title, description,
-  // design, by }. by: whose name it shows (cardByFor). One at a time:
-  // every card is typeset by the same MathJax, in the same off-screen spot.
+  // The pictures and link text for problem `p` with `content` ({ figure,
+  // solution }, saved or about to be): { image, poster, title, description,
+  // design, by }. by: whose name it shows (cardByFor). Cards are laid out
+  // one at a time, all typeset by the same MathJax in the same off-screen
+  // spot, but that takes a twentieth of a second; compressing the 4K poster
+  // takes longer, and is done for several at once (ShareCard.draw).
   function drawShareCard(p, content, by) {
+    const label = `Set #${p.quiz} Problem ${p.pos || p.id}`;
     const job = cardQueue.then(async () => {
       const host = document.createElement('div');
       host.className = 'ed-card-host';
       document.body.appendChild(host);
       try {
-        const label = `Q${p.quiz} ${p.pos ? 'P' + p.pos : p.id}`;
-        const card = await ShareCard.build(host, {
-          brand: BRAND_NAME, course: COURSE_CODE_DISPLAY, label, condition: p.text,
+        return await ShareCard.draw(await ShareCard.build(host, {
+          brand: BRAND_NAME, course: COURSE_CODE_DISPLAY, cubeTop: CUBE_TOP, cubeSide: CUBE_SIDE,
+          set: p.quiz, problem: p.pos || p.id, condition: p.text,
           steps: (content.figure && content.figure.steps) || [], solution: content.solution, by,
-        });
-        const image = await ShareCard.toJpeg(card);
-        return Object.assign({ image, design: ShareCard.DESIGN, by: by || null },
-          ShareCard.linkText({ app: APP_NAME, label, condition: p.text, by }));
+        }));
       } finally {
         host.remove();
       }
     });
     cardQueue = job.catch(() => {});
-    return job;
+    return job.then(async ({ files }) => Object.assign({}, await files, { design: ShareCard.DESIGN, by: by || null },
+      ShareCard.linkText({ app: APP_NAME, label, condition: p.text, by })));
   }
 
   // Draws and stores the picture for `row`, a row already published.
@@ -898,51 +899,50 @@ function setThemeMode(light) {
   // "Make N link previews" in the Check report. Reads each row again, so
   // the picture is drawn from what is stored now.
   //
-  // A pipeline, since only the drawing has to wait its turn: a card is
-  // laid out in the page and typeset by its MathJax, which no worker can
-  // do, so cards are drawn one at a time (drawShareCard's queue). Around
-  // that, the next row is read while a card is drawn, and finished cards
-  // upload in the background, CARD_UPLOADS at once, so the whole run takes
-  // about as long as the drawing alone.
-  const CARD_UPLOADS = 3;
+  // Many at once, each from reading its row to storing its pictures: while
+  // some wait for the server, others are compressed on every processor core
+  // but one (ShareCard.CORES). Only the layout has to take turns
+  // (drawShareCard).
+  const CARD_LANES = Math.min(12, ShareCard.CORES + 4);
   async function makeShareCards(list, btn, note) {
     if (checking) return;
     await rebuildTurn(btn, note);
-    let made = 0, drawn = 0, stop = false;
+    let made = 0, settled = 0, stop = false;
     const failed = [];
-    const fail = (p, e) => {
-      failed.push(`Q${p.quiz} | ${p.id}: ${(e && e.message) || e}`);
-      if (e && (e.auth || e.offline)) stop = true;   // every later one would fail the same way
+    const started = performance.now();
+    const show = () => {
+      const left = (performance.now() - started) / settled * (list.length - settled) / 1000;
+      btn.textContent = `Making ${list.length} link preview${list.length === 1 ? '' : 's'} | ${Math.floor(100 * settled / list.length)}%`
+        + (settled >= 10 && left >= 5 ? ` | ${left < 90 ? `${Math.ceil(left / 5) * 5} s` : `${Math.ceil(left / 60)} min`} left` : '');
     };
-    const show = () => { btn.textContent = `Making ${Math.min(drawn + 1, list.length)} / ${list.length}… (${made} done)`; };
-    // That version as stored now (read again, so the picture is drawn from
-    // it and with its current name). Never rejects: an error comes back
-    // as { e }, so a read started ahead can't go unhandled.
-    const read = (i) => SolutionStore.get(list[i].p.key, list[i].row.id).then((row) => ({ row }), (e) => ({ e }));
-    const uploads = new Set();
-    try {
-      let next = list.length ? read(0) : null;
-      for (let i = 0; i < list.length && !stop; i++) {
-        const { p } = list[i];
-        const got = await next;
-        next = i + 1 < list.length ? read(i + 1) : null;   // read ahead while this one is drawn
-        show();
-        if (got.e) { fail(p, got.e); continue; }
-        const row = got.row;
-        if (!row || row.status !== 'published') { drawn++; continue; }
+    // With this many requests one may fail by chance: once more, after a moment.
+    const twice = (ask) => ask().catch(async (e) => {
+      if (e && (e.auth || e.stale)) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+      return ask();
+    });
+    const makeOne = async ({ p, row: { id } }) => {
+      try {
+        // As stored now, so the picture is drawn from it and with its current name.
+        const row = await twice(() => SolutionStore.get(p.key, id));
+        if (!row || row.status !== 'published') return;
         // Drawn meanwhile: a figure rebuilt before this job's turn came.
-        if (shareCardCurrent(entryOf(row))) { drawn++; made++; continue; }
-        let card;
-        try { card = await drawShareCard(p, row, cardByFor(row)); }
-        catch (e) { fail(p, e); drawn++; continue; }
-        drawn++;
-        const up = storeShareCard(p, row, card)
-          .then(() => { made++; show(); }, (e) => fail(p, e))
-          .finally(() => uploads.delete(up));
-        uploads.add(up);
-        if (uploads.size >= CARD_UPLOADS) await Promise.race(uploads);
+        if (!shareCardCurrent(entryOf(row))) await twice(() => makeShareCard(p, row));
+        made++;
+      } catch (e) {
+        failed.push(`Q${p.quiz} | ${p.id}: ${(e && e.message) || e}`);
+        if (e && (e.auth || e.offline)) stop = true;   // every later one would fail the same way
+      } finally {
+        settled++;
+        show();
       }
-      await Promise.all(uploads);
+    };
+    show();
+    try {
+      let next = 0;
+      await Promise.all(Array.from({ length: CARD_LANES }, async () => {
+        while (next < list.length && !stop) await makeOne(list[next++]);
+      }));
     } finally {
       setRebuilding(false);
     }

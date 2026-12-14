@@ -585,3 +585,101 @@ body.light .editor-access-panel { box-shadow: 0 14px 44px rgba(0, 0, 0, 0.12); }
 .editor-access-btn.primary { background: var(--rd-btn); color: var(--rd-on-btn); font-weight: 600; }
 .editor-access-btn.primary:hover { background: var(--rd-btn-hover); color: var(--rd-on-btn); filter: none; }
 html.settings-reduce-motion .editor-access-panel { transform: none; }
+
+/* ── We moved (js/core/moved.js) ──
+   One story, about 2 s: the window rises, the cube leaves its old place (a
+   dashed outline stays), jumps along the trail and lands; the old address is
+   crossed out and rolls over to the new one; the buttons come last. The
+   animations run while .visible is on, so closing only fades and shrinks. */
+#movedBackdrop { z-index: 3200; transition-duration: 0.25s; }
+#movedBackdrop:not(.visible) { transition: opacity 0.22s, visibility 0s linear 0.22s; }
+.moved-dlg { overflow-x: hidden; transform: translateY(10px) scale(0.96); transition: transform 0.22s ease-in; }
+#movedBackdrop.visible .moved-dlg { transform: none; transition: none; animation: movedRise 0.5s cubic-bezier(0.2, 1.2, 0.35, 1); }
+.moved-scene { display: block; width: 100%; height: auto; overflow: visible; }
+.moved-ground, .moved-old, .moved-trail, .moved-puff path { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.moved-ground { stroke: var(--rd-line); }
+.moved-old { stroke: var(--muted); stroke-dasharray: 3 4; opacity: 0.6; }
+.moved-trail { stroke: var(--accent); stroke-dasharray: 1 6; stroke-width: 2.4; opacity: 0.7; }
+.moved-trail-draw { fill: none; stroke: #fff; stroke-width: 12; stroke-dasharray: 100; }
+.moved-puff path { stroke: var(--muted); opacity: 0; }
+.moved-shadow { fill: var(--text); opacity: 0.12; transform-box: fill-box; transform-origin: center; }
+.moved-cube { transform-box: fill-box; transform-origin: 50% 100%; }
+.moved-text { display: flex; flex-direction: column; gap: 4px; text-align: center; }
+.moved-dlg .moved-text .stats-modal-title { font-size: 22px; text-align: center; }
+.moved-address {
+  position: relative;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--rd-chip);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.moved-from, .moved-to { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.moved-to { color: var(--text); user-select: all; }
+.moved-from { color: var(--muted); opacity: 0; user-select: none; pointer-events: none; }
+.moved-from > span { position: relative; }
+.moved-from > span::after { content: ''; position: absolute; left: -4px; right: -4px; top: 54%; height: 2px; border-radius: 2px; background: var(--rd-bad); transform-origin: left; }
+.moved-address::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--accent); opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+#movedBackdrop.copied .moved-address::after { opacity: 1; }
+.moved-btns { flex-wrap: nowrap; }
+.moved-btns .acct-btn { flex: 1 1 0; }
+.moved-copy { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.moved-copy svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.moved-ico-copy { transform-origin: center; transition: opacity 0.15s, transform 0.2s; }
+.moved-ico-tick { stroke-width: 2.6; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; transition: stroke-dashoffset 0.3s ease-out, opacity 0.05s; }
+#movedBackdrop.copied .moved-ico-copy { opacity: 0; transform: scale(0.5); }
+#movedBackdrop.copied .moved-ico-tick { stroke-dashoffset: 0; opacity: 1; }
+#movedBackdrop.copied .moved-copy { animation: movedCopied 0.35s ease-out; }
+
+#movedBackdrop.visible .moved-hop-x { animation: movedHopX 0.62s cubic-bezier(0.45, 0.1, 0.55, 0.9) 0.6s backwards; }
+#movedBackdrop.visible .moved-hop-y { transform-origin: 264px 69px; animation: movedHopY 0.62s linear 0.6s backwards; }
+#movedBackdrop.visible .moved-cube { animation: movedSquash 1.1s linear 0.4s backwards; }
+#movedBackdrop.visible .moved-old { animation: movedOld 0.3s ease-out 0.62s backwards; }
+#movedBackdrop.visible .moved-trail-draw { animation: movedDraw 0.6s ease-in-out 0.68s backwards; }
+#movedBackdrop.visible .moved-shadow { animation: movedShadow 0.3s ease-out 1.08s backwards; }
+#movedBackdrop.visible .moved-puff path { animation: movedPuff 0.4s ease-out 1.2s; }
+#movedBackdrop.visible .moved-text > * { animation: movedUp 0.4s ease-out 0.16s backwards; }
+#movedBackdrop.visible .moved-text > :last-child { animation-delay: 0.24s; }
+#movedBackdrop.visible .moved-address { animation: movedUp 0.4s ease-out 0.32s backwards; }
+#movedBackdrop.visible .moved-btns { animation: movedUp 0.4s ease-out 0.4s backwards; }
+#movedBackdrop.visible .moved-from { animation: movedFrom 1.75s linear; }
+#movedBackdrop.visible .moved-from > span::after { animation: movedStrike 0.28s ease-out 0.95s backwards; }
+#movedBackdrop.visible .moved-to { animation: movedTo 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) 1.35s backwards; }
+@keyframes movedRise { from { opacity: 0; transform: translateY(26px) scale(0.92); } }
+@keyframes movedUp { from { opacity: 0; transform: translateY(10px); } }
+@keyframes movedHopX { from { transform: translateX(-192px); } }
+@keyframes movedHopY {
+  0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  50% { transform: translateY(-40px) rotate(180deg); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  100% { transform: rotate(360deg); }
+}
+/* crouch, jump (0.2 to 0.82 s), land, settle */
+@keyframes movedSquash {
+  0% { transform: none; }
+  14% { transform: scale(1.1, 0.82); }
+  24% { transform: scale(0.95, 1.07); }
+  40%, 70% { transform: none; }
+  77% { transform: scale(1.16, 0.78); }
+  87% { transform: scale(0.96, 1.06); }
+  100% { transform: none; }
+}
+@keyframes movedOld { from { opacity: 0; } }
+@keyframes movedDraw { from { stroke-dashoffset: 100; } }
+@keyframes movedShadow { from { opacity: 0; transform: scaleX(0.4); } }
+@keyframes movedPuff { 0% { opacity: 0; } 30% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(-4px); } }
+@keyframes movedFrom {
+  0%, 77% { opacity: 1; transform: none; animation-timing-function: ease-in; }
+  95%, 100% { opacity: 0; transform: translateY(-100%); }
+}
+@keyframes movedStrike { from { transform: scaleX(0); } }
+@keyframes movedTo { from { opacity: 0; transform: translateY(100%); } }
+@keyframes movedCopied { 40% { transform: scale(1.04); } }
+@media (max-width: 599px) {
+  .moved-dlg { transform: translateY(30%); }
+  @keyframes movedRise { from { transform: translateY(100%); } }
+}
+/* Still: the cube is already there, the new address too. */
+html.settings-reduce-motion #movedBackdrop *, html.settings-reduce-motion #movedBackdrop *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { #movedBackdrop *, #movedBackdrop *::after { animation: none !important; transition: none !important; } }

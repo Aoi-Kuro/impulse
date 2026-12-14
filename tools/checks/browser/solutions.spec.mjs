@@ -101,3 +101,45 @@ test('Stats opens a problem with its solution folded', async ({ page, site, back
   await page.locator('#solutionFoldBar').click();
   await expect(body(page)).toContainText('The solution of q1_P1.');
 });
+
+// The second solution's card is from before 4K posters: its small picture.
+test('Poster downloads the poster of the solution on screen', async ({ page, site, backend }) => {
+  backend.addSolution('q1_P1', { share: { image: 'q1_P1-1.jpg', poster: 'q1_P1-1.webp', design: 5 } });
+  backend.addSolution('q1_P1', { is_default: false, author: 'writer', share: { image: 'q1_P1-2.jpg', design: 5, by: 'writer' } });
+  await site.openAs('Student', '/?solution=q1_P1');
+  const poster = page.locator('#solutionPosterBtn');
+  const save = async () => (await Promise.all([page.waitForEvent('download'), poster.click()]))[0].suggestedFilename();
+  expect(await save()).toMatch(/^(Impulse|Lumen) Set 1 Problem 1\.webp$/);
+  await expect(page.locator('#solutionPosterNote')).toHaveText('Download started');
+  await expect(page.locator('#solutionPosterNote')).toBeVisible();
+  await expect(page.locator('#solutionPosterNote')).toBeHidden({ timeout: 5000 });
+  await page.getByRole('tab', { name: 'By @writer' }).click();
+  expect(await save()).toMatch(/ Set 1 Problem 1 by writer\.jpg$/);
+});
+
+test('Poster falls back to the small picture when its file is gone', async ({ page, site, backend }) => {
+  backend.addSolution('q1_P1', { share: { image: 'q1_P1-1.jpg', poster: 'missing.webp', design: 5 } });
+  backend.addSolution('q1_P1', { is_default: false, author: 'writer', share: { image: 'missing.jpg', poster: 'missing.webp', design: 5, by: 'writer' } });
+  await site.openAs('Student', '/?solution=q1_P1');
+  const poster = page.locator('#solutionPosterBtn');
+  const [file] = await Promise.all([page.waitForEvent('download'), poster.click()]);
+  expect(file.suggestedFilename()).toMatch(/ Set 1 Problem 1\.jpg$/);
+  await page.getByRole('tab', { name: 'By @writer' }).click();
+  await poster.click();
+  await expect(page.locator('#solutionPosterNote')).toHaveText('No poster yet');
+});
+
+test('Poster says so when there is none, and fits a small phone', async ({ page, site, backend }) => {
+  backend.addSolution('q1_P1');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await site.openAs('Student', '/?solution=q1_P1');
+  await expect(body(page)).toContainText('The solution of q1_P1.');
+  await page.locator('#solutionPosterBtn').click();
+  const note = page.locator('#solutionPosterNote');
+  await expect(note).toHaveText('No poster yet');
+  for (const id of ['#solutionTitle', '#solutionPosterBtn', '#solutionShareBtn', '#solutionPosterNote']) {
+    const box = await page.locator(id).boundingBox();
+    expect(box.x, id).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, id).toBeLessThanOrEqual(320);
+  }
+});

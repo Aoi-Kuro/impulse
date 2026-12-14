@@ -1261,7 +1261,7 @@ SELECT cron.schedule('retry-flag-reviews', '*/15 * * * *', 'SELECT public.retry_
 -- ----------------------------------------------------------------------------
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES ('share-cards', 'share-cards', true, 2097152, ARRAY['image/jpeg'])
+VALUES ('share-cards', 'share-cards', true, 2097152, ARRAY['image/jpeg', 'image/webp'])
 ON CONFLICT (id) DO NOTHING;
 
 COMMIT;

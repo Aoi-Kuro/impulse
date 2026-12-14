@@ -207,6 +207,7 @@ impulse/
 ├── .github/workflows/       Runs tools/checks on every push (not deployed)
 ├── tools/                   Not deployed
 │   ├── checks/              Linter, static tests, browser tests (see Checks)
+│   ├── old-address/         What the old netlify.app addresses serve: redirects here
 │   ├── seb/make_config.py   Writes seb/*.seb
 │   ├── themes/build_themes.py  The design themes' colours; writes css/themes.css
 │   │                        and the other places that need them
@@ -268,6 +269,7 @@ impulse/
 │   │   ├── banner-manager.js        One-at-a-time queue for the bottom banners
 │   │   ├── screens.js               Fades, scroll, going Home, "Leave this attempt?"
 │   │   ├── screen-turns.js          One screen change at a time
+│   │   ├── moved.js                 "We moved" window for visitors from an old address
 │   │   ├── address.js               Keeps the address in step with the screen (#entire/3, #stats …)
 │   │   ├── rd-motion.js             Shared motion: gliding pills, cards that resize
 │   │   ├── scrollbars.js            Scrollbars that show only while scrolling
@@ -436,7 +438,6 @@ impulse/
 │   ├── pt-answer/           Answer engine (built from vendor-src/pt-answer)
 │   ├── jspdf/               jsPDF, svg2pdf, jspdf-autotable
 │   ├── sheetjs/             SheetJS (xlsx)
-│   ├── html-to-image/       html-to-image (editor: link-preview pictures)
 │   └── fonts/               IBM Plex embedded for PDF export, STIX Two Text,
 │                            Kanit, and the letters Fredoka lacks (ğ ū ş İ)
 │
@@ -1316,6 +1317,11 @@ thread on tap.
   (`figCropToContent`, one shared box for all steps) and scaled by
   `figure.scale`. `vendor/tikzjax/fonts.css` is loaded on the site because the
   SVG glyphs use Computer Modern private-use codepoints.
+- **Poster** (left of Share) downloads the solution's 4K poster, a WebP of
+  about 240 kB (see [Link previews](#link-previews)), its name read from its row's `share` only
+  when asked for. An iPhone or iPad gets the share sheet instead, where *Save
+  Image* puts it in Photos. Both buttons say what happened in a small note
+  under them (`solutionNote`), since phones show only their icons.
 - **🔗 Share** copies `https://<site>/s/<problem_key>` on the default tab,
   and `/s/<problem_key>~<id>` on any other (`~` can't be part of a problem
   id, so the key stays unambiguous); the plain link always opens the
@@ -1698,7 +1704,7 @@ one is out of step:
 | `css/themes.css` | The site and the editor |
 | `html/shared/theme-list.html` | `window.RD_THEMES`: names, fonts, the preview colours in Settings |
 | `html/shared/theme-colours.html` | 404, offline, Download and Privacy, which load none of the site's CSS |
-| The marked block in `editor/share-card.css` and `tools/preview/site-preview.html` | Pictures that keep one theme: solution cards in Paper, the site preview in Chalkboard |
+| The marked block in `editor/share-card.css` and `tools/preview/site-preview.html` | Pictures that keep one theme: solution cards and the site preview, both in Chalkboard |
 
 - `html/page/before-paint.html` sets `data-rd-theme` on `<html>` before the first
   paint. `js/core/themes.js` switches themes and day/night; a saved id from the
@@ -2337,21 +2343,27 @@ untouched. Commands, environment names, options, numbers, math regions and
 
 ### Link previews
 
-A shared solution link previews as a picture laid out at 1920×1080 and
-stored as a 1280×720 JPEG (`editor/share-card.js` + `.css`), always in the
-Ocean dark theme: the
-course name (Kanit), course code and `Q3 P143` on top; the problem's
-condition on the left (40%), vertically centred, typeset with MathJax; on the
-right (60%) the figure's last step with `N / N`, or, for a solution without a
-figure, the start of the solution text (centred if it fits, otherwise faded
-out at the bottom; too-wide equations are scaled down). The condition steps
-down from 44 to 32 px to fit, is capped at 680 visible characters (the
-longest problem today is ~650), and is trimmed word by word if it still
-overflows, so it never runs off the card. Figure fills (c3/c4) are the page
-colour and the background bubbles keep to the edges, so they never show as
-boxes. A solution that isn't its problem's default also shows **"Solution by
-@name"** under the brand (its credited author), and its title becomes `Q3
-P143 · Solution by @name | Impulse`; the default names nobody.
+A shared solution link previews as a picture laid out at 1920×1080. It is
+stored twice: as a 1280×720 JPEG for link previews (~100 kB) and as a
+3840×2160 WebP, the poster readers can download (~240 kB, 400 at most) (`editor/share-card.js` + `.css`), always in the
+Chalkboard colours, like the site preview: the logo, name and course code on
+top; `Set #3 | Problem 143` large at the bottom, with the problem's condition
+under it; and behind them, tilted and fading out above the title, the
+figure's last step. The condition steps down from 46 to 34 px to fit, is
+capped at 680 visible characters, and is trimmed word by word if it still
+overflows. The figure takes the room the words leave, as large as it fits
+beside the brand or under it.
+
+A solution without a figure gets its own formulas there instead, up to four,
+scattered in places that never overlap: first the formulas in symbols, then
+the ones with numbers put in, then the given values. Formulas too long to be
+read are left out, and fewer formulas are drawn larger. The final answer is
+cut from these and shown only as a last resort, when there are fewer than
+three others. A solution with no formula at all shows its opening lines.
+
+A solution that isn't its problem's default also shows **"Solution by
+@name"** beside the title (its credited author), and its link's title becomes
+`Set #3 Problem 143 | Solution by @name | Impulse`; the default names nobody.
 
 - **When:** as part of publishing. The picture is drawn from the content
   being published first ("Publishing… drawing the link preview"), then sent
@@ -2369,25 +2381,27 @@ P143 · Solution by @name | Impulse`; the default names nobody.
   from an older version, from an older design (`ShareCard.DESIGN`; bump it
   after changing the card's look), or showing the wrong name, with **Make N
   link previews**. Reviewers and full editors get every version listed;
-  others only the solutions they may redraw. Cards are drawn one at a time
-  (MathJax, in the page) while the next row is read ahead and finished cards
-  upload in the background, three at once.
+  others only the solutions they may redraw. Up to twelve are in progress at
+  once (`CARD_LANES`), each from reading its row to storing its files: some
+  wait for the server while others are compressed, and only the layout
+  (MathJax, in the page) takes turns. All 612 of PHYS 161 take about two
+  minutes.
 - **Switching problems while saving:** everything a save or publish needs is
   taken when it starts, so opening another problem never changes or stops
   it. Its buttons stay off until it finishes; the result shows in the state
   panel, or as a toast if another problem is open by then.
-- **How:** the card is built off-screen and turned into a JPEG (~100–130 kB)
-  by html-to-image (`vendor/html-to-image`). The Google fonts the card uses
-  (latin, latin-ext and greek subsets) are fetched once and inlined, as the
-  library can't read that cross-origin stylesheet; MathJax and TikZ fonts it
-  embeds itself.
+- **How:** the card is laid out off-screen, copied into an SVG with just the
+  styles and font files it uses, and drawn at 4K from that
+  (`ShareCard.draw`, about 50 ms). Compressing both files takes longer, so
+  workers do it, on every processor core but one. The Google fonts'
+  stylesheet is fetched once, as it can't be read off the page.
 - **Stored** by `solutions-admin`'s `share-card` action (migration 012): the
   JPEG in the public `share-cards` bucket under a new name each time
   (`<problem_key>-<id>-<ms>.jpg`; the old one is deleted), and
-  `{ image, title, description, for, design, by }` in
+  `{ image, poster, title, description, for, design, by }` in
   `problem_solutions.share` (`for` = the `updated_at` it was drawn for). With
   a publish it is written with the row; `share-card` writes it only if the row
-  is still that published version, never touching `updated_at`. Title: `Q3 P143 · Solution | Impulse`;
+  is still that published version, never touching `updated_at`. Title: `Set #3 Problem 143 | Solution | Impulse`;
   description: the condition as plain text (maths turned into symbols,
   superscripts and subscripts), up to 200 characters.
 - **Test view:** `/editor/share-card.html?key=q3_P148i` draws any problem's
@@ -2515,6 +2529,7 @@ about 5 minutes of read-only site. The tools it uses are in `superbase/dev/`.
 | `016_lockdown_dropoffs.sql` | `lockdown_dropoffs`: finished lockdown attempts waiting for the normal browser (RLS on, no policies). |
 | `017_quiz_attempts_locked.sql` | `quiz_attempts.locked`, the lock beside an attempt in Stats. Run before deploying the `sync-quiz-attempts` that reads it. |
 | `018_lockdown_dropoffs_realtime.sql` | Trigger pinging `lockdown:<ticket>` when an attempt lands, so it's collected at once. |
+| `022_share_posters.sql` | Lets the `share-cards` bucket take WebP too, for the 4K posters. Run before deploying the `solutions-admin` that stores them. |
 
 **Tables**
 

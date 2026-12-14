@@ -111,8 +111,8 @@
 //                     (author_id, migration 014) with their name and link
 //                     copied next to it, so a rename carries over.
 //                     share: when the result is published, the link-preview
-//                     picture drawn from this same content ({ image, title,
-//                     description, design, by }, as for share-card); stored with
+//                     pictures drawn from this same content ({ image, poster,
+//                     title, description, design, by }, as for share-card); stored with
 //                     the row, for its new updated_at. share_error when only
 //                     the picture could not be stored.
 //                     figure = { tikz, steps: [{ svg, caption }], scale? }, or
@@ -137,13 +137,14 @@
 //                     Makes that published solution its problem's default
 //                     (the one the site opens first); migration 013's
 //                     triggers clear the previous one. rows as for list.
-//   share-card     { id | problem_key, image, title, description, for }
+//   share-card     { id | problem_key, image, poster?, title, description, for }
 //                    -> { ok, share }       [own at level 2+, any at 3+]
 //                     Stores the link-preview picture of an already
 //                     PUBLISHED solution (migration 012; the editor's
 //                     "Make N link previews"; a publish sends its picture
 //                     with the save instead): image is a JPEG data: URL
-//                     drawn by the editor (editor/share-card.js), for the
+//                     and poster the 4K WebP one readers can download
+//                     (migration 022), drawn by the editor (editor/share-card.js), for the
 //                     row's updated_at it was drawn from. Refused with 409
 //                     when the row is no longer published or has been saved
 //                     since — that card would show an older version. Writes
@@ -236,10 +237,12 @@ const AUTHOR = 2;
 const REVIEWER = 3;
 const FULL = 4;
 
-// Share cards (migration 012). The picture is ~100-130 kB; the cap leaves
-// room without letting the bucket fill with something else.
+// Share cards (migrations 012 and 022). The picture is ~100-150 kB and the
+// poster ~200-400 kB; the caps leave room without letting the bucket fill
+// with something else. The bucket itself stops at 2 MB a file.
 const SHARE_BUCKET = "share-cards";
 const MAX_SHARE_IMAGE_BYTES = 1_500_000;
+const MAX_SHARE_POSTER_BYTES = 2_000_000;
 const MAX_SHARE_TITLE_CHARS = 160;
 const MAX_SHARE_DESCRIPTION_CHARS = 400;
 
@@ -411,26 +414,37 @@ function sameInstant(a: unknown, b: unknown): boolean {
   return typeof a === "string" && typeof b === "string" && Date.parse(a) === Date.parse(b);
 }
 
-// A JPEG data: URL -> its bytes, or null when it is anything else.
-function jpegBytes(raw: unknown): Uint8Array | null {
+// A data: URL of that picture type -> its bytes, or null when it is
+// anything else.
+function pictureBytes(raw: unknown, type: "jpeg" | "webp", max: number): Uint8Array | null {
   if (typeof raw !== "string") return null;
-  const m = raw.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/);
-  if (!m || m[1].length * 3 / 4 > MAX_SHARE_IMAGE_BYTES) return null;
-  let bytes: Uint8Array;
-  try { bytes = Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0)); } catch { return null; }
-  // Starts like a JPEG (SOI marker), so the bucket only ever holds pictures.
-  return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? bytes : null;
+  const start = `data:image/${type};base64,`;
+  if (!raw.startsWith(start) || (raw.length - start.length) * 3 / 4 > max + 2) return null;
+  let text: string;
+  try { text = atob(raw.slice(start.length)); } catch { return null; }
+  // Starts like one (JPEG's SOI marker, WebP's RIFF header), so the bucket
+  // only ever holds pictures.
+  const real = type === "jpeg" ? text.startsWith("\xff\xd8\xff") : text.startsWith("RIFF") && text.slice(8, 12) === "WEBP";
+  if (!real) return null;
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  return bytes;
 }
 
-// The link-preview picture and its text as sent by the editor
-// ({ image, title, description, design, by }), checked; or an error
+type ShareCard = { bytes: Uint8Array; poster: Uint8Array | null; title: string; description: string; design: number | null; by: string | null };
+
+// The link-preview picture, its 4K poster and its text as sent by the editor
+// ({ image, poster, title, description, design, by }), checked; or an error
 // message. `by` is whose name the picture shows ("Solution by @name",
 // drawn on versions other than the default; null on the default): stored
 // so the editor can tell a card that no longer fits, after the default
 // or the credit changed.
-function parseShareCard(raw: any): { bytes: Uint8Array; title: string; description: string; design: number | null; by: string | null } | string {
-  const bytes = jpegBytes(raw?.image);
+function parseShareCard(raw: any): ShareCard | string {
+  const bytes = pictureBytes(raw?.image, "jpeg", MAX_SHARE_IMAGE_BYTES);
   if (!bytes) return "The picture must be a JPEG of at most 1.5 MB.";
+  // Absent from a browser that can't write WebP, and from older editors.
+  const poster = raw?.poster ? pictureBytes(raw.poster, "webp", MAX_SHARE_POSTER_BYTES) : null;
+  if (raw?.poster && !poster) return "The poster must be a WebP picture of at most 2 MB.";
   const title = raw?.title;
   const description = raw?.description ?? "";
   if (typeof title !== "string" || !title.trim() || title.length > MAX_SHARE_TITLE_CHARS) {
@@ -441,28 +455,35 @@ function parseShareCard(raw: any): { bytes: Uint8Array; title: string; descripti
   }
   const design = Number.isInteger(raw?.design) ? raw.design : null;
   const by = typeof raw?.by === "string" && EDITOR_NAME_RE.test(raw.by.replace(/^@/, "")) ? raw.by.replace(/^@/, "") : null;
-  return { bytes, title: title.trim(), description: description.trim(), design, by };
+  return { bytes, poster, title: title.trim(), description: description.trim(), design, by };
 }
 
-// Uploads a picture under a new name; the name, or null if it failed. The
-// row id keeps two solutions of one problem from sharing a name.
-async function uploadShareImage(db: any, row: { id: number; problem_key: string }, bytes: Uint8Array): Promise<string | null> {
-  const image = `${row.problem_key}-${row.id}-${Date.now()}.jpg`;
-  const { error } = await db.storage
-    .from(SHARE_BUCKET)
-    .upload(image, bytes, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
-  if (error) {
-    console.error("share image upload error:", error);
-    return null;
-  }
-  return image;
+// Uploads a card's two files under new names; { image, poster } or null if
+// either failed. The row id keeps two solutions of one problem from sharing
+// a name.
+async function uploadShareFiles(db: any, row: { id: number; problem_key: string }, card: ShareCard): Promise<{ image: string; poster: string | null } | null> {
+  const name = `${row.problem_key}-${row.id}-${Date.now()}`;
+  const files = { image: `${name}.jpg`, poster: card.poster ? `${name}.webp` : null };
+  const upload = async (file: string, bytes: Uint8Array, contentType: string) => {
+    const { error } = await db.storage.from(SHARE_BUCKET)
+      .upload(file, bytes, { contentType, cacheControl: "31536000", upsert: false });
+    if (error) console.error("share image upload error:", file, error);
+    return !error;
+  };
+  const stored = await Promise.all([
+    upload(files.image, card.bytes, "image/jpeg"),
+    card.poster ? upload(files.poster!, card.poster, "image/webp") : true,
+  ]);
+  if (stored.every(Boolean)) return files;
+  await removeShareFiles(db, files);
+  return null;
 }
 
-// Deletes a stored share-card picture; a failure only leaves a stray file.
-async function removeShareImage(db: any, share: any) {
-  const name = share && typeof share.image === "string" ? share.image : null;
-  if (!name) return;
-  const { error } = await db.storage.from(SHARE_BUCKET).remove([name]);
+// Deletes a stored share card's files; a failure only leaves stray ones.
+async function removeShareFiles(db: any, share: any) {
+  const names = [share?.image, share?.poster].filter((name) => typeof name === "string" && name);
+  if (!names.length) return;
+  const { error } = await db.storage.from(SHARE_BUCKET).remove(names);
   if (error) console.error("share image delete error:", error);
 }
 
@@ -739,8 +760,8 @@ async function actionSave(c: Ctx, payload: any) {
   let shareError: string | null = null;
   const storeCard = async (row: { id: number; problem_key: string }): Promise<Record<string, unknown> | null> => {
     if (!card || typeof card === "string") return null;
-    const image = await uploadShareImage(db, row, card.bytes);
-    if (image) return { image, title: card.title, description: card.description, for: updatedAt, design: card.design, by: card.by };
+    const files = await uploadShareFiles(db, row, card);
+    if (files) return { ...files, title: card.title, description: card.description, for: updatedAt, design: card.design, by: card.by };
     shareError = "the picture could not be stored";
     return null;
   };
@@ -767,7 +788,7 @@ async function actionSave(c: Ctx, payload: any) {
     if (expected) q = q.eq("updated_at", expected);
     const { data, error } = await q.select(ROW_COLUMNS);
     if (error || !data?.length) {
-      if (share) await removeShareImage(db, share);
+      if (share) await removeShareFiles(db, share);
       if (error) {
         console.error("save/write error:", error);
         return bad("Could not save, try again.", 500);
@@ -776,7 +797,7 @@ async function actionSave(c: Ctx, payload: any) {
       return now ? conflict(await presentOne(c, now)) : bad("That solution no longer exists.", 404);
     }
     saved = data[0];
-    if (share && existing.share?.image) await removeShareImage(db, existing.share);
+    if (share && existing.share?.image) await removeShareFiles(db, existing.share);
   } else {
     const { data, error } = await db
       .from("problem_solutions")
@@ -801,7 +822,7 @@ async function actionSave(c: Ctx, payload: any) {
         .update({ share }).eq("id", saved.id).eq("updated_at", updatedAt).select(ROW_COLUMNS);
       if (cardErr || !withCard?.length) {
         if (cardErr) console.error("save/card error:", cardErr);
-        await removeShareImage(db, share);
+        await removeShareFiles(db, share);
         shareError = "the picture could not be stored";
       } else {
         saved = withCard[0];
@@ -919,10 +940,10 @@ async function actionShareCard(c: Ctx, payload: any) {
     return bad("You can't change this solution's link preview.", 403);
   }
 
-  const image = await uploadShareImage(db, existing, card.bytes);
-  if (!image) return bad("Could not store the picture, try again.", 500);
+  const files = await uploadShareFiles(db, existing, card);
+  if (!files) return bad("Could not store the picture, try again.", 500);
 
-  const share = { image, title: card.title, description: card.description, for: drawnFor, design: card.design, by: card.by };
+  const share = { ...files, title: card.title, description: card.description, for: drawnFor, design: card.design, by: card.by };
   const { data: saved, error } = await db
     .from("problem_solutions")
     .update({ share })
@@ -932,10 +953,10 @@ async function actionShareCard(c: Ctx, payload: any) {
     .select("share");
   if (error || !saved?.length) {
     if (error) console.error("share-card/write error:", error);
-    await removeShareImage(db, share);
+    await removeShareFiles(db, share);
     return error ? bad("Could not store the picture, try again.", 500) : bad("stale", 409);
   }
-  if (existing.share?.image !== image) await removeShareImage(db, existing.share);
+  if (existing.share?.image !== files.image) await removeShareFiles(db, existing.share);
   return Response.json({ ok: true, share });
 }
 
@@ -957,7 +978,7 @@ async function actionDelete(c: Ctx, payload: any) {
     console.error("delete error:", error);
     return bad("Could not delete that solution.", 500);
   }
-  for (const r of gone ?? []) await removeShareImage(c.db, r.share);
+  for (const r of gone ?? []) await removeShareFiles(c.db, r.share);
   return Response.json({ ok: true });
 }
 

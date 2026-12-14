@@ -104,6 +104,11 @@ export class Backend {
       const mine = this.messages.filter((m) => m.author_name === this.nickname).length;
       return reply([{ joined_at: new Date().toISOString(), my_total_messages: mine, total_participants: this.accounts.size, total_unique_participants: 1, total_visits: 321 }]);
     }
+    if (url.pathname.startsWith('/storage/v1/object/public/share-cards/')) {
+      // As the real storage answers for a file that isn't there.
+      if (url.pathname.includes('missing')) return reply({ statusCode: '404', error: 'not_found', message: 'Object not found' }, 400);
+      return route.fulfill({ status: 200, headers, contentType: 'image/jpeg', body: Buffer.from('a poster') });
+    }
     if (url.pathname.startsWith('/rest/v1/rpc/')) return reply(url.pathname.includes('total') ? this.attempts.length : []);
     this.unknown.push(url.pathname);
     return reply({ message: 'not found' }, 404);

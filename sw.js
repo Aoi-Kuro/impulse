@@ -358,7 +358,9 @@ function respondShareLink(event) {
   if (url.origin !== scope.origin || !url.pathname.startsWith(prefix)) return null;
   let key = '';
   try { key = decodeURIComponent(url.pathname.slice(prefix.length).replace(/\/+$/, '')); } catch (e) { /* bad escape */ }
-  return Response.redirect(new URL(key ? '?solution=' + encodeURIComponent(key) : '', scope).href, 302);
+  const target = new URL(key ? '?solution=' + encodeURIComponent(key) : '', scope);
+  if (url.searchParams.has('moved')) target.searchParams.set('moved', '1'); // from an old address (js/core/moved.js)
+  return Response.redirect(target.href, 302);
 }
 
 async function routeFetch(event) {

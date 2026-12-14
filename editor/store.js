@@ -210,7 +210,7 @@ const SolutionStore = (function () {
   }
 
   /** Stores the link-preview picture of a published solution.
-      card: { image (JPEG data: URL), title, description, for (the row's
+      card: { image (JPEG data: URL), poster (4K WebP one), title, description, for (the row's
       updated_at it was drawn from), design }. Rejects with err.stale when
       the row was saved again or unpublished meanwhile. */
   async function shareCard(problemKey, card, id) {

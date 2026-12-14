@@ -3,7 +3,7 @@
 <div id="solutionScreen">
   <div class="solution-wrap">
     <!-- ‹ (back to where it was opened from, named in its label:
-         solutionBackLabel in js/screens/solutions.js) "Solution | P23 Set #2" | Share.
+         solutionBackLabel in js/screens/solutions.js) "Solution | P23 Set #2" | Poster | Share.
          The ‹ is the setup pages' round back button. -->
     <div class="solution-header">
       <div class="rd-title-row sol-title-row">
@@ -11,7 +11,9 @@
         <h1 class="solution-title" id="solutionTitle">Solution</h1>
       </div>
       <button type="button" class="sol-share" id="problemForumBtn" onclick="openProblemForum()" title="Forum thread of this problem" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a7.5 7.5 0 0 1-7.5 7.5H5l1.6-2.6A7.5 7.5 0 1 1 20 12z"></path></svg><span>Forum</span></button>
-      <button type="button" class="sol-share" id="solutionShareBtn" onclick="shareSolutionLink()" title="Copy a link to this solution"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg><span id="solutionShareLabel">Share</span></button>
+      <!-- Each with its own small note under it (solutionNote in js/screens/solutions.js). -->
+      <span class="sol-action"><button type="button" class="sol-share" id="solutionPosterBtn" onclick="downloadSolutionPoster()" title="Download this solution's poster"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sol-dl-tray" d="M5 20h14"></path><g class="sol-dl-arrow"><path d="M12 4v11"></path><path d="m7 10.5 5 5 5-5"></path></g><path class="sol-dl-check" pathLength="100" d="m5 12.5 4.5 4.5L19 7.5"></path></svg><span>Poster</span></button><span class="sol-note" id="solutionPosterNote" role="status"></span></span>
+      <span class="sol-action"><button type="button" class="sol-share" id="solutionShareBtn" onclick="shareSolutionLink()" title="Copy a link to this solution"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg><span>Share</span></button><span class="sol-note" id="solutionShareNote" role="status"></span></span>
     </div>
 
     <section class="solution-problem" id="solutionProblem" aria-label="Problem">

@@ -1,0 +1,36 @@
+<!-- ── We moved: shown to visitors an old address sent here (js/core/moved.js) ──
+     The cube jumps from its old place to the new one; the old address is
+     crossed out and rolls over to the new one. Styles: css/windows.css. -->
+<div class="stats-modal-backdrop" id="movedBackdrop" onclick="if(event.target===this) closeMoved()">
+  <div class="stats-modal-box acct-dlg moved-dlg" role="dialog" aria-modal="true" aria-labelledby="movedTitle" aria-describedby="movedLead">
+    <span class="acct-grip" aria-hidden="true"></span>
+    <svg class="moved-scene" viewBox="0 0 336 104" aria-hidden="true">
+      <path class="moved-ground" d="M24 92H312"></path>
+      <path class="moved-old" d="M72 47 92 57V81L72 91 52 81V57ZM52 57 72 67 92 57M72 67V91"></path>
+      <mask id="movedTrailMask" maskUnits="userSpaceOnUse" x="0" y="-20" width="336" height="130"><path class="moved-trail-draw" d="M98 50C130 8 204 8 238 48" pathLength="100"></path></mask>
+      <path class="moved-trail" d="M98 50C130 8 204 8 238 48" mask="url(#movedTrailMask)"></path>
+      <ellipse class="moved-shadow" cx="264" cy="92" rx="22" ry="3.5"></ellipse>
+      <g class="moved-puff"><path d="M232 88 222 84"></path><path d="M296 88 306 84"></path><path d="M236 79 228 72"></path><path d="M292 79 300 72"></path></g>
+      <g class="moved-hop-x"><g class="moved-hop-y"><g class="moved-cube">
+        <path d="M264 47 284 57 264 67 244 57Z" fill="var(--cube-top)"></path>
+        <path d="M244 57 264 67V91L244 81Z" fill="var(--rd-cube-left)"></path>
+        <path d="M284 57 264 67V91L284 81Z" fill="var(--cube-side)"></path>
+      </g></g></g>
+    </svg>
+    <div class="moved-text">
+      <h2 class="stats-modal-title" id="movedTitle">We moved!</h2>
+      <p class="acct-lead" id="movedLead">You can now access our platform here:</p>
+    </div>
+    <div class="moved-address">
+      <span class="moved-from" aria-hidden="true"><span id="movedFrom"></span></span>
+      <span class="moved-to" id="movedTo">{{site.siteHost}}</span>
+    </div>
+    <div class="acct-btns moved-btns">
+      <button type="button" class="acct-btn primary moved-copy" id="movedCopyBtn" onclick="copyMovedAddress()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><g class="moved-ico-copy"><rect x="9" y="9" width="11" height="11" rx="2.5"></rect><path d="M5.5 15H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h8.5A1.5 1.5 0 0 1 15 5v.5"></path></g><path class="moved-ico-tick" d="m5 12.5 4.6 4.6L19 7.5" pathLength="100"></path></svg>
+        <span id="movedCopyLabel" aria-live="polite">Copy</span>
+      </button>
+      <button type="button" class="acct-btn" onclick="closeMoved()">Close</button>
+    </div>
+  </div>
+</div>

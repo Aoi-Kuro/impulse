@@ -1,0 +1,6 @@
+# phys161.netlify.app: every page leads to the same one on the new site, marked
+# so that it says "We moved" (js/core/moved.js). sw.js here is a real file and
+# is served as it is. A target with its own ?… drops the visitor's, so links to
+# a solution have a line of their own.
+/*  solution=:solution  https://impulsus.pages.dev/:splat?solution=:solution&moved=1  301
+/*  https://impulsus.pages.dev/:splat?moved=1  301

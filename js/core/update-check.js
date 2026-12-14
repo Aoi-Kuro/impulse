@@ -4,7 +4,7 @@
 
 // ─── Version checker ──────────────────────────────────────────────────────────
 // This page's current version. Bump this string whenever you publish an update.
-const CURRENT_VERSION = '9.4.0';
+const CURRENT_VERSION = '9.5.0';
 
 // The manifest is polled every "poll.update" of site-version.json
 // (js/core/site-config.js), 5 minutes by default, while the tab is visible.

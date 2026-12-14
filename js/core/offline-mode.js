@@ -119,6 +119,7 @@ const OFFLINE_CORE_FILES = [
   'js/home/app-offer.js',
   'js/home/ml-offer.js',
   'js/home/scenario-offer.js',
+  'js/core/moved.js',
   'js/core/address.js',
   'js/screens/editor-access.js',
   'js/exam/quiz-state.js',

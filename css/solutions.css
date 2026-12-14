@@ -208,6 +208,48 @@ body.light { --rd-text2: #3a3a3c; }
 }
 .sol-share svg { width: 14px; height: 14px; }
 
+/* Poster and Share with the note under each (solutionNote): right edges
+   together, so it stays on the screen of a phone. */
+.sol-action { position: relative; display: inline-flex; flex-shrink: 0; }
+.sol-action:has(> .sol-share[hidden]) { display: none; }
+.sol-note {
+  position: absolute; z-index: 5; top: calc(100% + 7px); right: 0;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  font-family: var(--sans);
+  font-size: 12px; font-weight: 500; line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0; visibility: hidden;
+  transform: translateY(-5px) scale(.94);
+  transform-origin: calc(100% - 16px) 0;
+  transition: opacity .16s ease, transform .16s ease, visibility 0s .16s;
+}
+.sol-note.on {
+  opacity: 1; visibility: visible; transform: none;
+  transition: opacity .18s ease, transform .34s cubic-bezier(.34, 1.5, .5, 1), visibility 0s;
+}
+
+/* The Poster icon: the arrow keeps dropping into the tray while the picture
+   is fetched, then the tray and arrow give way to a tick. */
+.sol-dl-arrow, .sol-dl-tray { transition: opacity .2s ease, transform .25s ease; transform-box: view-box; transform-origin: 12px 14px; }
+.sol-dl-check { stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; transition: opacity .2s ease; }
+.sol-share[data-state="busy"] .sol-dl-arrow { animation: solPosterDrop .6s cubic-bezier(.45, 0, .4, 1) infinite; }
+.sol-share[data-state="done"] :is(.sol-dl-arrow, .sol-dl-tray) { opacity: 0; transform: scale(.6); }
+.sol-share[data-state="done"] .sol-dl-check { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset .32s ease .1s; }
+@keyframes solPosterDrop {
+  0% { transform: translateY(0); opacity: 1; }
+  45% { transform: translateY(5px); opacity: 0; }
+  46% { transform: translateY(-7px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sol-note, .sol-note.on, .sol-dl-arrow, .sol-dl-tray, .sol-dl-check { transition: none !important; transform: none; }
+  .sol-share[data-state="busy"] .sol-dl-arrow { animation: none; opacity: .4; }
+}
+
 /* "Solution | P23 Set #2", the set muted (user 2026-11-29). */
 .sol-title-set { color: var(--muted); white-space: nowrap; }
 #solutionScreen .solution-title {
@@ -705,7 +747,7 @@ body.light { --rd-text2: #3a3a3c; }
 
 @media (max-width: 599px) {
   #solutionScreen .solution-wrap { padding: 8px 0 calc(40px + env(safe-area-inset-bottom, 0px)); gap: 14px; }
-  /* One line with Share: Share is just its icon here. */
+  /* One line with Poster and Share: just their icons here. */
   .sol-share { width: 32px; padding: 0; justify-content: center; flex-shrink: 0; }
   .sol-share > span { display: none; }
   .sol-fold, .sol-fold-body { gap: 14px; }

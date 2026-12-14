@@ -526,7 +526,11 @@ html:not(.lockdown) .lockdown-only { display: none !important; }
   .rd-back { width: 34px; height: 34px; }
   .rd-back svg { width: 18px; height: 18px; }
   #solutionScreen .solution-wrap { padding-top: 8px; }
-  #solutionScreen .solution-title { font-size: 24px; }
+  /* 24px, a little less on the narrowest, and tighter gaps: Poster and Share
+     are beside it, and the title stays on one line of most phones. */
+  #solutionScreen .solution-header { gap: 6px; }
+  #solutionScreen .sol-title-row { gap: 10px; }
+  #solutionScreen .solution-title { font-size: clamp(19px, 5.75vw, 24px); margin-top: auto; margin-bottom: auto; }
 }
 
 /* Top-bar tip (js/top-bar/top-bar-tips.js): the course code's type next to it

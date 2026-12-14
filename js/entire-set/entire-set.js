@@ -507,6 +507,9 @@ function renderSolveAll() {
   // maths load: until then the page showed empty (user 2026-12-05).
   if (container) container.style.opacity = '0';
   if (screen) { screen.classList.remove('colliding', 'leaving'); screen.classList.add('active'); }
+  // From the top: the All problems card makes the page tall at once, so it
+  // kept the setup page's scroll, and the title showed above the loading screen.
+  scrollScreenToTop();
   _saBuilds++;
   const built = () => { _saBuilds--; _freeSolveAllCards(); };   // left meanwhile: the cards go now
   initMathCache()

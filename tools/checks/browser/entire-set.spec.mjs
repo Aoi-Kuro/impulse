@@ -78,3 +78,31 @@ test('Reset clears the progress here and in the database', async ({ page, site, 
   await openSet(page);
   expect(await statusOf(page, problems[0].id)).toBeUndefined();
 });
+
+// 2026-12-14: a setup page scrolled down left the set scrolled too, and its
+// title showed between the top bar and "Rendering equations…".
+test('on a phone, a set opened from a scrolled page starts at the top, covered while it loads', async ({ page, site }) => {
+  await page.setViewportSize({ width: 394, height: 500 });
+  await site.openAs('Student', SET);
+  await openSet(page);
+  const loading = page.locator('#solveAllLoadingScreen');
+  await expect(loading).not.toHaveClass(/active/);
+  await page.evaluate(() => window.scrollTo(0, 60));
+  expect(await page.evaluate(() => window.scrollY)).toBe(60);
+
+  const during = await page.evaluate(() => {
+    _startSolveAllCore('ordered');
+    const top = (id) => document.getElementById(id).getBoundingClientRect().top;
+    return { y: window.scrollY, cover: top('solveAllLoadingScreen'), head: top('solveAllHeader') };
+  });
+  expect(during.y).toBe(0);
+  expect(during.head).toBeGreaterThanOrEqual(during.cover);
+  await page.mouse.move(200, 300);
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(() => [document.getElementById('solveAllLoadingScreen').className, window.scrollY])).toEqual([expect.stringMatching(/active(?!.*leaving)/), 0]);
+
+  await expect(loading).not.toHaveClass(/active/);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+});
