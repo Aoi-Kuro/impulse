@@ -10,10 +10,11 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "jsr:@supabase/server@^1";
+import { CORS } from "./_shared/cors.ts";
 import { isUuid } from "./_shared/basics.ts";
 
 export default {
-  fetch: withSupabase({ auth: "publishable" }, async (req, ctx) => {
+  fetch: withSupabase({ auth: "publishable", cors: CORS }, async (req, ctx) => {
     if (req.method !== "POST") {
       return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
     }

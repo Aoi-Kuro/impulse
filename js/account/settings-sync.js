@@ -348,6 +348,7 @@ function _ssCanSync() {
   if (typeof getForumNickname !== 'function' || !getForumNickname()) return false;
   if (typeof getForumDeviceId !== 'function') return false; // forum-account.js not loaded (offline page)
   if (siteSyncPaused()) return false;
+  if (accountSignedOut()) return false;
   if (typeof isOfflineModeActive === 'function' && isOfflineModeActive()) return false;
   return true;
 }
@@ -418,6 +419,7 @@ async function syncSettingsNow(opts) {
       return;
     }
     applyDeviceToken(json);
+    if (json && json.error === 'no_identity' && typeof accountDeletionCheck === 'function') accountDeletionCheck();
     if (!res.ok || !json || !json.ok) throw new Error((json && json.error) || ('HTTP ' + res.status));
 
     m = _ssReadMeta(); // another tab may have written it meanwhile
@@ -523,17 +525,24 @@ function setSettingsSyncEnabled(on) {
 function _ssStatusText() {
   if (!settingsSyncEnabled()) return 'Off. Changes made here are kept and sent once it is turned back on.';
   if (typeof getForumNickname !== 'function' || !getForumNickname()) return 'Claim a nickname in the forum to sync.';
+  if (accountSignedOut()) return 'This device is signed out. Log in again to sync.';
   if (siteSyncPaused()) return 'Sync is paused for now. Your settings are saved on this device.';
   if (typeof isOfflineModeActive === 'function' && isOfflineModeActive()) return 'Offline mode is on. Settings sync once it ends.';
-  if (_ssLastFailed) return 'Couldn’t sync — will retry automatically.';
+  if (_ssLastFailed) return 'Couldn’t sync. It will try again by itself.';
   const m = _ssReadMeta();
   if (_ssPendingCodes(m).length) return 'Waiting to sync…';
   return m.at ? 'Synced.' : 'Not synced yet.';
 }
 
+// Only what needs saying: nothing while everything is in sync.
+function _ssStatusLine() {
+  const text = _ssStatusText();
+  return text === 'Synced.' ? '' : text;
+}
+
 function _ssRenderStatus() {
   const el = document.getElementById('settingsSyncStatus');
-  if (el) el.textContent = _ssStatusText();
+  if (el) el.textContent = _ssStatusLine();
 }
 
 // Called from renderSettingsOfflineTab() (js/core/offline-mode.js), first on the tab.
@@ -545,7 +554,7 @@ function renderSettingsSyncSection() {
       <div class="settings-row-label">
         <div class="settings-row-title">Sync settings on this device</div>
         <div class="settings-row-desc">Keeps settings, your color theme and your problem flags the same on every device signed in with your nickname. The newest change wins. Figure size, battery saving, Go silent, the Entire Set progress rail and Follow device theme stay per device. Turned off, your flags stay on this device only too.</div>
-        <div class="settings-row-desc settings-sync-status" id="settingsSyncStatus">${_ssStatusText()}</div>
+        <div class="settings-row-desc settings-sync-status" id="settingsSyncStatus">${_ssStatusLine()}</div>
       </div>
       <label class="settings-switch">
         <input type="checkbox" ${on ? 'checked' : ''} onchange="setSettingsSyncEnabled(this.checked)">

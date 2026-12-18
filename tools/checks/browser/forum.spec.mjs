@@ -72,3 +72,19 @@ test('the search finds messages of every set, and closing it brings the list bac
   await page.locator('#forumSearchToggleBtn').click();
   await expect.poll(shown).toEqual([1001, 1002, 1003]);
 });
+
+test('opening the site asks the forum once, and counts only what is unread', async ({ page, site, backend }) => {
+  const DAY = 24 * 60 * 60 * 1000;
+  for (const body of ['Old one', 'Seen last', 'New one', 'For you, @Student']) {
+    backend.addMessage('Somebody', body, { created_at: new Date(Date.now() - 2 * DAY).toISOString() });
+  }
+  await site.openAs('Student');
+  await page.evaluate(() => setForumLastSeenId(1002));
+  backend.reads = [];
+  await site.reload();
+  await expect(page.locator('#forumFabUnreadBadge')).toHaveText('2');
+  await expect(page.locator('#forumFabUnreadAtBadge')).toHaveClass(/\bvisible\b/);
+  expect(backend.reads.filter((r) => r.path.startsWith('forum_messages'))).toHaveLength(1);
+  // Nobody has posted for a day: the forum counts as quiet, known from that one request.
+  expect(await page.evaluate(() => _forumIsQuiet())).toBe(true);
+});

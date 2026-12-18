@@ -260,6 +260,7 @@ async function pullSolveAllProgress(quizNum, cumulative) {
     });
     const json = await res.json().catch(() => null);
     if (typeof applyDeviceToken === 'function') applyDeviceToken(json);
+    if (json && json.error === 'no_identity' && typeof accountDeletionCheck === 'function') accountDeletionCheck();
     if (!res.ok || !json || !json.ok) return null;
     return { found: !!json.found, data: json.data ?? null, identityId: json.identity_id ?? null };
   } catch (e) {
@@ -282,6 +283,7 @@ async function pushSolveAllProgress(quizNum, cumulative, snapshot) {
   const deviceToken = (typeof getDeviceToken === 'function') ? getDeviceToken() : null;
   const identityToken = (typeof getIdentityToken === 'function') ? getIdentityToken() : null;
   if (!deviceId) { _setSolveAllSyncDot('gray'); return false; }
+  if (typeof accountSignedOut === 'function' && accountSignedOut()) { _setSolveAllSyncDot('red'); return false; } // logging in again sends it
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/sync-solve-all`, {
       method: 'POST',
@@ -484,6 +486,7 @@ async function _saRoundTripOnce(quizNum, cumulative, isInitial, startGen) {
   // site-version.json "sync_paused": progress keeps being saved locally, and
   // the round trip after the pause is lifted merges and pushes it.
   if (siteSyncPaused()) { _setSolveAllSyncDot('paused'); return; }
+  if (typeof accountSignedOut === 'function' && accountSignedOut()) { _setSolveAllSyncDot('red'); return; }
   _saLastRoundTripAt = Date.now();
 
   const pulled = await pullSolveAllProgress(quizNum, cumulative);

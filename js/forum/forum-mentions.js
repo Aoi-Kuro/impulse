@@ -176,7 +176,7 @@ function openForumMentionProfile(name) {
   if (!backdrop || !nameEl || !bodyEl || !avatarEl) return;
 
   nameEl.textContent = '@' + name;
-  bodyEl.textContent = 'Loading…';
+  bodyEl.innerHTML = '<span class="rd-wait">Loading…</span>'; // shows only if it takes a while
   avatarEl.textContent = '';
   backdrop.classList.add('visible');
   loadForumMentionProfile(name, bodyEl, avatarEl);

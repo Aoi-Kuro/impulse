@@ -9,22 +9,24 @@
 //
 // Called once per page load from js/core/site-visits.js — see that file for why
 // this fires unconditionally on every page, not just when the forum is
-// opened. Two independent effects, both best-effort:
+// opened. One database call, record_site_visit (migration 024, to be run before
+// this is deployed), with two effects, best-effort:
 //
-//   1. Always insert one row into site_visits (sql/site_visits.sql) — the
+//   1. Always insert one row into site_visits — the
 //      raw "every visit" counter, no dedup.
 //   2. If a valid device_id was sent, upsert it into site_device_sightings
-//      (sql/site_device_sightings.sql) — the raw "unique devices ever
-//      seen" set that get_stats_panel.sql later collapses by registered
+//      — the raw "unique devices ever
+//      seen" set that get_stats_panel later collapses by registered
 //      identity.
 //
 // No moderation, no secrets beyond what Supabase auto-injects — this never
 // touches user-authored content, just counters.
 import { withSupabase } from 'npm:@supabase/server@^1';
+import { CORS } from './_shared/cors.ts';
 import { isUuid } from './_shared/basics.ts';
 
 export default {
-  fetch: withSupabase({ auth: 'publishable' }, async (req, ctx) => {
+  fetch: withSupabase({ auth: 'publishable', cors: CORS }, async (req, ctx) => {
     if (req.method !== 'POST') {
       return Response.json({ ok: false, error: 'method_not_allowed' }, { status: 405 });
     }
@@ -35,18 +37,8 @@ export default {
     const deviceId: unknown = payload?.device_id;
     const db = ctx.supabaseAdmin;
 
-    const { error: visitErr } = await db.from('site_visits').insert({});
-    if (visitErr) console.error('record-visit: site_visits insert error', visitErr);
-
-    if (isUuid(deviceId)) {
-      const { error: sightingErr } = await db
-        .from('site_device_sightings')
-        .upsert(
-          { device_id: deviceId, last_seen: new Date().toISOString() },
-          { onConflict: 'device_id' },
-        );
-      if (sightingErr) console.error('record-visit: site_device_sightings upsert error', sightingErr);
-    }
+    const { error } = await db.rpc('record_site_visit', { p_device_id: isUuid(deviceId) ? deviceId : null });
+    if (error) console.error('record-visit: error', error);
 
     // Best-effort either way — a person's page load should never fail or
     // even visibly wait on this.

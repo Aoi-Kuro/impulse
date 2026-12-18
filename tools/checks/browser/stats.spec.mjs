@@ -78,3 +78,18 @@ test('the attempts export to each kind of file', async ({ page, site, backend })
     await expect(page.locator('#statsExportBtn')).toBeEnabled();
   }
 });
+
+for (const old of [false, true]) {
+  test(`the panel's numbers come in ${old ? 'three requests from a database without migration 023' : 'one request'}`, async ({ page, site, backend }) => {
+    backend.oldStatsPanel = old;
+    backend.attempts.push(attempt(), attempt({ attempt_hash: 'b'.repeat(64) }));
+    await site.openAs('Student');
+    const counts = () => backend.reads.filter((r) => /^rpc\/get_(my_)?total_quiz_attempts$/.test(r.path)).length;
+    await site.go('stats');
+    await expect(page.locator('#sfpDialVisits')).toContainText('321');
+    await expect(page.locator('#sfpDialQuizzes')).toContainText('2');
+    await expect(page.locator('#sfpMyQuizzes')).toContainText('2');
+    if (old) expect(counts()).toBeGreaterThan(0);
+    else expect(counts()).toBe(0);
+  });
+}

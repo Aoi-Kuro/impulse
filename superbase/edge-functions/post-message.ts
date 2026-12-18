@@ -1,6 +1,7 @@
 // Setup type definitions for built-in Supabase Runtime APIs
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "jsr:@supabase/server@^1";
+import { CORS } from "./_shared/cors.ts";
 import webpush from "npm:web-push@3.6.7";
 import { issueDeviceToken, issueIdentityToken, verifyIdentityToken, verifyOrRegisterDevice } from "./_shared/device-auth.ts";
 
@@ -1358,7 +1359,7 @@ async function runGeminiReply(
 }
 
 export default {
-  fetch: withSupabase({ auth: "publishable" }, async (req, ctx) => {
+  fetch: withSupabase({ auth: "publishable", cors: CORS }, async (req, ctx) => {
     const payload: PostMessagePayload = await req.json();
     const { author_name, device_id, device_secret, body, scope, problem_key, force_latex, reply_to_id } = payload ?? {};
 

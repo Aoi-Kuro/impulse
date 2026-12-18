@@ -130,3 +130,19 @@ test('identity token: gives back who it was made for, any other is refused', asy
   for (const t of bad) assert.deepEqual(await auth.verifyIdentityToken(DEVICE, t), { ok: false }, String(t));
   assert.deepEqual(await auth.verifyIdentityToken(OTHER, token), { ok: false });
 });
+
+// Without Max-Age every call costs a second request (and a second log line).
+// A `headers` object replaces the library's own list, so a header its client
+// starts to send has to be added to cors.ts too.
+test('edge functions: every one uses the shared CORS headers, which browsers remember', async () => {
+  const without = functions.filter((f) => !/withSupabase\(\{ auth: ['"]publishable['"], cors: CORS \}/.test(read(DIR, f)));
+  assert.deepEqual(without, []);
+  const { CORS } = await import(pathToFileURL(path.join(SHARED, 'cors.ts')).href);
+  const { corsHeaders } = await import('@supabase/supabase-js/cors');
+  assert.ok(Number(CORS.headers['Access-Control-Max-Age']) >= 3600);
+  const list = (headers, name) => new Set(headers[name].toLowerCase().split(',').map((h) => h.trim()));
+  for (const name of ['Access-Control-Allow-Origin', 'Access-Control-Allow-Headers', 'Access-Control-Allow-Methods']) {
+    const ours = list(CORS.headers, name);
+    assert.deepEqual([...list(corsHeaders, name)].filter((h) => !ours.has(h)), [], name);
+  }
+});

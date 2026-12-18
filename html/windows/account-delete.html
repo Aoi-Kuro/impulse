@@ -22,7 +22,7 @@
       <p class="acct-quiet">Changed your mind? Log in with your nickname and PIN within those days to cancel.</p>
       <div class="acct-data">
         <span class="acct-data-text"><strong>Your data</strong><span>A JSON file with everything stored for this account.</span></span>
-        <button type="button" class="acct-chip" onclick="accountDownloadData()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>Download my data</button>
+        <button type="button" class="acct-chip" id="accountExportBtn" onclick="accountDownloadData()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg><span id="accountExportLabel">Download my data</span></button>
       </div>
       <div class="acct-fields" id="accountExportPinRow" style="display:none;">
         <input type="text" id="accountExportPinInput" class="acct-input acct-pin-input" placeholder="Your 5-digit PIN" aria-label="5-digit PIN" maxlength="5" inputmode="numeric" pattern="[0-9]*" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();accountDownloadData();}">
@@ -88,7 +88,7 @@
     <div class="forum-composer-status" id="accountPendingStatus"></div>
     <div class="acct-btns">
       <button type="button" class="acct-btn" id="accountPendingSignOut" onclick="accountPendingSignOut()">Sign out</button>
-      <button type="button" class="acct-btn primary" onclick="accountPendingCancel()">Cancel deletion</button>
+      <button type="button" class="acct-btn primary" id="accountPendingCancel" onclick="accountPendingCancel()">Cancel deletion</button>
     </div>
   </div>
 </div>
@@ -106,6 +106,25 @@
   </div>
     <div class="acct-btns">
       <button type="button" class="acct-btn primary" onclick="closeAccountDeletedModal()">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- The server no longer links this device to an account. -->
+<div class="stats-modal-backdrop" id="accountSignedOutModalBackdrop">
+  <div class="stats-modal-box acct-dlg acct-modal" role="dialog" aria-labelledby="accountSignedOutTitle">
+  <span class="acct-grip" aria-hidden="true"></span>
+  <div class="acct-head">
+    <span class="acct-tile acct-tile-amber" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z"></path><path d="M12 7.5v5.5"></path><path d="M12 16.4v.1"></path></svg></span>
+    <div class="acct-head-text">
+      <h2 class="stats-modal-title" id="accountSignedOutTitle">This device is signed out</h2>
+      <p class="acct-lead">Log in to <span class="acct-name" id="accountSignedOutName"></span> again to sync. Your attempts are safe on this device.</p>
+    </div>
+  </div>
+    <div class="forum-composer-status" id="accountSignedOutStatus"></div>
+    <div class="acct-btns">
+      <button type="button" class="acct-btn" onclick="closeAccountSignedOutModal()">Later</button>
+      <button type="button" class="acct-btn primary" id="accountSignedOutLogin" onclick="accountSignInAgain()">Log in again</button>
     </div>
   </div>
 </div>

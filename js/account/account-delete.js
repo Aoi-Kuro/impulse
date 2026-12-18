@@ -3,7 +3,7 @@
 // (superbase/edge-functions/account-delete.ts); what the database keeps and
 // removes is described at the top of superbase/migrations/020_account_deletion.sql.
 //
-// Three windows, all in html/windows/account-delete.html:
+// Four windows, all in html/windows/account-delete.html:
 //   #accountDeleteModalBackdrop   asking for deletion: what happens, a copy
 //                                 of the data to download, then nickname +
 //                                 PIN to confirm, then the date it happens.
@@ -15,6 +15,8 @@
 //                                 or sign out.
 //   #accountDeletedModalBackdrop  the account was deleted while this device
 //                                 was away; its copy here has been removed.
+//   #accountSignedOutModalBackdrop  the server no longer links this device to
+//                                 an account, for any other reason.
 //
 // The device that asks wipes its own copy at once. Other devices learn
 // about it when their attempt sync gets "no_identity" back
@@ -126,7 +128,10 @@ function accountSaveJson(obj, nickname) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-async function accountDownloadData() {
+function accountDownloadData() {
+  return rdBusy(document.getElementById('accountExportBtn'), 'Preparing your data', _accountDownloadData);
+}
+async function _accountDownloadData() {
   const pinInput = document.getElementById('accountExportPinInput');
   const pinRow = document.getElementById('accountExportPinRow');
   const typed = pinInput && pinRow && pinRow.style.display !== 'none' ? pinInput.value.trim() : '';
@@ -137,12 +142,12 @@ async function accountDownloadData() {
     pinInput?.focus();
     return;
   }
-  accountSetStatus('accountExportStatus', 'Preparing your data…');
+  accountSetStatus('accountExportStatus', '');
   try {
     const { data } = await callAccountDelete('export', { pin });
     if (data && data.ok && data.data) {
       accountSaveJson(data.data, getForumNickname());
-      accountSetStatus('accountExportStatus', 'Downloaded.');
+      document.getElementById('accountExportLabel').textContent = 'Downloaded';
       return;
     }
     if (data && (data.error === 'wrong_pin' || data.error === 'invalid_pin_format') && pinRow) {
@@ -180,6 +185,7 @@ function openAccountDeleteModal() {
   const pinRow = document.getElementById('accountExportPinRow');
   if (pinRow) pinRow.style.display = 'none';
   accountSetStatus('accountExportStatus', '');
+  document.getElementById('accountExportLabel').textContent = 'Download my data';
   accountSetStatus('accountDeleteStatus', '');
   accountDeleteShowStep('intro');
   backdrop.classList.add('visible');
@@ -199,7 +205,10 @@ function accountDeleteContinue() {
   document.getElementById('accountDeleteNicknameInput')?.focus();
 }
 
-async function submitAccountDelete() {
+function submitAccountDelete() {
+  return rdBusy(document.getElementById('accountDeleteSubmit'), 'Deleting', _accountDelete);
+}
+async function _accountDelete() {
   const nickname = (document.getElementById('accountDeleteNicknameInput')?.value || '').trim();
   const pin = (document.getElementById('accountDeletePinInput')?.value || '').trim();
   if (!nickname) return accountSetStatus('accountDeleteStatus', 'Type your nickname.', true);
@@ -208,9 +217,7 @@ async function submitAccountDelete() {
     return accountSetStatus('accountDeleteStatus', accountPinErrorText({ error: 'nickname_mismatch' }), true);
   }
 
-  const btn = document.getElementById('accountDeleteSubmit');
-  if (btn) btn.disabled = true;
-  accountSetStatus('accountDeleteStatus', 'Deleting…');
+  accountSetStatus('accountDeleteStatus', '');
   try {
     const { data } = await callAccountDelete('request', { nickname, pin, from: accountDeviceLabel() });
     if (data && data.ok) {
@@ -226,8 +233,6 @@ async function submitAccountDelete() {
     accountSetStatus('accountDeleteStatus', typeof dbFailureText === 'function'
       ? await dbFailureText("Couldn't reach the server. Check your connection.")
       : "Couldn't reach the server. Check your connection.", true);
-  } finally {
-    if (btn) btn.disabled = false;
   }
 }
 
@@ -272,7 +277,10 @@ function closeAccountPendingModal() {
   _accountPending = null;
 }
 
-async function accountPendingCancel() {
+function accountPendingCancel() {
+  return rdBusy(document.getElementById('accountPendingCancel'), 'Cancelling the deletion', _accountPendingCancel);
+}
+async function _accountPendingCancel() {
   const p = _accountPending;
   if (!p) return;
   const pinRow = document.getElementById('accountPendingPinRow');
@@ -283,7 +291,7 @@ async function accountPendingCancel() {
     if (pinRow) pinRow.style.display = '';
     return accountSetStatus('accountPendingStatus', 'Type your 5-digit PIN.', true);
   }
-  accountSetStatus('accountPendingStatus', 'Cancelling…');
+  accountSetStatus('accountPendingStatus', '');
   try {
     const { data } = await callAccountDelete('cancel', { nickname: p.nickname || getForumNickname(), pin });
     if (data && data.ok) {
@@ -303,11 +311,14 @@ async function accountPendingCancel() {
   }
 }
 
-async function accountPendingSignOut() {
+function accountPendingSignOut() {
+  return rdBusy(document.getElementById('accountPendingSignOut'), 'Signing out', _accountPendingSignOut);
+}
+async function _accountPendingSignOut() {
   const p = _accountPending;
   if (!p) return;
   if (p.mode === 'login') return closeAccountPendingModal();
-  accountSetStatus('accountPendingStatus', 'Signing out…');
+  accountSetStatus('accountPendingStatus', '');
   try {
     const { data } = await callAccountDelete('sign_out');
     if (!data || !data.ok) {
@@ -336,15 +347,85 @@ function closeAccountDeletedModal() {
   location.reload();
 }
 
+// ── Signed out, with the account not being deleted ──────────────────────────
+// Offered once per page load, and never over a running exam: the next
+// attempts sync after it offers it (js/account/attempts-sync.js).
+let _accountSignInOffered = false;
+
+function offerAccountSignIn() {
+  if (_accountSignInOffered || !accountSignedOut()) return;
+  if (typeof isQuizTimerActive === 'function' && isQuizTimerActive()) return;
+  if (typeof isLockdownSession === 'function' && isLockdownSession()) return;
+  const backdrop = document.getElementById('accountSignedOutModalBackdrop');
+  if (!backdrop) return;
+  _accountSignInOffered = true;
+  document.getElementById('accountSignedOutName').textContent = getForumNickname();
+  accountSetStatus('accountSignedOutStatus', '');
+  backdrop.classList.add('visible');
+}
+
+function closeAccountSignedOutModal() {
+  document.getElementById('accountSignedOutModalBackdrop')?.classList.remove('visible');
+}
+
+function _accountSignedInAgain() {
+  refreshForumIdentityUI();
+  reconnectAllLiveSync();
+}
+
+// Logs in with the nickname and PIN this device still has. When that can't
+// work, the usual windows take over: the PIN typed by hand, or, with no such
+// account any more, the same name made again (saveForumIdentity then sends
+// this device's attempts to it).
+function accountSignInAgain() {
+  return rdBusy(document.getElementById('accountSignedOutLogin'), 'Logging in', _accountSignInAgain);
+}
+async function _accountSignInAgain() {
+  const nickname = getForumNickname();
+  const pin = getForumPin();
+  const typePin = () => {
+    closeAccountSignedOutModal();
+    openForumClaimModal('restore', nickname, _accountSignedInAgain);
+  };
+  if (!pin) return typePin();
+  accountSetStatus('accountSignedOutStatus', '');
+  try {
+    const { data } = await callForumClaimNickname(nickname, pin);
+    const error = data && data.error;
+    if (data && data.ok) {
+      saveForumIdentity(data.nickname, pin);
+      closeAccountSignedOutModal();
+      _accountSignedInAgain();
+    } else if (error === 'not_found') {
+      setAccountSignedOut(true);
+      closeAccountSignedOutModal();
+      openForumClaimModal('create', '', _accountSignedInAgain);
+      document.getElementById('forumClaimModalDesc').textContent = `The account "${nickname}" is no longer on the server. Make it again, and the attempts on this device go into it. You will get a new PIN.`;
+      document.getElementById('forumClaimNicknameInput').value = nickname;
+    } else if (error === 'wrong_pin') {
+      typePin();
+    } else if (error === 'pending_deletion') {
+      closeAccountSignedOutModal();
+      openAccountPendingModal(data, { mode: 'login', pin, onDone: _accountSignedInAgain });
+    } else {
+      accountSetStatus('accountSignedOutStatus', error === 'locked' ? 'Too many wrong attempts. Try again in a bit.' : "Couldn't log in. Try again.", true);
+    }
+  } catch (err) {
+    console.error('Sign-in again error:', err);
+    accountSetStatus('accountSignedOutStatus', await dbFailureText("Couldn't reach the server. Check your connection."), true);
+  }
+}
+
 // ── Asking the server ───────────────────────────────────────────────────────
 // Called when this device thinks it's signed in but the server says it
-// isn't (js/account/attempts-sync.js on "no_identity"). At most once a minute.
+// isn't ("no_identity" from any of the three syncs). At most once a minute,
+// and not once the answer is known (accountSignedOut, js/forum/forum-account.js).
 let _accountCheckAt = 0;
 let _accountChecking = false;
 
 async function accountDeletionCheck() {
   if (_accountChecking || Date.now() - _accountCheckAt < 60000) return;
-  if (!getForumNickname()) return;
+  if (!getForumNickname() || accountSignedOut()) return;
   if (typeof isLockdownSession === 'function' && isLockdownSession()) return;
   _accountChecking = true;
   _accountCheckAt = Date.now();
@@ -357,6 +438,10 @@ async function accountDeletionCheck() {
       const nickname = getForumNickname();
       accountWipeLocal();
       openAccountDeletedModal(nickname);
+    } else if (data.state === 'none') {
+      setAccountSignedOut();
+      if (typeof _updateAttemptsSyncDot === 'function') _updateAttemptsSyncDot(false);
+      offerAccountSignIn();
     }
   } catch (err) {
     console.error('Account status check error:', err);

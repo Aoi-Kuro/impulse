@@ -34,6 +34,7 @@
 // minutes), since the PIN check here is the same check.
 
 import { withSupabase } from 'npm:@supabase/server@^1';
+import { CORS } from './_shared/cors.ts';
 import { isUuid, sha256Hex } from './_shared/basics.ts';
 import { issueDeviceToken, issueIdentityToken, verifyOrRegisterDevice } from './_shared/device-auth.ts';
 
@@ -183,7 +184,7 @@ async function pendingForDevice(db: any, deviceId: string) {
 }
 
 export default {
-  fetch: withSupabase({ auth: 'publishable' }, async (req, ctx) => {
+  fetch: withSupabase({ auth: 'publishable', cors: CORS }, async (req, ctx) => {
     if (req.method !== 'POST') {
       return Response.json({ ok: false, error: 'method_not_allowed' }, { status: 405 });
     }

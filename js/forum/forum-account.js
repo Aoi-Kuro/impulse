@@ -150,13 +150,41 @@ function getForumNickname() {
 function getForumPin() {
   return localStorage.getItem(FORUM_PIN_KEY) || '';
 }
+// ── Signed out by the server ──
+// This device still has a nickname, but the server says it is linked to no
+// account (the link is gone, or the whole account). Noted here by
+// accountDeletionCheck (js/account/account-delete.js) so that nothing keeps
+// asking: attempts, settings and Entire set progress stay on this device,
+// unsent, until the person logs in again. Forgotten after a day, so one
+// more request then finds out whether it is still true.
+// { nickname, at, gone } where gone: the server has no account by that name.
+const FORUM_SIGNED_OUT_KEY = STORAGE_PREFIX + '_signed_out';
+const FORUM_SIGNED_OUT_MAX_MS = 24 * 60 * 60 * 1000;
+function accountSignedOut() {
+  const nickname = getForumNickname();
+  if (!nickname) return null;
+  try {
+    const s = JSON.parse(localStorage.getItem(FORUM_SIGNED_OUT_KEY) || 'null');
+    if (s && s.nickname === nickname && Date.now() - s.at < FORUM_SIGNED_OUT_MAX_MS) return s;
+  } catch (_) { /* unreadable: treated as none */ }
+  return null;
+}
+function setAccountSignedOut(gone) {
+  try { localStorage.setItem(FORUM_SIGNED_OUT_KEY, JSON.stringify({ nickname: getForumNickname(), at: Date.now(), gone: !!gone })); } catch (_) {}
+}
+
 // opts.created: the account was made just now. opts.sameAccount: a rename,
 // still the same account.
 function saveForumIdentity(nickname, pin, opts = {}) {
   const before = getForumNickname();
+  const signedOut = accountSignedOut();
+  localStorage.removeItem(FORUM_SIGNED_OUT_KEY);
+  // Made again after the server lost it: what this device holds goes up to
+  // the new one. Without this the new account's empty list would replace it.
+  if (signedOut && signedOut.gone && opts.created) saveStats(loadStats().map((a) => ({ ...a, synced: false })));
   // Another account: settings sync starts afresh, so nothing from the last
   // one carries over; a brand-new account takes this device's look.
-  if (nickname !== before && !opts.sameAccount && typeof settingsSyncStartAccount === 'function') {
+  if ((nickname !== before || opts.created) && !opts.sameAccount && typeof settingsSyncStartAccount === 'function') {
     settingsSyncStartAccount(!!opts.created);
   }
   localStorage.setItem(FORUM_NICKNAME_KEY, nickname);
@@ -165,11 +193,12 @@ function saveForumIdentity(nickname, pin, opts = {}) {
   if (typeof clearPendingAccount === 'function') clearPendingAccount();
   // A newly claimed or restored nickname: fetch its settings now rather
   // than on the next fallback check (js/account/settings-sync.js).
-  if (nickname !== before && typeof syncSettingsNow === 'function') setTimeout(syncSettingsNow, 0);
+  if ((nickname !== before || signedOut) && typeof syncSettingsNow === 'function') setTimeout(syncSettingsNow, 0);
 }
 function clearForumIdentity() {
   localStorage.removeItem(FORUM_NICKNAME_KEY);
   localStorage.removeItem(FORUM_PIN_KEY);
+  localStorage.removeItem(FORUM_SIGNED_OUT_KEY);
   // Signed out: settings sync forgets the account (js/account/settings-sync.js).
   if (typeof settingsSyncSignedOut === 'function') settingsSyncSignedOut();
 }
@@ -489,7 +518,10 @@ function cancelForumClaimModal() {
   if (onBack) onBack();
 }
 
-async function submitForumClaimModal() {
+function submitForumClaimModal() {
+  return rdBusy(document.getElementById('forumClaimModalSubmit'), 'Checking', _forumClaimFromModal);
+}
+async function _forumClaimFromModal() {
   const nickInput = document.getElementById('forumClaimNicknameInput');
   const pinInput  = document.getElementById('forumClaimPinInput');
   const statusEl  = document.getElementById('forumClaimModalStatus');
@@ -520,7 +552,6 @@ async function submitForumClaimModal() {
   }
 
   if (forumClaimModalMode === 'offline') {
-    statusEl.textContent = 'Checking…';
     const made = await createPendingAccount(nickname);
     if (!made.ok) {
       statusEl.textContent = made.text;
@@ -537,8 +568,6 @@ async function submitForumClaimModal() {
     statusEl.classList.add('forum-composer-status-error');
     return;
   }
-
-  statusEl.textContent = 'Checking…';
 
   // No usable answer (no connection, a 5xx or proxy error page, a timeout):
   // ask /db-status now (js/account/offline-account.js) instead of trusting the saved
@@ -607,16 +636,16 @@ async function submitForumClaimModal() {
       statusEl.textContent = 'Incorrect PIN.';
       statusEl.classList.add('forum-composer-status-error');
     } else if (data && data.error === 'locked') {
-      statusEl.textContent = 'Too many wrong attempts — try again in a bit.';
+      statusEl.textContent = 'Too many wrong attempts. Try again in a bit.';
       statusEl.classList.add('forum-composer-status-error');
     } else if (data && data.error === 'invalid_nickname') {
       statusEl.textContent = 'Names can only use Latin letters, numbers, and . _ - (no spaces).';
       statusEl.classList.add('forum-composer-status-error');
     } else if (data && data.error === 'flagged_nickname') {
-      statusEl.textContent = "That name isn't allowed — try something else.";
+      statusEl.textContent = "That name isn't allowed. Try another one.";
       statusEl.classList.add('forum-composer-status-error');
     } else {
-      statusEl.textContent = "Couldn't verify — try again.";
+      statusEl.textContent = "Couldn't check the name. Try again.";
       statusEl.classList.add('forum-composer-status-error');
     }
   } catch (err) {
@@ -709,11 +738,14 @@ function openForumExitDeviceModal() {
 function closeForumExitDeviceModal() {
   document.getElementById('forumExitDeviceModalBackdrop')?.classList.remove('visible');
 }
-async function submitForumExitDevice() {
+function submitForumExitDevice() {
+  return rdBusy(document.getElementById('forumExitDeviceSubmit'), 'Signing out', _forumExitDevice);
+}
+async function _forumExitDevice() {
   const statusEl = document.getElementById('forumExitDeviceStatus');
   if (!statusEl) return;
 
-  statusEl.textContent = 'Exiting…';
+  statusEl.textContent = '';
   statusEl.classList.remove('forum-composer-status-error');
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/drop-nickname`, {
@@ -753,7 +785,7 @@ async function submitForumExitDevice() {
       refreshForumIdentityUI();
       closeForumExitDeviceModal();
     } else {
-      statusEl.textContent = "Couldn't exit — try again.";
+      statusEl.textContent = "Couldn't exit. Try again.";
       statusEl.classList.add('forum-composer-status-error');
     }
   } catch (err) {

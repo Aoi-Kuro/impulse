@@ -77,10 +77,9 @@
     <p class="acct-text acct-text-quiet">Practice exams and Entire Set are paused until it's back. Your attempts are safe on this device.</p>
     <div class="acct-label">Send this to the admin</div>
     <div class="offline-message-box" id="offlineExpiredMessage"></div>
-    <div class="forum-composer-status" id="offlineExpiredStatus"></div>
     <div class="acct-btns">
       <button type="button" class="acct-btn" onclick="closeOfflineExpiredModal()">Back</button>
-      <button type="button" class="acct-btn" onclick="copyOfflineAdminMessage()">Copy message</button>
+      <button type="button" class="acct-btn" id="offlineExpiredCopy" onclick="copyOfflineAdminMessage()">Copy message</button>
       <a class="acct-btn primary acct-btn-link" id="offlineExpiredTelegram" href="https://t.me/Aoi_Kuro" target="_blank" rel="noopener">Open Telegram</a>
     </div>
   </div>
@@ -105,7 +104,7 @@
     <div class="forum-composer-status" id="forumExitDeviceStatus"></div>
     <div class="acct-btns">
       <button type="button" class="acct-btn" onclick="closeForumExitDeviceModal()">Cancel</button>
-      <button type="button" class="acct-btn primary" onclick="submitForumExitDevice()">Yes, exit</button>
+      <button type="button" class="acct-btn primary" id="forumExitDeviceSubmit" onclick="submitForumExitDevice()">Yes, exit</button>
     </div>
   </div>
 </div>

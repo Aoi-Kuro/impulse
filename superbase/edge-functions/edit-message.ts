@@ -56,6 +56,7 @@
 //     block below so it's set on any successful edit instead.
 
 import { withSupabase } from 'npm:@supabase/server@^1';
+import { CORS } from './_shared/cors.ts';
 import { isUuid } from './_shared/basics.ts';
 import { issueDeviceToken, issueIdentityToken, verifyIdentityToken, verifyOrRegisterDevice } from './_shared/device-auth.ts';
 
@@ -93,7 +94,7 @@ async function bodyIsFlagged(body: string): Promise<boolean> {
 }
 
 export default {
-  fetch: withSupabase({ auth: 'publishable' }, async (req, ctx) => {
+  fetch: withSupabase({ auth: 'publishable', cors: CORS }, async (req, ctx) => {
     if (req.method !== 'POST') {
       return Response.json({ ok: false, error: 'method_not_allowed' }, { status: 405 });
     }

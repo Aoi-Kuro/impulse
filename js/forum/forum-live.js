@@ -40,7 +40,9 @@ function _forumIsQuiet() {
     && Date.now() - _forumNewestMessageAt > FORUM_QUIET_AFTER_MS;
 }
 
-// One row, one column: when the newest visible message was posted.
+// One row, one column: when the newest visible message was posted. Only for
+// when pollForumUnread isn't running or couldn't tell: it normally learns the
+// same thing from its own request.
 async function _forumRefreshNewestMessageAt() {
   const client = getForumClient();
   if (!client) return;
@@ -90,7 +92,7 @@ function _forumFallbackTick() {
   if (Date.now() - _forumLastFallbackAt < every - 5000) return;
   // Catches a message whose Realtime event was missed even when no poll
   // below is active to notice it, so quiet mode can end.
-  if (quiet) _forumRefreshNewestMessageAt();
+  if (quiet && !_forumUnreadActive) _forumRefreshNewestMessageAt();
   _forumLastFallbackAt = Date.now();
   _forumRealtimeWake();
 }
@@ -106,7 +108,7 @@ document.addEventListener('visibilitychange', () => {
 function _ensureForumRealtime() {
   if (!_forumRealtimeFallbackTimer) {
     _forumLastFallbackAt = Date.now(); // each start*Polling already checks once right away
-    if (_forumNewestMessageAt === null) _forumRefreshNewestMessageAt();
+    if (_forumNewestMessageAt === null && !_forumUnreadActive) _forumRefreshNewestMessageAt();
     _forumRealtimeFallbackTimer = startSitePoll('forum', _forumFallbackTick);
   }
   if (_forumRealtimeChannel || siteOff('realtime')) return; // "off" in site-version.json: the fallback tick carries it alone
@@ -248,21 +250,28 @@ async function pollForumUnread() {
   // Pulls the actual rows (not just a count) so a mention can be detected —
   // see FORUM_UNREAD_MENTION_SCAN_LIMIT above for why this is capped rather
   // than an exact unbounded count like the old head-count-only query.
-  const { data, error } = await client
+  // The last seen message is asked for too (gte, and one more row): with
+  // nothing unread it is the newest one, and its date is what quiet mode
+  // needs (_forumIsQuiet), without a second request for it.
+  const { data: rows, error } = await client
     .from('forum_messages_public')
-    .select('id, body, reply_to_author_name, author_name')
-    .gt('id', lastSeenId)
+    .select('id, created_at, body, reply_to_author_name, author_name')
+    .gte('id', lastSeenId)
     .order('id', { ascending: false })
-    .limit(FORUM_UNREAD_MENTION_SCAN_LIMIT);
+    .limit(FORUM_UNREAD_MENTION_SCAN_LIMIT + 1);
 
   if (error) { console.error('Forum unread poll error:', error); return; }
 
-  const count = data ? data.length : 0;
-  const mentioned = ownNameLower && data
+  if (rows && rows[0]) _forumNoteMessageAt(rows[0].created_at);
+  else if (_forumNewestMessageAt === null) _forumRefreshNewestMessageAt(); // the last seen message is gone
+  const data = (rows || []).filter((m) => m.id > lastSeenId).slice(0, FORUM_UNREAD_MENTION_SCAN_LIMIT);
+
+  const count = data.length;
+  const mentioned = ownNameLower
     ? data.some(msg => forumBodyMentionsName(msg.body, ownNameLower) || (msg.reply_to_author_name || '').toLowerCase() === ownNameLower)
     : false;
   setForumUnreadBadge(count, mentioned);
-  if (data && ownNameLower) notifyForumMentionsInApp(data, ownNameLower);
+  if (ownNameLower) notifyForumMentionsInApp(data, ownNameLower);
 }
 
 // ── Desktop app: Windows notifications ──

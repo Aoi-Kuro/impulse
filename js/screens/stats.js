@@ -1390,19 +1390,18 @@ function fmtDuration(sec) {
 // quizzes taken; (3) "everybody" numbers, each as its own tally-counter
 // dial — total forum participants, total visits, total quizzes taken by
 // everyone. Every number here refreshes together (pollStatsPanel below,
-// three RPCs in one Promise.allSettled batch) whenever js/forum/forum-live.js's or
+// one RPC, get_stats_panel) whenever js/forum/forum-live.js's or
 // js/account/attempts-sync.js's Realtime channel pings ('forum-data-changed'/
 // 'attempts-data-changed', see startStatsPanelPolling below) — plus a slow
-// 45s fallback tick as a safety net (these RPCs aren't table reads, so
+// 45s fallback tick as a safety net (an RPC isn't a table read, so
 // there's no single table this screen can subscribe to Realtime on
 // directly the way js/forum/forum-live.js does; it piggybacks on those two other
 // already-open channels instead of opening one of its own) —
-// get_stats_panel covers the first two dials' values plus the "my
-// messages"/join-date text, get_total_quiz_attempts covers the third dial,
-// and get_my_total_quiz_attempts covers "my quizzes taken". The latter two
-// both need superbase/migrations/008_quiz_attempts_persistent_counters.sql
-// run once in the Supabase SQL editor — they read persistent, increment-
-// only counters (bumped by a DB trigger on genuine attempt INSERT, never
+// get_stats_panel covers all three dials, the "my messages"/join-date text
+// and "my quizzes taken". Its two quiz counts came with
+// superbase/migrations/023_stats_panel_quiz_counts.sql; without it they are
+// asked for separately (get_total_quiz_attempts, get_my_total_quiz_attempts).
+// They read persistent, increment-only counters (bumped by a DB trigger on genuine attempt INSERT, never
 // decremented), not live counts, specifically so deleting an attempt from
 // the log doesn't silently reduce either number.
 // Runs only while this screen is actually open (started/stopped in
@@ -1698,10 +1697,8 @@ function openSfpNicknameEditor() {
 // decremented this number — the counter is bumped server-side by a trigger
 // on genuine INSERT only, with no matching decrement on DELETE, so it stays
 // "how many times a quiz was ever completed" regardless of what's since
-// been deleted from the log. Fetched inline in pollStatsPanel's
-// Promise.allSettled batch below, alongside the other two RPCs, rather than
-// as its own separate function/call — one fewer thing to keep in sync with
-// this poll's shared "ok" success flag and the live dot's state.
+// been deleted from the log. It comes in pollStatsPanel's one request
+// below, with every other number of the panel.
 
 async function pollStatsPanel() {
   const client = (typeof getForumClient === 'function') ? getForumClient() : null;
@@ -1712,16 +1709,23 @@ async function pollStatsPanel() {
   if (dot) dot.style.display = '';
   if (typeof _settleLiveDot === 'function') _settleLiveDot(dot, 'syncing', 'Refreshing…');
 
-  const [panelResult, totalQuizzesResult, myQuizzesResult] = await Promise.allSettled([
+  // One request for every number. A database without migration 023 leaves the
+  // two quiz counts out of the row; they are then asked for the old way.
+  const [panelResult] = await Promise.allSettled([
     client.rpc('get_stats_panel', { p_device_id: getForumDeviceId() }),
-    client.rpc('get_total_quiz_attempts'),
-    client.rpc('get_my_total_quiz_attempts', { p_device_id: getForumDeviceId() }),
   ]);
+  const panelRow = panelResult.status === 'fulfilled' && !panelResult.value.error && panelResult.value.data && panelResult.value.data[0];
+  const [totalQuizzesResult, myQuizzesResult] = panelRow && panelRow.total_quiz_attempts !== undefined
+    ? [panelRow.total_quiz_attempts, panelRow.my_total_quiz_attempts].map((data) => ({ status: 'fulfilled', value: { data, error: null } }))
+    : await Promise.allSettled([
+      client.rpc('get_total_quiz_attempts'),
+      client.rpc('get_my_total_quiz_attempts', { p_device_id: getForumDeviceId() }),
+    ]);
 
   let ok = true;
 
-  if (panelResult.status === 'fulfilled' && !panelResult.value.error && panelResult.value.data && panelResult.value.data[0]) {
-    const row = panelResult.value.data[0];
+  if (panelRow) {
+    const row = panelRow;
 
     const joinedEl = document.getElementById('sfpJoinedAt');
     if (joinedEl) {
@@ -1773,43 +1777,16 @@ function startStatsPanelPolling() {
   stopStatsPanelPolling();
   document.addEventListener('forum-data-changed', _statsPanelReactiveHandler);
   document.addEventListener('attempts-data-changed', _statsPanelReactiveHandler);
-  _ensureSiteVisitsRealtime();
-  // Realtime (the listeners above) handles the normal case now — this
-  // interval is just a safety net for a missed ping, so it can be far
-  // slower than the old blind 5s poll.
+  // Realtime (the listeners above) brings messages and attempts; this
+  // interval covers a missed ping, and "Total visits". Visits don't ping:
+  // each one made every open Stats screen reload its numbers, so the
+  // requests grew with visits times open screens (migration 024).
   _statsPanelPollTimer = startSitePoll('stats', () => {
     if (document.hidden) return;
     if (typeof isStatsIdle === 'function' && isStatsIdle()) return;
     if (!sitePollDue('stats', _statsPanelLastPollAt)) return; // refreshed since by a ping or tab return
     pollStatsPanel();
   });
-}
-
-// ── total_visits' Realtime channel ──────────────────────────────────────
-// site_visits isn't tied to any one identity/device (see migration
-// 006_site_visits_realtime_broadcast.sql), so unlike attempts/solve-all
-// this is one shared, unscoped channel — no per-identity key, and no self-
-// echo risk to guard against, since pollStatsPanel() only reads, it never
-// writes in response to this ping. Only open while this screen is (see
-// stop below), same as the panel's own poll timer.
-let _siteVisitsRealtimeChannel = null;
-
-function _ensureSiteVisitsRealtime() {
-  if (_siteVisitsRealtimeChannel || siteOff('realtime')) return;
-  const client = (typeof getForumClient === 'function') ? getForumClient() : null;
-  if (!client) return;
-  _siteVisitsRealtimeChannel = client
-    .channel('site-visits')
-    .on('broadcast', { event: 'changed' }, _statsPanelReactiveHandler)
-    .subscribe();
-}
-
-function _teardownSiteVisitsRealtime() {
-  if (_siteVisitsRealtimeChannel) {
-    const client = (typeof getForumClient === 'function') ? getForumClient() : null;
-    if (client) client.removeChannel(_siteVisitsRealtimeChannel);
-  }
-  _siteVisitsRealtimeChannel = null;
 }
 
 function _statsPanelReactiveHandler() {
@@ -1822,22 +1799,14 @@ function stopStatsPanelPolling() {
   _statsPanelPollTimer = stopSitePoll(_statsPanelPollTimer);
   document.removeEventListener('forum-data-changed', _statsPanelReactiveHandler);
   document.removeEventListener('attempts-data-changed', _statsPanelReactiveHandler);
-  _teardownSiteVisitsRealtime();
 }
 
 // Coming back to the tab refreshes only if the panel was last refreshed
 // longer ago than the fallback interval; Realtime keeps delivering while
-// the tab is hidden, and refreshing on every switch cost three RPCs each.
+// the tab is hidden, and refreshing on every switch cost a request each.
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && _statsPanelPollTimer
       && Date.now() - _statsPanelLastPollAt >= sitePollMs('stats')) pollStatsPanel();
-});
-
-// Realtime switched off or back on in site-version.json (js/core/site-config.js),
-// while the panel is open.
-document.addEventListener('site-config-changed', (e) => {
-  if (e.detail.after.off.includes('realtime')) _teardownSiteVisitsRealtime();
-  else if (_statsPanelPollTimer) _ensureSiteVisitsRealtime();
 });
 
 // One of the site-wide counts in its tile ("52,310"), or — while there is

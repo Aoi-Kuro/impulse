@@ -2,7 +2,8 @@
 minify.py  ·  Builds a minified copy of one course's site and deploys it to Cloudflare Pages.
 
 <course> is phys161 (Impulse) or phys162 (Lumen), always given; "all" does
-every course, one after the other.
+every course: all are built first, then uploaded at the same time, so a build
+that fails leaves every live site as it was.
 
     python minify.py <course>              -> ../impulse-site.zip or ../lumen-site.zip
     python minify.py <course> path/out.zip -> that file instead
@@ -10,6 +11,9 @@ every course, one after the other.
     python minify.py --draft <course>      -> the same, as a preview deployment: own address, live site
                                               untouched; the build is kept for --publish
     python minify.py --publish <course>    -> puts the last --draft build live, as it is (no rebuild)
+    python minify.py --check <course>      -> only runs the checks in tools/checks. Passed, they are
+                                              remembered: --deploy and --draft skip them for a day as
+                                              long as no file has changed (with --check they run anyway)
     --no-nickname-hashes             -> builds without nickname-hashes.json (offline sign-up off)
     --skip-checks                    -> --deploy or --draft without running tools/checks first (emergencies)
 
@@ -45,8 +49,9 @@ What it does
 
 Checks before zipping (the build fails instead of shipping a broken site)
   - --deploy and --draft only, before anything is built: tools/checks (linter,
-    static, answer and browser tests, about a minute). --publish does not run
-    them again: its build was checked when it was drafted
+    static, answer and browser tests, about three minutes), unless they passed
+    on exactly these files within a day. --publish does not run them again:
+    its build was checked when it was drafted
   - every minified script, including inline ones, still parses
   - every top-level name of the originals is still present
   - every JSON file holds the same data
@@ -66,7 +71,7 @@ Checks before zipping (the build fails instead of shipping a broken site)
 esbuild is downloaded once from the npm registry into a cache folder in
 your user profile (not this project); nothing else needs installing.
 """
-import datetime, hashlib, html, io, json, os, platform, re, shutil, subprocess, sys, tarfile, tempfile, urllib.request, zipfile
+import datetime, hashlib, html, io, json, os, platform, re, shutil, subprocess, sys, tarfile, tempfile, time, urllib.request, zipfile
 
 ESBUILD_VERSION = '0.28.2'
 
@@ -111,11 +116,38 @@ def esbuild_path():
 
 
 ESBUILD = None
+ESBUILD_MINIFY = ['--minify', '--tree-shaking=false', '--legal-comments=none']
+ESBUILD_DONE = {}     # (code, loader, minify) -> the result, filled by esbuild_ahead
+
+def esbuild_ahead(jobs):
+    """Runs esbuild once for many files instead of once per file. The calls to
+    esbuild() that follow find their result here. If esbuild refuses any of
+    them nothing is kept: each file then runs on its own and names its error."""
+    for minify in (True, False):
+        todo = list(dict.fromkeys(j for j in jobs if j[2] == minify and j not in ESBUILD_DONE))
+        if not todo:
+            continue
+        with tempfile.TemporaryDirectory(prefix='minify-', ignore_cleanup_errors=True) as tmp:
+            names = [f'{i}.{loader}' for i, (_, loader, _) in enumerate(todo)]
+            for name, (code, _, _) in zip(names, todo):
+                with open(os.path.join(tmp, name), 'wb') as fh:
+                    fh.write(code.encode('utf-8'))
+            r = subprocess.run([ESBUILD, *names, '--outdir=done', '--charset=utf8', '--log-level=error',
+                                *(ESBUILD_MINIFY if minify else [])], cwd=tmp, capture_output=True)
+            if r.returncode != 0:
+                continue
+            for name, job in zip(names, todo):
+                with open(os.path.join(tmp, 'done', name), 'rb') as fh:
+                    ESBUILD_DONE[job] = fh.read().decode('utf-8')
+
 
 def esbuild(code, loader, minify=True):
+    done = ESBUILD_DONE.get((code, loader, minify))
+    if done is not None:
+        return done
     args = [ESBUILD, f'--loader={loader}', '--charset=utf8', '--log-level=error']
     if minify:
-        args += ['--minify', '--tree-shaking=false', '--legal-comments=none']
+        args += ESBUILD_MINIFY
     r = subprocess.run(args, input=code.encode('utf-8'), capture_output=True)
     if r.returncode != 0:
         raise RuntimeError(r.stderr.decode('utf-8', 'replace'))
@@ -134,6 +166,19 @@ def squeeze(chunk):
 def is_js_script(open_tag):
     typ = re.search(r'type\s*=\s*["\']([^"\']+)', open_tag, re.I)
     return not typ or typ.group(1).lower() in ('text/javascript', 'application/javascript')
+
+def inline_code(html):
+    """The esbuild jobs of a page: its inline scripts and styles."""
+    jobs = []
+    for m in PROTECT.finditer(html):
+        if m.group(1) is None or not m.group(3).strip():
+            continue
+        tag = m.group(2).lower()
+        if tag == 'style':
+            jobs.append((m.group(3), 'css', True))
+        elif tag == 'script' and 'src=' not in m.group(1).lower() and is_js_script(m.group(1)):
+            jobs.append((m.group(3), 'js', True))
+    return jobs
 
 def minify_html(html):
     out, last = [], 0
@@ -317,12 +362,13 @@ def bundle_page(out, page_rel, name, problems):
     html = re.sub(r'(<script>)(.*?)(</script>)', inline_scripts, html, flags=re.S)
     with open(path, 'w', encoding='utf-8', newline='\n') as fh:
         fh.write(html)
-    for rel, refs in made:
-        if rel.endswith('.js'):
-            try:
-                esbuild(open(os.path.join(out, rel), encoding='utf-8').read(), 'js', minify=False)
-            except RuntimeError as e:
-                problems.append(f'{rel}: bundle does not parse: {e.strip()}')
+    scripts_made = {rel: open(os.path.join(out, rel), encoding='utf-8').read() for rel, _ in made if rel.endswith('.js')}
+    esbuild_ahead([(code, 'js', False) for code in scripts_made.values()])
+    for rel, code in scripts_made.items():
+        try:
+            esbuild(code, 'js', minify=False)
+        except RuntimeError as e:
+            problems.append(f'{rel}: bundle does not parse: {str(e).strip()}')
     check_html(page_rel, html, problems)
     return made
 
@@ -334,7 +380,7 @@ def check_js(rel, original, minified, problems):
     try:
         esbuild(minified, 'js', minify=False)              # parse check
     except RuntimeError as e:
-        problems.append(f'{rel}: minified code does not parse: {e.strip()}')
+        problems.append(f'{rel}: minified code does not parse: {str(e).strip()}')
         return
     for m in TOP_LEVEL.finditer(original):
         name = m.group(1) or m.group(2)
@@ -342,13 +388,14 @@ def check_js(rel, original, minified, problems):
             problems.append(f'{rel}: top-level name "{name}" is missing after minifying')
 
 def check_html(rel, minified, problems):
-    for i, m in enumerate(re.finditer(r'<script\b([^>]*)>(.*?)</script>', minified, re.S | re.I), 1):
-        if 'src=' in m.group(1).lower() or not m.group(2).strip() or not is_js_script(m.group(1)):
-            continue
+    inline = [(i, m) for i, m in enumerate(re.finditer(r'<script\b([^>]*)>(.*?)</script>', minified, re.S | re.I), 1)
+              if 'src=' not in m.group(1).lower() and m.group(2).strip() and is_js_script(m.group(1))]
+    esbuild_ahead([(m.group(2), 'js', False) for _, m in inline])
+    for i, m in inline:
         try:
             esbuild(m.group(2), 'js', minify=False)
         except RuntimeError as e:
-            problems.append(f'{rel}: inline script #{i} does not parse: {e.strip()}')
+            problems.append(f'{rel}: inline script #{i} does not parse: {str(e).strip()}')
 
 
 # ── site-version.json ───────────────────────────────────────────────────
@@ -895,6 +942,61 @@ def build_solutions_copy(problems):
 CHECKS_DIR = os.path.join(SRC, 'tools', 'checks')
 CHECKS = [('lint', 'linter'), ('static', 'static tests'), ('answers', 'answer checker tests'), ('browser', 'browser tests')]
 CHECK_TIMEOUT_S = 300   # each; the browser tests stop themselves before this
+CHECKS_KEPT_S = 24 * 3600     # how long a passed run counts: some tests depend on the date
+BROWSER_FOLDERS = ('C:/Program Files (x86)/Microsoft/Edge/Application', 'C:/Program Files/Microsoft/Edge/Application')
+
+
+def _checks_passed_file():
+    root = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), '.cache')
+    return os.path.join(root, 'impulse-minify', 'checks-passed.json')
+
+
+def checks_fingerprint():
+    """One value for everything the checks look at: the name and bytes of every
+    file git tracks or would track, the installed check tools, and the
+    versions of Node.js, Python and Edge. None if it can't be worked out,
+    which means: run the checks."""
+    try:
+        names = subprocess.run(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+                               cwd=SRC, capture_output=True, check=True, timeout=20).stdout
+        node = subprocess.run([shutil.which('node'), '--version'], capture_output=True, check=True, timeout=20).stdout
+    except (OSError, TypeError, subprocess.SubprocessError):
+        return None
+    browser = [sorted(v for v in os.listdir(d) if v[:1].isdigit()) for d in BROWSER_FOLDERS if os.path.isdir(d)]
+    total = hashlib.sha256(json.dumps([node.decode(), sys.version, browser, os.environ.get('CHECKS_BROWSER')]).encode())
+    files = sorted({n for n in names.split(b'\0') if n}) + [b'tools/checks/node_modules/.package-lock.json']
+    for name in files:
+        try:
+            with open(os.path.join(SRC, os.fsdecode(name)), 'rb') as fh:
+                digest = hashlib.sha256(fh.read()).hexdigest()
+        except FileNotFoundError:
+            digest = 'deleted'
+        except OSError:
+            return None
+        total.update(name + b'\0' + digest.encode() + b'\n')
+    return total.hexdigest()
+
+
+def _checks_passed(fingerprint):
+    """{course: when} of the passed checks that still count for these files."""
+    try:
+        with open(_checks_passed_file(), encoding='utf-8') as fh:
+            kept = json.load(fh)
+        now = time.time()
+        return {c: t for c, t in kept['courses'].items() if kept['fingerprint'] == fingerprint and 0 <= now - t < CHECKS_KEPT_S}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def _remember_checks(fingerprint, chosen):
+    path = _checks_passed_file()
+    passed = {**_checks_passed(fingerprint), **{c: time.time() for c in chosen}}
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as fh:
+            json.dump({'fingerprint': fingerprint, 'courses': passed}, fh)
+    except OSError:
+        pass    # the next deploy just runs them again
 
 
 def _run_npm(npm, *args):
@@ -912,10 +1014,11 @@ def _run_npm(npm, *args):
     return None if code == 0 else f'{output}\n(exit: {code})'
 
 
-def run_checks(chosen):
-    """--deploy and --draft: stops here, before anything is built, unless
-    every check in tools/checks passes. The browser tests run for the chosen
-    courses, the others cover every course."""
+def run_checks(chosen, always=False):
+    """--check, --deploy and --draft: stops here, before anything is built,
+    unless every check in tools/checks passes. The browser tests run for the
+    chosen courses, the others cover every course. Checks that passed on
+    exactly these files are not run again, unless always."""
     def stop(why):
         # The tools print signs like ✖ that an older Windows console can't.
         encoding = sys.stdout.encoding or 'ascii'
@@ -927,7 +1030,13 @@ def run_checks(chosen):
     npm = shutil.which('npm')
     if not npm:
         stop('The checks need Node.js (npm was not found).')
-    print('Checking the site (tools/checks, about a minute)...', flush=True)
+    before = checks_fingerprint()
+    passed = _checks_passed(before) if before else {}
+    if not always and all(c in passed for c in chosen):
+        when = datetime.datetime.fromtimestamp(min(passed[c] for c in chosen)).strftime('%H:%M')
+        print(f'Checks skipped: they passed at {when} and no file has changed since (--check runs them anyway).', flush=True)
+        return
+    print('Checking the site (tools/checks, about three minutes)...', flush=True)
     lock = os.path.join(CHECKS_DIR, 'package-lock.json')
     installed = os.path.join(CHECKS_DIR, 'node_modules', '.package-lock.json')
     if not os.path.exists(installed) or os.path.getmtime(installed) < os.path.getmtime(lock):
@@ -941,6 +1050,9 @@ def run_checks(chosen):
         if failed:
             stop(f'{failed}\n\nFAILED: {label} (cd tools/checks, then  npm run {script}  to see it again).')
         print(f'  ok  {label}', flush=True)
+    # Only if nothing was edited while they ran.
+    if before and checks_fingerprint() == before:
+        _remember_checks(before, chosen)
 
 
 # ── Cloudflare Pages ────────────────────────────────────────────────────
@@ -955,20 +1067,63 @@ def check_deploy_project(problems):
                         'Add it before deploying')
 
 
-def deploy(stage, project, draft=False):
-    """Deploys stage/site plus stage/functions to production, or as a preview
-    (draft=True) that leaves the live site as it is."""
+def _wrangler():
     cli = shutil.which('wrangler')
     if not cli:
         print('Not deployed: wrangler is not installed. Install Node.js, then run  npm install -g wrangler  and  wrangler login')
         sys.exit(1)
-    branch = DRAFT_BRANCH if draft else PRODUCTION_BRANCH
+    return cli
+
+
+def _deploy_command(cli, project, draft):
+    return [cli, 'pages', 'deploy', 'site', '--project-name', project,
+            '--branch', DRAFT_BRANCH if draft else PRODUCTION_BRANCH, '--commit-dirty=true']
+
+
+def deploy_together(builds, draft=False):
+    """Deploys several (stage, project) at the same time. Returns the projects
+    that are done; the caller deploys the others one by one."""
+    cli = _wrangler()
+    # Renews the Cloudflare login if it ran out: two uploads renewing it at
+    # once would use the same one-time token, and one of them would fail.
+    try:
+        ready = subprocess.run([cli, 'pages', 'project', 'list'], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60).returncode == 0
+    except subprocess.TimeoutExpired:
+        ready = False
+    if not ready:
+        return set()
+    print(f'Deploying {"previews " if draft else ""}to Cloudflare Pages projects '
+          + ' and '.join(project for _, project in builds) + ' at the same time …', flush=True)
+    running = []
+    for stage, project in builds:
+        log = tempfile.TemporaryFile()
+        running.append((project, log, subprocess.Popen(_deploy_command(cli, project, draft), cwd=stage,
+                                                       stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)))
+    done = set()
+    encoding = sys.stdout.encoding or 'ascii'
+    for project, log, process in running:
+        code = process.wait()
+        log.seek(0)
+        text = log.read().decode('utf-8', 'replace').strip()
+        log.close()
+        print(f'\n{project}:\n' + text.encode(encoding, 'replace').decode(encoding), flush=True)
+        if code == 0:
+            done.add(project)
+        else:
+            print(f'{project} did not upload beside the others, so it is tried again on its own.', flush=True)
+    return done
+
+
+def deploy(stage, project, draft=False):
+    """Deploys stage/site plus stage/functions to production, or as a preview
+    (draft=True) that leaves the live site as it is."""
+    cmd = _deploy_command(_wrangler(), project, draft)
     print(f'Deploying {"a preview " if draft else ""}to Cloudflare Pages project {project} …', flush=True)
     # From the stage folder, so wrangler finds functions/ there.
-    cmd = [cli, 'pages', 'deploy', 'site', '--project-name', project, '--branch', branch, '--commit-dirty=true']
     result = subprocess.run(cmd, cwd=stage)
     if result.returncode != 0:
-        print('Cloudflare deploy failed (see above). Nothing on the live site changed.')
+        print(f'Cloudflare deploy of {project} failed (see above). That live site did not change.')
         sys.exit(result.returncode)
 
 
@@ -1057,15 +1212,21 @@ def main():
         chosen = [courses.course_argument(args, __doc__.split('<course> is', 1)[0].strip()
                                           + '\n\n    python minify.py --deploy phys161   (or phys162, or all)')]
     flags = {a for a in args if a.startswith('--')}
-    unknown = flags - {'--deploy', '--draft', '--publish', '--no-nickname-hashes', '--no-prebuilt-math', '--skip-checks'}
+    unknown = flags - {'--deploy', '--draft', '--publish', '--no-nickname-hashes', '--no-prebuilt-math', '--skip-checks', '--check'}
     paths = [a for a in args if not a.startswith('--')]
     if unknown or len(paths) > 1 or (paths and len(chosen) > 1):
         sys.exit(f'Not understood: {" ".join(sorted(unknown) or paths)}\n{__doc__}')
-    if '--publish' not in flags and flags & {'--deploy', '--draft'}:
+    uploading = bool(flags & {'--deploy', '--draft'}) and '--publish' not in flags
+    if '--check' in flags and not uploading:
+        run_checks(chosen, always=True)
+        return
+    if uploading:
         if '--skip-checks' in flags:
             print('WARNING --skip-checks: deploying without running tools/checks.')
         else:
-            run_checks(chosen)
+            run_checks(chosen, always='--check' in flags)
+        build_and_deploy(chosen, flags)
+        return
     for i, COURSE in enumerate(chosen):
         if len(chosen) > 1:
             print(f'\n══ {course_field("appName")} ({COURSE}) ══', flush=True)
@@ -1080,7 +1241,46 @@ def main():
             raise
 
 
+def build_and_deploy(chosen, flags):
+    """--deploy and --draft: every course is built before any is uploaded."""
+    global COURSE
+    draft = '--draft' in flags
+    builds = []     # (course, stage folder, Pages project)
+    try:
+        for COURSE in chosen:
+            if len(chosen) > 1:
+                print(f'\n══ {course_field("appName")} ({COURSE}) ══', flush=True)
+            builds.append((COURSE, build(flags, None), course_field('pagesProject')))
+        done = set()
+        if len(builds) > 1:
+            print('\n══ Upload ══', flush=True)
+            done = deploy_together([(stage, project) for _, stage, project in builds], draft)
+        failed = []
+        for COURSE, stage, project in builds:
+            if project not in done:
+                try:
+                    deploy(stage, project, draft)
+                except SystemExit:
+                    failed.append(project)
+                    continue
+            if draft:
+                keep_draft(stage, project)
+                print(f'All checks passed. Preview of {project} deployed; the live site is unchanged. '
+                      'Put this exact build live with:  python minify.py --publish ' + COURSE)
+            else:
+                # A preview kept from before is older than what is live now.
+                shutil.rmtree(_draft_dir(course_id()), ignore_errors=True)
+                print(f'All checks passed. {project} deployed.')
+        if failed:
+            sys.exit(f'NOT deployed: {", ".join(failed)}')
+    finally:
+        for _, stage, _ in builds:
+            shutil.rmtree(stage, ignore_errors=True)
+
+
 def build(flags, zip_path):
+    """Builds COURSE. For --deploy and --draft returns the folder that holds
+    the build (the caller uploads and deletes it), else writes the zip."""
     global ESBUILD
     draft = '--draft' in flags
     deploying = '--deploy' in flags or draft
@@ -1100,7 +1300,16 @@ def build(flags, zip_path):
     math_note = prebuild_math()
     if math_note:
         print(math_note)
+    keep_stage = False
     try:
+        texts = {a: _read(a) for a in site_addresses()
+                 if not a.startswith('vendor/') and os.path.splitext(a)[1].lower() in ('.js', '.css', '.html')}
+        sources = []
+        for a, text in texts.items():
+            ext = os.path.splitext(a)[1].lower()
+            sources += inline_code(text) if ext == '.html' else [(text, ext[1:], True)]
+        esbuild_ahead(sources)
+        esbuild_ahead([(ESBUILD_DONE[j], 'js', False) for j in sources if j[1] == 'js' and j in ESBUILD_DONE])
         for rel_web in site_addresses():
             ext = os.path.splitext(rel_web)[1].lower()
             src = courses.find(COURSE, rel_web)
@@ -1109,7 +1318,7 @@ def build(flags, zip_path):
             before = os.path.getsize(src)
             kind = 'copied'
             if not rel_web.startswith('vendor/') and ext in MINIFY_EXT:
-                text = _read(rel_web)
+                text = texts[rel_web] if rel_web in texts else _read(rel_web)
                 before = len(text.encode('utf-8'))      # index.html: with its pieces from html/
                 if ext == '.js':
                     mini, kind = esbuild(text, 'js'), 'js'
@@ -1155,17 +1364,8 @@ def build(flags, zip_path):
 
         if deploying:
             report(stats, bundles, manifest_actions, hashes_note, copy_note, seo_note)
-            pages_project = course_field('pagesProject')
-            deploy(stage, pages_project, draft)
-            if draft:
-                keep_draft(stage, pages_project)
-                print('All checks passed. Preview deployed; the live site is unchanged. '
-                      'Put this exact build live with:  python minify.py --publish ' + COURSE)
-            else:
-                # A preview kept from before is older than what is live now.
-                shutil.rmtree(_draft_dir(course_id()), ignore_errors=True)
-                print('All checks passed. Deployed.')
-            return
+            keep_stage = True
+            return stage
 
         tmp_zip = os.path.join(stage, 'site.zip')
         count = 0
@@ -1178,7 +1378,8 @@ def build(flags, zip_path):
         os.makedirs(os.path.dirname(zip_path), exist_ok=True)
         shutil.move(tmp_zip, zip_path)
     finally:
-        shutil.rmtree(stage, ignore_errors=True)
+        if not keep_stage:
+            shutil.rmtree(stage, ignore_errors=True)
 
     report(stats, bundles, manifest_actions, hashes_note, seo_note=seo_note)
     print(f'All checks passed. {count} files -> {zip_path} ({os.path.getsize(zip_path) / 1024 / 1024:.2f} MB)')

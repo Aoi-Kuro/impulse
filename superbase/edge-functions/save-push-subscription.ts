@@ -1,6 +1,7 @@
 // Setup type definitions for built-in Supabase Runtime APIs
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "jsr:@supabase/server@^1";
+import { CORS } from "./_shared/cors.ts";
 import { issueDeviceToken, issueIdentityToken, verifyIdentityToken, verifyOrRegisterDevice } from "./_shared/device-auth.ts";
 
 interface SubscribePayload {
@@ -14,7 +15,7 @@ interface SubscribePayload {
 }
 
 export default {
-  fetch: withSupabase({ auth: "publishable" }, async (req, ctx) => {
+  fetch: withSupabase({ auth: "publishable", cors: CORS }, async (req, ctx) => {
     const payload: SubscribePayload = await req.json();
     const { action, device_id, device_secret, device_token, identity_token, endpoint, keys } = payload ?? {};
 

@@ -82,3 +82,66 @@ test('the account menu: the PIN, a new nickname, and signing out', async ({ page
   expect(await page.evaluate(() => [getForumPin(), loadStats().length, localStorage.getItem(`${STORAGE_PREFIX}_sa_q1_s`)])).toEqual(['', 0, null]);
   expect(backend.nickname).toBeNull();
 });
+
+// The server links this device to no account: it asks once, not for ever.
+async function openSignedOut({ page, site, backend }, accountExists) {
+  backend.attempts.push({
+    attempt_hash: 'a'.repeat(64), quiz_num: 1, mode: 'single', duration_seconds: 60, score: 1, max_score: 1, locked: false,
+    answers: [{ problem_id: 'P1', quiz_num: 1, entered_value: '11', entered_unit: 'm', points: 1 }], attempted_at: '2026-10-05T09:30:00.000Z',
+  });
+  await site.openAs('Student');
+  await page.evaluate(() => syncAttempts());
+  await expect.poll(async () => (await site.attempts()).length).toBe(1);
+  backend.unlinked = true;
+  backend.nickname = null;
+  if (!accountExists) { backend.accounts.clear(); backend.attempts = []; }
+  await site.reload();
+  await page.evaluate(() => syncAttempts());
+  await expect(page.locator('#accountSignedOutModalBackdrop')).toHaveClass(/\bvisible\b/);
+
+  await page.waitForTimeout(500);
+  backend.calls = [];
+  await page.evaluate(async () => { await syncAttempts(); await syncSettingsNow(); await accountDeletionCheck(); });
+  await site.reload();
+  await page.evaluate(() => syncAttempts());
+  expect(backend.calls.map((c) => c.name).filter((n) => n !== 'record-visit' && n !== 'check-ban')).toEqual([]);
+  await expect(page.locator('#accountSignedOutModalBackdrop')).toHaveClass(/\bvisible\b/);
+  expect(await site.attempts()).toHaveLength(1);
+}
+
+test('signed out by the server: syncing stops, and one tap logs back in', async ({ page, site, backend }) => {
+  await openSignedOut({ page, site, backend }, true);
+  await page.locator('#accountSignedOutLogin').click();
+  await expect(page.locator('#accountSignedOutModalBackdrop')).not.toHaveClass(/\bvisible\b/);
+  await expect.poll(() => backend.called('sync-quiz-attempts').length).toBeGreaterThan(0);
+  await expect.poll(() => backend.called('sync-settings').length).toBeGreaterThan(0);
+  expect(await site.attempts()).toHaveLength(1);
+});
+
+test('the account is gone from the server: made again, it gets this device\'s attempts', async ({ page, site, backend }) => {
+  await openSignedOut({ page, site, backend }, false);
+  await page.locator('#accountSignedOutLogin').click();
+  await expect(page.locator('#forumClaimModalTitle')).toHaveText('Choose a nickname');
+  await expect(page.locator('#forumClaimNicknameInput')).toHaveValue('Student');
+  await page.locator('#forumClaimModalSubmit').click();
+  await expect(page.locator('#forumPinModalDisplay')).toHaveAttribute('data-pin', '24680');
+  await page.getByRole('button', { name: 'I’ve saved it' }).click();
+  await expect.poll(() => backend.attempts.length).toBe(1);
+  await expect.poll(async () => (await site.attempts()).map((a) => a.synced)).toEqual([true]);
+  expect(await page.evaluate(() => getForumPin())).toBe('24680');
+});
+
+test('a pressed button waits with a spinner, and only once', async ({ page, site }) => {
+  await site.openAs('Student');
+  const runs = await page.evaluate(async () => {
+    const btn = document.getElementById('forumExitDeviceSubmit');
+    let count = 0, finish;
+    const first = rdBusy(btn, 'Signing out', () => { count++; return new Promise((r) => { finish = r; }); });
+    const during = [btn.disabled, btn.classList.contains('rd-busy'), btn.getAttribute('aria-label')];
+    await rdBusy(btn, 'Signing out', () => { count++; });
+    finish();
+    await first;
+    return { count, during, after: [btn.disabled, btn.classList.contains('rd-busy'), btn.textContent] };
+  });
+  expect(runs).toEqual({ count: 1, during: [true, true, 'Signing out'], after: [false, false, 'Yes, exit'] });
+});

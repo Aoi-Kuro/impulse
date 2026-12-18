@@ -239,6 +239,28 @@
     });
   };
 
+  // While work() runs, the pressed button shows a spinner in place of its
+  // label and can't be pressed again. This is how every window says "wait":
+  // no status text next to it. The label is for screen readers.
+  window.rdBusy = async function (btn, label, work) {
+    if (!btn) return work();
+    if (btn.classList.contains('rd-busy')) return undefined;
+    const hadFocus = document.activeElement === btn;
+    btn.classList.add('rd-busy');
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    btn.setAttribute('aria-label', label);
+    try {
+      return await work();
+    } finally {
+      btn.classList.remove('rd-busy');
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+      btn.removeAttribute('aria-label');
+      if (hadFocus && document.activeElement === document.body) btn.focus({ preventScroll: true });
+    }
+  };
+
   window.rdSetHTML = function (el, html) {
     if (!el) return;
     const tpl = document.createElement('template');

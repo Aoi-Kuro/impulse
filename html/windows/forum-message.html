@@ -1,19 +1,21 @@
 <!-- ── Forum: edit message modal ── -->
 <div class="stats-modal-backdrop" id="forumEditMessageModalBackdrop" onclick="if(event.target===this) closeForumEditMessageModal()">
-  <div class="stats-modal-box">
-    <div class="stats-modal-title">Edit message</div>
-    <div class="forum-composer-scope-row" style="margin-bottom:0.5rem;">
-      <select id="forumEditQuizSelect" class="forum-scope-select" onchange="onForumEditQuizChange()">
-        <option value="global">🌐 Global</option>
-      </select>
-      <select id="forumEditProblemSelect" class="forum-scope-select" style="display:none;" onchange="onForumEditProblemChange()"></select>
+  <div class="stats-modal-box acct-dlg fm-edit" role="dialog" aria-labelledby="forumEditTitle">
+    <span class="acct-grip" aria-hidden="true"></span>
+    <h2 class="stats-modal-title" id="forumEditTitle">Edit message</h2>
+    <div class="acct-fields">
+      <div class="fm-edit-thread">
+        <select id="forumEditQuizSelect" class="acct-input" aria-label="Thread" onchange="onForumEditQuizChange()">
+          <option value="global">🌐 Global</option>
+        </select>
+        <select id="forumEditProblemSelect" class="acct-input" aria-label="Problem" style="display:none;" onchange="onForumEditProblemChange()"></select>
+      </div>
+      <textarea id="forumEditBodyInput" class="acct-input" aria-label="Message" maxlength="1000" rows="3"></textarea>
     </div>
-    <textarea id="forumEditBodyInput" class="forum-body-input forum-edit-body-input" maxlength="1000" rows="3"></textarea>
     <div class="forum-composer-status" id="forumEditMessageStatus"></div>
-    
-    <div class="stats-modal-actions">
-      <button class="stats-modal-btn" onclick="closeForumEditMessageModal()">Cancel</button>
-      <button class="stats-modal-btn primary" onclick="submitForumEditMessage()">Save</button>
+    <div class="acct-btns">
+      <button type="button" class="acct-btn" onclick="closeForumEditMessageModal()">Cancel</button>
+      <button type="button" class="acct-btn primary" id="forumEditMessageSave" onclick="submitForumEditMessage()">Save</button>
     </div>
   </div>
 </div>

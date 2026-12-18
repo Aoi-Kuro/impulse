@@ -37,6 +37,8 @@ const BROWSERS = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 ].filter(Boolean);
 
+let cleanup = async () => {};     // set once the browser runs
+
 async function main() {
   const browserPath = BROWSERS.find((b) => fs.existsSync(b));
   if (!browserPath) throw new Error('no Edge or Chrome found (set PREBUILD_BROWSER)');
@@ -45,11 +47,16 @@ async function main() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'math-prebuild-'));
   const port = 9400 + Math.floor(Math.random() * 400);
   const browser = spawn(browserPath, ['--headless=new', `--remote-debugging-port=${port}`, '--disable-extensions',
+    // A fresh profile otherwise downloads about 60 MB of Edge's own extras each run.
+    '--disable-background-networking', '--disable-component-update', '--disable-sync',
     '--no-first-run', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
-  const cleanup = () => {
+  // Waited for before the script exits, or the profile would stay in the temp
+  // folder. Edge holds its files a moment longer, so the delete is retried for
+  // a few seconds. Never fails the run: at worst a folder is left.
+  cleanup = async () => {
     try { browser.kill(); } catch (e) { /* gone */ }
-    server.close();
-    setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) { /* locked */ } }, 500);
+    try { server.close(); } catch (e) { /* closed */ }
+    try { await fs.promises.rm(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }); } catch (e) { /* locked */ }
   };
   try {
     let target = null;
@@ -154,10 +161,10 @@ async function main() {
     }
     log(`wrote ${Object.keys(files).length} files to courses/${COURSE}/math (${(bytes / 1048576).toFixed(2)} MB)`);
   } finally {
-    cleanup();
+    await cleanup();
   }
 }
 
-const guard = setTimeout(() => { console.error('[math-prebuild] timed out'); process.exit(2); }, LIMIT_MS);
+const guard = setTimeout(async () => { console.error('[math-prebuild] timed out'); await cleanup(); process.exit(2); }, LIMIT_MS);
 main().then(() => { clearTimeout(guard); process.exit(0); },
   (e) => { clearTimeout(guard); console.error('[math-prebuild] failed:', e.message); process.exit(1); });

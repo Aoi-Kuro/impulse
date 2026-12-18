@@ -62,6 +62,7 @@
 // new nickname text, so neither one calls moderation at all.
 
 import { withSupabase } from 'npm:@supabase/server@^1';
+import { CORS } from './_shared/cors.ts';
 import { isUuid, randomHex, sha256Hex } from './_shared/basics.ts';
 import { issueDeviceToken, issueIdentityToken, verifyOrRegisterDevice } from './_shared/device-auth.ts';
 
@@ -318,7 +319,7 @@ async function rewriteMentionsAfterRename(db: any, oldNicknameLower: string, new
 }
 
 export default {
-  fetch: withSupabase({ auth: 'publishable' }, async (req, ctx) => {
+  fetch: withSupabase({ auth: 'publishable', cors: CORS }, async (req, ctx) => {
     if (!PIN_PEPPER) {
       console.error('claim-nickname: PIN_PEPPER secret is not set');
       return Response.json({ ok: false, error: 'server_misconfigured' }, { status: 500 });

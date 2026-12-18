@@ -205,6 +205,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "jsr:@supabase/server@^1";
+import { CORS } from "./_shared/cors.ts";
 import { randomHex, sha256Hex } from "./_shared/basics.ts";
 
 // Mixed into every editor key hash, so a dump of solution_editors alone is
@@ -1193,7 +1194,7 @@ async function editorManagement(req: Request, admin: any, action: string, payloa
 const ADMIN_ACTIONS = new Set(["create-editor", "revoke-editor", "set-editor-link", "set-editor-level"]);
 
 export default {
-  fetch: withSupabase({ auth: "publishable" }, async (req, ctx) => {
+  fetch: withSupabase({ auth: "publishable", cors: CORS }, async (req, ctx) => {
     if (req.method !== "POST") return bad("Use POST.", 405);
 
     let payload: any;

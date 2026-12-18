@@ -21,7 +21,10 @@ export class Backend {
   solutions = [];         // published problem_solutions rows
   settings = { rev: 0, data: {} }; // the account's settings_sync row: code -> { v, t, d }
   nickname = null;        // who this test's device is signed in as
+  unlinked = false;       // true: the server links this device to no account
   calls = [];             // every function call: { name, body }
+  reads = [];             // every table read and RPC: { path, params }
+  oldStatsPanel = false;  // true: a database without migration 023
   unknown = [];           // requests this stand-in has no answer for
   failing = new Set();    // functions that answer 500
   delays = new Map();     // function -> ms before it answers
@@ -86,10 +89,13 @@ export class Backend {
       if (failed) return reply({ ok: false, error: 'server_error' }, 500);
       const answer = this.#functions[name];
       if (!answer) { this.unknown.push(url.pathname); return reply({ ok: false, error: 'not_found' }, 404); }
+      if (this.unlinked && /^(sync|delete-quiz)-/.test(name)) return reply({ ok: false, error: 'no_identity' }, 403);
       const { status = 200, ...json } = answer(body);
+      if (name === 'claim-nickname' && json.ok) this.unlinked = false;
       return reply(json, status);
     }
 
+    this.reads.push({ path: url.pathname.replace('/rest/v1/', ''), params: url.searchParams });
     const table = /^\/rest\/v1\/(\w+)$/.exec(url.pathname);
     if (table && table[1].startsWith('forum_messages')) {
       const rows = this.#filter(this.messages, url.searchParams);
@@ -102,7 +108,8 @@ export class Backend {
     if (table && table[1] === 'problem_solutions') return reply(this.#filter(this.solutions, url.searchParams));
     if (url.pathname === '/rest/v1/rpc/get_stats_panel') {
       const mine = this.messages.filter((m) => m.author_name === this.nickname).length;
-      return reply([{ joined_at: new Date().toISOString(), my_total_messages: mine, total_participants: this.accounts.size, total_unique_participants: 1, total_visits: 321 }]);
+      return reply([{ joined_at: new Date().toISOString(), my_total_messages: mine, total_participants: this.accounts.size, total_unique_participants: 1, total_visits: 321,
+        ...(this.oldStatsPanel ? {} : { total_quiz_attempts: this.attempts.length, my_total_quiz_attempts: this.attempts.length }) }]);
     }
     if (url.pathname.startsWith('/storage/v1/object/public/share-cards/')) {
       // As the real storage answers for a file that isn't there.
@@ -137,7 +144,7 @@ export class Backend {
     'record-visit': () => ({ ok: true }),
     'check-ban': () => ({ ok: true, banned_until: null }),
     'save-push-subscription': () => ({ ok: true }),
-    'account-delete': () => ({ ok: true, pending: false }),
+    'account-delete': () => ({ ok: true, state: this.unlinked ? 'none' : 'active' }),
     'sync-settings': ({ changes = {}, known_rev, device_id }) => {
       const { settings } = this;
       let changed = false;

@@ -121,6 +121,14 @@ function closePushPermissionModal() {
   document.getElementById('pushPermissionModalBackdrop')?.classList.remove('visible');
 }
 
+// Under the message box, not in the list: the messages stay where they are.
+function showPushBlockedNote() {
+  const el = document.getElementById('forumComposerStatus');
+  if (!el) return;
+  el.classList.remove('forum-composer-status-error');
+  el.textContent = "Notifications are blocked. Allow them in your browser's settings for this site.";
+}
+
 async function onPushPermissionModalAllow() {
   const allowBtn = document.getElementById('pushPermissionAllowBtn');
   if (allowBtn) allowBtn.disabled = true;
@@ -132,7 +140,7 @@ async function onPushPermissionModalAllow() {
   renderPushToggleBtn(next);
 
   if (next === 'blocked') {
-    setForumStatus("Notifications were blocked. You can allow them again from your browser's site settings for this page.");
+    showPushBlockedNote();
   }
 }
 
@@ -171,7 +179,7 @@ async function onPushToggleBtnClick() {
   if (current === 'unsupported') return;
 
   if (current === 'blocked') {
-    setForumStatus("Notifications are blocked for this site. Allow them again from your browser's site settings to turn this back on.");
+    showPushBlockedNote();
     return;
   }
 
@@ -201,7 +209,7 @@ async function onPushToggleBtnClick() {
   renderPushToggleBtn(next);
 
   if (next === 'blocked') {
-    setForumStatus("Notifications were blocked. You can allow them again from your browser's site settings for this page.");
+    showPushBlockedNote();
   }
 }
 

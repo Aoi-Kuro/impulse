@@ -13,10 +13,11 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "jsr:@supabase/server@^1";
+import { CORS } from "./_shared/cors.ts";
 import { issueDeviceToken, issueIdentityToken, verifyIdentityToken, verifyOrRegisterDevice } from "./_shared/device-auth.ts";
 
 export default {
-  fetch: withSupabase({ auth: "publishable" }, async (req, ctx) => {
+  fetch: withSupabase({ auth: "publishable", cors: CORS }, async (req, ctx) => {
     const payload = await req.json();
     const { device_id, attempt_hash, device_secret, device_token, identity_token } = payload ?? {};
 

@@ -1,14 +1,14 @@
 -- ============================================================================
--- ALL — migrations 000 to 020 folded into one script.
+-- ALL — migrations 000 to 024 folded into one script.
 --
 -- Builds a completely empty Supabase project straight into the end state
--- that running 000, 001, ..., 020 in order produces. Every table is created
+-- that running 000, 001, ..., 024 in order produces. Every table is created
 -- in its FINAL shape (columns added by later ALTERs are part of the CREATE),
 -- and every function is its LAST definition. One-off data fixes from the
 -- migrations (backfilling saved_by, owner_id, author_id, level = 4, ...) are
 -- left out: on an empty database they have nothing to update.
 --
--- Use EITHER this file OR 000-020, never both. The numbered files remain the
+-- Use EITHER this file OR 000-024, never both. The numbered files remain the
 -- history and explanation of each piece; look there for the "why".
 --
 -- Run once, in the SQL Editor of a new, empty project. After it, still do
@@ -346,7 +346,7 @@ $function$;
 GRANT EXECUTE ON FUNCTION public.get_unique_participants_count() TO anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.get_stats_panel(p_device_id uuid)
- RETURNS TABLE(joined_at timestamp with time zone, my_total_messages bigint, total_participants bigint, total_unique_participants bigint, total_visits bigint)
+ RETURNS TABLE(joined_at timestamp with time zone, my_total_messages bigint, total_participants bigint, total_unique_participants bigint, total_visits bigint, total_quiz_attempts bigint, my_total_quiz_attempts bigint)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
@@ -370,7 +370,14 @@ AS $function$
       from site_device_sightings s
       left join identity_devices d on d.device_id = s.device_id
     ) as total_unique_participants,
-    (select count(*) from site_visits) as total_visits;
+    (select count(*) from site_visits) as total_visits,
+    (select total_ever from quiz_attempts_counter where id = 1) as total_quiz_attempts,
+    coalesce((
+      select i.total_quiz_attempts_ever
+      from identity_devices d
+      join identities i on i.id = d.identity_id
+      where d.device_id = p_device_id
+    ), 0) as my_total_quiz_attempts;
 $function$;
 GRANT EXECUTE ON FUNCTION public.get_stats_panel(uuid) TO anon, authenticated;
 
@@ -403,6 +410,21 @@ BEGIN
 END;
 $function$;
 GRANT EXECUTE ON FUNCTION public.get_my_total_quiz_attempts(uuid) TO anon, authenticated;
+
+-- 024 — called only by the record-visit Edge Function (service role).
+CREATE OR REPLACE FUNCTION public.record_site_visit(p_device_id uuid DEFAULT NULL)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+  INSERT INTO site_visits DEFAULT VALUES;
+  INSERT INTO site_device_sightings (device_id, last_seen)
+    SELECT p_device_id, now() WHERE p_device_id IS NOT NULL
+    ON CONFLICT (device_id) DO UPDATE SET last_seen = excluded.last_seen;
+$function$;
+REVOKE ALL ON FUNCTION public.record_site_visit(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_site_visit(uuid) TO service_role;
 
 -- 011 — called only by the sync-settings Edge Function (service role).
 CREATE OR REPLACE FUNCTION public.merge_settings_sync(p_identity uuid, p_device uuid, p_changes jsonb)
@@ -514,27 +536,6 @@ $$;
 CREATE TRIGGER solve_all_progress_notify_identity
   AFTER INSERT OR UPDATE ON public.solve_all_progress
   FOR EACH ROW EXECUTE FUNCTION public._solve_all_progress_notify_identity();
-
-CREATE OR REPLACE FUNCTION public._site_visits_notify()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  PERFORM realtime.send(
-    jsonb_build_object('t', extract(epoch FROM now())), -- no visit data — just a wake-up ping
-    'changed',
-    'site-visits',
-    false
-  );
-  RETURN NULL; -- statement-level AFTER trigger: return value is ignored
-END;
-$$;
-
-CREATE TRIGGER site_visits_notify
-  AFTER INSERT ON public.site_visits
-  FOR EACH STATEMENT EXECUTE FUNCTION public._site_visits_notify();
 
 CREATE OR REPLACE FUNCTION public._settings_sync_notify_identity()
 RETURNS trigger

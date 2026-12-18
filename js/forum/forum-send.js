@@ -453,7 +453,7 @@ async function submitForumMessage(opts = {}) {
   sendBtn.disabled = true;
   forumSendBtnBusy(sendBtn, 'Sending…');
   if (retryBtn) { retryBtn.disabled = true; }
-  if (forceBtn) { forceBtn.disabled = true; forceBtn.textContent = 'Sending…'; }
+  if (forceBtn) { forceBtn.disabled = true; forceBtn.classList.add('rd-busy'); }
 
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/post-message`, {
@@ -483,7 +483,7 @@ async function submitForumMessage(opts = {}) {
     if (!res.ok || !data || data.ok === false) {
       forumRevertOptimisticSend(tempId, body);
       if (data && data.code === 'latex_assist_failed') {
-        statusEl.textContent = 'Couldn\'t convert your LaTeX shorthand — try again, or post as-is.';
+        statusEl.textContent = 'Couldn\'t convert your LaTeX shorthand. Try again, or post it as is.';
         statusEl.classList.add('forum-composer-status-error');
         setLatexAssistFailedUI(true);
       } else if (data && data.code === 'banned') {
@@ -491,7 +491,7 @@ async function submitForumMessage(opts = {}) {
         statusEl.textContent = `You're banned from posting. Time left: ${forumBanRemainingText(new Date(data.banned_until).getTime())}`;
         statusEl.classList.add('forum-composer-status-error');
       } else {
-        statusEl.textContent = (data && data.error) || "Couldn't send — try again.";
+        statusEl.textContent = (data && data.error) || "Couldn't send. Try again.";
         statusEl.classList.add('forum-composer-status-error');
       }
       return;
@@ -537,7 +537,7 @@ async function submitForumMessage(opts = {}) {
     sendBtn.disabled = false;
     forumSendBtnBusy(sendBtn, '');
     if (retryBtn) { retryBtn.disabled = false; retryBtn.textContent = '↻'; }
-    if (forceBtn) { forceBtn.disabled = false; forceBtn.textContent = 'Post as is'; }
+    if (forceBtn) { forceBtn.disabled = false; forceBtn.classList.remove('rd-busy'); }
   }
 }
 
@@ -613,7 +613,10 @@ function onForumEditProblemChange() {
   if (probSel) forumEditProblemId = probSel.value;
 }
 
-async function submitForumEditMessage() {
+function submitForumEditMessage() {
+  return rdBusy(document.getElementById('forumEditMessageSave'), 'Saving', _forumEditMessage);
+}
+async function _forumEditMessage() {
   const bodyInput = document.getElementById('forumEditBodyInput');
   const statusEl  = document.getElementById('forumEditMessageStatus');
   if (!bodyInput || !statusEl || forumEditMessageId == null) return;
@@ -653,7 +656,6 @@ async function submitForumEditMessage() {
     payload.problem_key = forumEditProblemId ? `q${quizNum}_${forumEditProblemId}` : `q${quizNum}_general`;
   }
 
-  statusEl.textContent = 'Saving…';
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/edit-message`, {
       method: 'POST',
@@ -671,7 +673,7 @@ async function submitForumEditMessage() {
       closeForumEditMessageModal();
       loadForumInitial(); // picks up the new body/scope/flag_status right away
     } else if (data && data.error === 'flagged_body') {
-      statusEl.textContent = "That wording isn't allowed — try rephrasing.";
+      statusEl.textContent = "That wording isn't allowed. Try rephrasing.";
       statusEl.classList.add('forum-composer-status-error');
     } else if (data && data.error === 'deleted') {
       statusEl.textContent = 'This message was removed and can no longer be edited.';
@@ -683,7 +685,7 @@ async function submitForumEditMessage() {
       statusEl.textContent = "Couldn't find this message anymore.";
       statusEl.classList.add('forum-composer-status-error');
     } else {
-      statusEl.textContent = "Couldn't save — try again.";
+      statusEl.textContent = "Couldn't save. Try again.";
       statusEl.classList.add('forum-composer-status-error');
     }
   } catch (err) {

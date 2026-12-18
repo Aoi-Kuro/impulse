@@ -116,7 +116,8 @@
 .settings-row-sub .settings-row-desc  { font-size: 0.76rem; }
 
 /* Settings sync's live status line under its description (js/account/settings-sync.js). */
-.settings-sync-status { margin-top: 0.3rem; font-style: italic; }
+.settings-sync-status { margin-top: 0.3rem; color: var(--text); }
+.settings-sync-status:empty { display: none; }
 
 /* Blocked: a parent row whose sub-toggle currently overrides it (see
    `blocked` in renderSettingsDisplayTab) — dimmed and inert rather than

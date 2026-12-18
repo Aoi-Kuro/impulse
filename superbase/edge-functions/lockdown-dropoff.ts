@@ -18,6 +18,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "jsr:@supabase/server@^1";
+import { CORS } from "./_shared/cors.ts";
 
 const RETENTION_HOURS = 7 * 24;
 const MAX_ATTEMPTS_PER_TICKET = 20;
@@ -60,7 +61,7 @@ function isValidAttempt(a: unknown): boolean {
 }
 
 export default {
-  fetch: withSupabase({ auth: "publishable" }, async (req, ctx) => {
+  fetch: withSupabase({ auth: "publishable", cors: CORS }, async (req, ctx) => {
     const payload = await req.json().catch(() => null);
     const { action, ticket } = payload ?? {};
 

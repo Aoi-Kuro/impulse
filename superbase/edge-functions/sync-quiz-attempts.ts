@@ -32,6 +32,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "jsr:@supabase/server@^1";
+import { CORS } from "./_shared/cors.ts";
 import { sha256Hex } from "./_shared/basics.ts";
 import { issueDeviceToken, issueIdentityToken, verifyIdentityToken, verifyOrRegisterDevice } from "./_shared/device-auth.ts";
 
@@ -105,7 +106,7 @@ function validateAttempt(a: unknown): a is IncomingAttempt {
 }
 
 export default {
-  fetch: withSupabase({ auth: "publishable" }, async (req, ctx) => {
+  fetch: withSupabase({ auth: "publishable", cors: CORS }, async (req, ctx) => {
     const payload = await req.json();
     const { device_id, attempts } = payload ?? {};
 

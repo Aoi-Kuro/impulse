@@ -687,16 +687,26 @@
 }
 .forum-eq-modal-btn.primary:hover { opacity: 0.85; }
 
-/* min-height matches one line exactly, so "Sent." appearing (or being
-   cleared on the next send) doesn't nudge the whole list by a few px. */
-.forum-composer-status {
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  line-height: 1.35;
-  color: var(--muted);
-  min-height: 1.35em;
+/* Something went wrong, or needs an answer: one tinted note, the same in
+   every window and under the forum's message box. Waiting is the pressed
+   button's spinner (.rd-busy, css/base.css), and success needs no text. */
+.stats-modal-backdrop .forum-composer-status,
+#forumScreen .forum-composer-status {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--rd-chip);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+  animation: rdFadeIn 0.2s ease;
 }
-.forum-composer-status-error { color: var(--wrong); }
+.stats-modal-backdrop .forum-composer-status-error,
+#forumScreen .forum-composer-status-error { background: var(--rd-bad-bg); color: var(--rd-bad); }
+.stats-modal-backdrop .forum-composer-status:empty,
+#forumScreen .forum-composer-status:empty { display: none; }
 
 /* ── Filters (reuses .sf-chip / .sf-group / .sf-label from stats.css) ── */
 .forum-filters {
@@ -1104,12 +1114,6 @@
 .forum-flag-btn-kept { color: var(--correct); opacity: 0.8; }
 .forum-flag-btn-reviewing { color: var(--partial); opacity: 0.85; }
 .forum-flag-btn-deleted { color: var(--wrong); opacity: 0.85; }
-.forum-edit-body-input {
-  width: 100%;
-  margin-bottom: 0.5rem;
-  resize: vertical;
-}
-
 .forum-edit-btn {
   background: none;
   border: none;
@@ -1511,7 +1515,6 @@ html.db-offline #forumMessageList:has(> .forum-status) { display: none !importan
 .acct-name { font-weight: 600; color: var(--accent); }
 .acct-modal .forum-name-input,
 .acct-modal #forumClaimNicknameInput { text-align: left; padding: 0.6rem 0.75rem; font-size: 0.9rem; }
-.acct-modal .forum-composer-status:empty { display: none; }
 .acct-label {
   margin: 1.1rem 0 0.4rem;
   font-family: var(--mono);
@@ -1530,7 +1533,6 @@ html.db-offline #forumMessageList:has(> .forum-status) { display: none !importan
   line-height: 1.55;
   user-select: text;
 }
-.offline-message-box + .forum-composer-status { margin-top: 0.45rem; }
 .acct-modal .acct-actions {
   justify-content: flex-end;
   align-items: center;
@@ -1539,7 +1541,6 @@ html.db-offline #forumMessageList:has(> .forum-status) { display: none !importan
 }
 .acct-modal .forum-identity-link-btn { font-size: 0.75rem; align-self: center; }
 /* Deleting an account (js/account/account-delete.js). */
-.acct-modal #accountExportStatus:not(:empty) { margin-top: 0.45rem; }
 .acct-modal .stats-modal-btn:disabled { opacity: 0.5; cursor: default; }
 
 /* The claim window keeps its own link out of the way in the offline modes. */
@@ -2105,8 +2106,6 @@ html:has(#forumScreen.visible) { overflow: hidden; }
 #forumScreen .forum-send-btn:disabled { opacity: 0.5; cursor: default; }
 #forumScreen .forum-latex-retry-btn,
 #forumScreen .forum-latex-force-btn { width: auto; padding: 0 14px; border-radius: 980px; font-family: var(--sans); font-size: 13px; color: var(--text); }
-#forumScreen .forum-composer-status { margin: 0; font-family: var(--sans); font-size: 13px; color: var(--muted); }
-#forumScreen .forum-composer-status:empty { display: none; }
 
 /* The row of links under the top bar (.rd-nav-phone, css/base.css). */
 @media (max-width: 799px) {
@@ -2434,8 +2433,6 @@ body.light .stats-modal-box.acct-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.1
 .acct-dlg .acct-text { margin: 0; color: var(--rd-text2); }
 .acct-quiet { margin: 0; line-height: 1.5; color: var(--muted); }
 .acct-dlg .acct-note { margin: 0; font-size: 14px; color: var(--muted); }
-.acct-dlg .forum-composer-status { margin: 0; font-size: 13px; }
-.acct-dlg .forum-composer-status:empty { display: none; }
 
 /* Fields */
 .acct-fields { display: flex; flex-direction: column; gap: 10px; }
@@ -2518,6 +2515,11 @@ body.light .stats-modal-box.acct-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.1
 .acct-chip svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .acct-dlg .acct-fate + .acct-quiet,
 .acct-dlg .acct-data { margin: 0; }
+
+/* Edit message */
+.fm-edit-thread { display: flex; gap: 10px; }
+.fm-edit-thread > select { flex: 1 1 0; min-width: 0; }
+.acct-dlg.fm-edit textarea.acct-input { height: auto; min-height: 96px; padding-top: 12px; padding-bottom: 12px; line-height: 1.5; resize: vertical; }
 
 /* Buttons */
 .acct-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; }
@@ -2675,8 +2677,6 @@ body.light .stats-modal-box.gs-dlg { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18)
 .gs-claim .gs-input::placeholder { letter-spacing: normal; color: var(--muted); }
 .gs-claim #forumClaimPinRow { margin-top: -12px; }
 .gs-claim .forum-claim-hint { margin: -8px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
-.gs-claim .forum-composer-status { margin: -8px 0 0; font-size: 14px; }
-.gs-claim .forum-composer-status:empty { display: none; }
 .gs-claim .forum-identity-link-btn { align-self: flex-start; margin: -8px 0 0; padding: 0; border: none; background: none; color: var(--accent); font-family: var(--sans); font-size: 14px; cursor: pointer; }
 
 @media (max-width: 599px) {

@@ -324,7 +324,10 @@ function closeOfflineRenameModal() {
   _offlineRenameOnDone = null;
 }
 
-async function submitOfflineRename() {
+function submitOfflineRename() {
+  return rdBusy(document.getElementById('offlineRenameSave'), 'Checking', _offlineRename);
+}
+async function _offlineRename() {
   const account = getPendingAccount();
   const input = document.getElementById('offlineRenameInput');
   const status = document.getElementById('offlineRenameStatus');
@@ -336,7 +339,7 @@ async function submitOfflineRename() {
   if (!name) return fail('Enter a name.');
   const problem = nicknameProblem(name);
   if (problem) return fail(nicknameProblemText(problem, name));
-  status.textContent = 'Checking…';
+  status.textContent = '';
 
   let done = false;
   if (dbOffline()) {
@@ -393,7 +396,7 @@ function openOfflineExpiredModal() {
   _setAcctText(document.getElementById('offlineExpiredDesc'),
     ['Your account ', { name: account.nickname }, ` was made on ${made} while the database was offline, and it has been off for more than a week since.`]);
   document.getElementById('offlineExpiredMessage').textContent = offlineAdminMessage(account);
-  document.getElementById('offlineExpiredStatus').textContent = '';
+  document.getElementById('offlineExpiredCopy').textContent = 'Copy message';
   const tg = document.getElementById('offlineExpiredTelegram');
   if (tg) tg.href = DB_ADMIN_LINK;
   backdrop.classList.add('visible');
@@ -405,11 +408,11 @@ function closeOfflineExpiredModal() {
 
 async function copyOfflineAdminMessage() {
   const account = getPendingAccount();
-  const status = document.getElementById('offlineExpiredStatus');
-  if (!account || !status) return;
+  const btn = document.getElementById('offlineExpiredCopy');
+  if (!account || !btn) return;
   try {
     await navigator.clipboard.writeText(offlineAdminMessage(account));
-    status.textContent = 'Copied. Paste it into the chat with the admin.';
+    btn.textContent = 'Copied';
   } catch (_) {
     // No clipboard (plain http, or refused): select the text instead.
     const box = document.getElementById('offlineExpiredMessage');
@@ -418,6 +421,6 @@ async function copyOfflineAdminMessage() {
     const sel = window.getSelection();
     sel.removeAllRanges();
     sel.addRange(range);
-    status.textContent = 'Selected. Copy it and paste it into the chat with the admin.';
+    btn.textContent = 'Text selected';
   }
 }

@@ -654,6 +654,28 @@ html.settings-reduce-motion #statsScreen .sfp-value.rd-num-pulse { animation: no
 .rd-seg-gliding > button { background: transparent !important; box-shadow: none !important; }
 #statsScreen .stats-seg-btn { transition: background-color 0.18s, color 0.18s; }
 #statsScreen .stats-set-chip { transition: background-color 0.18s, border-color 0.18s, color 0.18s, opacity 0.18s; }
+/* rdBusy() (js/core/rd-motion.js): the pressed button keeps its size and
+   shows a spinner in its own text colour where its label was. */
+.rd-busy { position: relative; -webkit-text-fill-color: transparent; }
+button.rd-busy:disabled { opacity: 1; cursor: default; }
+.rd-busy > svg { visibility: hidden; }
+.rd-busy::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: rd-busy-spin 0.7s linear infinite;
+}
+@keyframes rd-busy-spin { to { transform: rotate(360deg); } }
+/* "Loading…" that appears only if it takes a while. */
+.rd-wait { animation: rdFadeIn 0.25s ease 0.6s both; }
 /* rdFadeIn() (js/core/rd-motion.js): a Settings tab or Manual page just swapped. */
 .rd-fade-in { animation: rdFadeIn 0.25s ease; }
 @media (prefers-reduced-motion: reduce) { .rd-fade-in, .rd-seg-pill { animation: none; } }

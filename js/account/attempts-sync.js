@@ -99,6 +99,10 @@ function _updateAttemptsSyncDot(syncing) {
     _settleLiveDot(dot, 'syncing', 'Sync is paused for now. Your attempts are saved on this device.');
     return;
   }
+  if (typeof accountSignedOut === 'function' && accountSignedOut()) {
+    _settleLiveDot(dot, 'error', 'This device is signed out. Log in again to sync.');
+    return;
+  }
   if (syncing) {
     _settleLiveDot(dot, 'syncing', 'Syncing…');
     return;
@@ -272,6 +276,13 @@ async function syncAttempts() {
   // site-version.json "sync_paused": new attempts stay queued (synced:false)
   // and go up on the first sync after it is lifted (see the listener below).
   if (siteSyncPaused()) { _updateAttemptsSyncDot(false); return; }
+  // The server doesn't know this device's account: asking again won't help,
+  // logging in will (js/account/account-delete.js).
+  if (typeof accountSignedOut === 'function' && accountSignedOut()) {
+    _updateAttemptsSyncDot(false);
+    if (typeof offerAccountSignIn === 'function') offerAccountSignIn();
+    return;
+  }
   _attemptsLastSyncAt = Date.now();
 
   const deviceId =(typeof getForumDeviceId === 'function') ? getForumDeviceId() : null;
@@ -337,8 +348,8 @@ async function syncAttempts() {
     });
     const data = await res.json().catch(() => null);
     if (typeof applyDeviceToken === 'function') applyDeviceToken(data);
-    // Signed out by the server: maybe the account is being deleted
-    // (js/account/account-delete.js asks, and shows what to do).
+    // Signed out by the server: maybe the account is being deleted, maybe
+    // gone (js/account/account-delete.js asks, and shows what to do).
     if (data && data.error === 'no_identity' && typeof accountDeletionCheck === 'function') accountDeletionCheck();
     if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || 'sync_failed');
 

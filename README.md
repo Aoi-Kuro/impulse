@@ -1060,8 +1060,9 @@ The Stats screen contains:
 - **Forum & Site panel**: avatar (a random pixel game character for a visitor without an account), nickname, join date and a ⚙ menu (Getting
   started / Change nickname / Your PIN / Exit); "my messages" and "my quizzes
   taken"; three tally dials (forum participants, total visits, total quizzes
-  taken by everyone). Values come from the RPCs `get_stats_panel`,
-  `get_total_quiz_attempts` and `get_my_total_quiz_attempts`, refreshed on
+  taken by everyone). Values come from one RPC, `get_stats_panel` (before
+  migration 023 also `get_total_quiz_attempts` and
+  `get_my_total_quiz_attempts`), refreshed on
   Realtime pings plus a fallback every 45 s (`poll.stats`), and on return to
   the tab only when the last refresh is older than that.
 - **A note** under the panel: everything below counts practice exams
@@ -2516,7 +2517,7 @@ about 5 minutes of read-only site. The tools it uses are in `superbase/dev/`.
 | `003_attempts_realtime_broadcast.sql` | The "anon can receive broadcasts" policy on `realtime.messages`, and a trigger pinging `attempts:<identity_id>` on any attempt change. |
 | `004_solve_all_realtime_broadcast.sql` | Trigger pinging `solveall:<identity_id>:<quiz>_<s\|c>` on progress upserts (needs 003's policy). |
 | `005_solve_all_device_id.sql` | `solve_all_progress.device_id`, included in the ping so a device can ignore its own echo. |
-| `006_site_visits_realtime_broadcast.sql` | Statement-level trigger pinging `site-visits` on new visits. |
+| `006_site_visits_realtime_broadcast.sql` | Statement-level trigger pinging `site-visits` on new visits. Dropped again by 024. |
 | `007_gemini_table.sql` | `gemini_debug_log` (RLS on, no policies; written by `post-message`). |
 | `008_problem_solutions.sql` | `problem_solutions` (anon may read published rows only) and `solution_editors` (no policies). |
 | `009_editor_links.sql` | `solution_editors.link`, `problem_solutions.author_link`, and the trigger that keeps them in sync. |
@@ -2530,6 +2531,8 @@ about 5 minutes of read-only site. The tools it uses are in `superbase/dev/`.
 | `017_quiz_attempts_locked.sql` | `quiz_attempts.locked`, the lock beside an attempt in Stats. Run before deploying the `sync-quiz-attempts` that reads it. |
 | `018_lockdown_dropoffs_realtime.sql` | Trigger pinging `lockdown:<ticket>` when an attempt lands, so it's collected at once. |
 | `022_share_posters.sql` | Lets the `share-cards` bucket take WebP too, for the 4K posters. Run before deploying the `solutions-admin` that stores them. |
+| `023_stats_panel_quiz_counts.sql` | `get_stats_panel` also returns the two quiz counts, so the Stats panel makes one request instead of three. Before or after the site deploy; the site works either way. |
+| `024_record_site_visit.sql` | `record_site_visit()`: a visit and the device's last-seen time in one call; drops 006's ping. Run before deploying `record-visit`. |
 
 **Tables**
 
@@ -2557,7 +2560,7 @@ about 5 minutes of read-only site. The tools it uses are in `superbase/dev/`.
 `get_my_total_quiz_attempts(p_device_id)`.
 
 **Realtime**: Realtime must be enabled for the project. Broadcast (003–006)
-needs no publication; the forum's Postgres Changes subscription requires
+needs no publication (visits no longer ping, see 024); the forum's Postgres Changes subscription requires
 `forum_messages` to be part of the `supabase_realtime` publication.
 
 ---
@@ -2669,7 +2672,9 @@ stand between the public key and the database. Request bodies carry
 
 Code that several functions need is in `superbase/edge-functions/_shared/`:
 `device-auth.ts` (the proof that a request comes from the device it names, and
-both tokens) and `basics.ts` (`isUuid`, `sha256Hex`, `randomHex`). Import it as
+both tokens), `cors.ts` (what browsers may send, and for how long they
+remember it, so most calls skip the extra OPTIONS request) and `basics.ts`
+(`isUuid`, `sha256Hex`, `randomHex`). Import it as
 `./_shared/<file>.ts`; a static check fails if a function defines one of these
 names itself. `stage_functions.py` puts a copy of the folder beside each
 function, so **after a change in `_shared/`, deploy every function**: one that
@@ -2894,7 +2899,8 @@ python minify.py phys161 out.zip    # -> that file
 python minify.py --deploy phys161   # build, then deploy to Cloudflare Pages
 python minify.py --draft phys161    # build, deploy as a preview, keep the build
 python minify.py --publish phys161  # put that kept build live, as it is
-python minify.py --deploy all       # both courses, one after the other
+python minify.py --deploy all       # both courses: built one by one, uploaded together
+python minify.py --check all        # only the checks, remembered for the next deploy
 ```
 
 The course is always named: without one the script does nothing, so the wrong
@@ -2915,6 +2921,16 @@ and its production branch, `main`.
 Both `--deploy` and `--draft` first run every check in `tools/checks/` (see
 [Checks](#checks)) and stop, with nothing built or deployed, if one fails.
 `--skip-checks` goes ahead without them, for emergencies.
+
+Checks that passed are remembered for a day, in
+`%LOCALAPPDATA%/impulse-minify/checks-passed.json`, and skipped while every file
+of the repository is exactly the same. Any edit, or a new Node.js, Python or
+Edge, runs them all again, and so does adding `--check`. Only `minify.py`
+remembers them, not `npm run check`.
+
+With `all`, both sites are built before either is uploaded, so a build that
+fails leaves both live sites as they were. An upload that fails beside the
+other one is tried once more on its own.
 
 **`--draft`** does the same to the branch `preview`: its own address
 (`preview.<project>.pages.dev`), the live site untouched. The preview uses the
